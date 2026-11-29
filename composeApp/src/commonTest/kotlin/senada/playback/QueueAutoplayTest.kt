@@ -102,6 +102,32 @@ class QueueAutoplayTest {
     }
 
     @Test
+    fun aFailedRadioIsRetriedOnLaterChangesButOnlyAFewTimes() = runTest {
+        var online = false
+        val playback = setup { if (online) listOf(yt("z")) else error("offline") }
+        playback.add(yt("a"))
+        playback.resume()
+        runCurrent()
+        assertEquals(1, seeds.size)
+
+        online = true
+        playback.pause()
+        playback.resume()
+        runCurrent()
+        assertEquals(listOf("yt:track:a", "yt:track:z"), playback.titles)
+
+        online = false
+        playback.playEntry(playback.state.value.queue.entries.last().id)
+        runCurrent()
+        repeat(5) {
+            playback.pause()
+            playback.resume()
+            runCurrent()
+        }
+        assertEquals(2 + 3, seeds.size, "three attempts for the new last song, then quiet")
+    }
+
+    @Test
     fun songsAddedWhileTheRadioLoadsWinOverIt() = runTest {
         val radio = CompletableDeferred<List<Track>>()
         val playback = setup { radio.await() }
