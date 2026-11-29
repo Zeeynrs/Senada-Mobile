@@ -93,11 +93,21 @@ internal fun nextCueWaitWallMs(
     return ceil(remainingAudioMs.toDouble() / rate.toDouble()).toLong().coerceAtLeast(1L)
 }
 
-/** Applies a per-song lyrics offset in ms. Positive values show lyrics earlier. */
-internal fun applyLyricsOffset(positionMs: Long, offsetMs: Int): Long =
-    positionMs + offsetMs.toLong()
+/**
+ * How far the lyrics run ahead of the playback position. Lines and the karaoke fill land just before the
+ * voice instead of trailing it: the eye needs that head start to read along, and a word lit exactly at its
+ * timestamp already looks late. Senada Desktop uses the same lead (LYRIC_LEAD_MS); Mochy lights lines 300 ms early.
+ */
+internal const val LYRICS_LEAD_MS = 250L
 
-/** Resolves the smoothed playback position and applies [offsetMs] after [LyricsPositionFilter]. */
+/**
+ * The lyrics time for a playback position: the per-song offset in ms (positive values show lyrics earlier)
+ * plus [LYRICS_LEAD_MS].
+ */
+internal fun applyLyricsOffset(positionMs: Long, offsetMs: Int): Long =
+    positionMs + offsetMs.toLong() + LYRICS_LEAD_MS
+
+/** Resolves the smoothed playback position and turns it into lyrics time with [applyLyricsOffset]. */
 internal fun LyricsPositionFilter.resolveWithOffset(
     audio: SampleAudioState,
     monotonicMs: Long,
@@ -108,9 +118,9 @@ internal fun LyricsPositionFilter.resolveWithOffset(
 internal fun activeLineIndex(lines: List<LyricLine>, positionMs: Long, offsetMs: Int): Int =
     activeLineIndex(lines, applyLyricsOffset(positionMs, offsetMs))
 
-/** Audio playback seek position that lands on [lineStartMs] when [offsetMs] is active. */
+/** Audio playback seek position at which the lyrics time is [lineStartMs]: the line starts and the voice follows. */
 internal fun lyricSeekPositionMs(lineStartMs: Long, offsetMs: Int): Long =
-    (lineStartMs - offsetMs.toLong()).coerceAtLeast(0L)
+    (lineStartMs - offsetMs.toLong() - LYRICS_LEAD_MS).coerceAtLeast(0L)
 
 private class OffsetLongState(
     private val base: LongState,
