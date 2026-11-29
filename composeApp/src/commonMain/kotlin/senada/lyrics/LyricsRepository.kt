@@ -45,6 +45,7 @@ internal sealed interface LyricsDocument {
         val lines: List<String>,
         val romanizations: Map<Int, String> = emptyMap(),
         val translations: Map<Int, String> = emptyMap(),
+        val translationsByLanguage: Map<Int, Map<String, String>> = emptyMap(),
     ) : LyricsDocument
     data object Instrumental : LyricsDocument
     data object Unavailable : LyricsDocument
@@ -482,6 +483,9 @@ private fun JsonObject.evaluateCandidate(track: Track): CandidateEvaluation? {
                             }.toMap(),
                             nonEmpty.mapIndexedNotNull { index, line ->
                                 line.translation?.let { index to it }
+                            }.toMap(),
+                            nonEmpty.mapIndexedNotNull { index, line ->
+                                line.translationsByLanguage.takeIf { it.isNotEmpty() }?.let { index to it }
                             }.toMap(),
                         )
                     }

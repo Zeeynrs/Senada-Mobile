@@ -13,7 +13,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -173,6 +178,22 @@ class WordLyricsSourcesTest {
     }
 
     @Test
+    fun lyricsPlusCarriesStructuredTranslationsOntoEnhancedLrcTiming() = runTest {
+        client {
+            respond("""
+                {"type":"Line","lyrics":[
+                    {"time":1015,"text":"Sky","translation":{"lang":"id","text":"Langit"}},
+                    {"time":3590,"text":"Distant lyric","translation":{"lang":"id","text":"Terlalu jauh"}}
+                ],"syncedLyrics":"[00:01.01]<00:01.01>Sky<00:01.80>\n[00:03.00]<00:03.00>Stars<00:03.20>"}
+            """.trimIndent())
+        }.use { http ->
+            val candidate = LyricsPlusSource(http).search(track).single()
+            assertTrue(candidate.wordSynced)
+            assertEquals(listOf("Langit", null), candidate.lines.map { it.translation })
+        }
+    }
+
+    @Test
     fun lyricsPlusReturnsNoCandidatesWhenBothMirrorsMiss() = runTest {
         client { respond("", HttpStatusCode.NotFound) }.use { http ->
             assertTrue(LyricsPlusSource(http).search(track).isEmpty())
@@ -195,7 +216,7 @@ class WordLyricsSourcesTest {
             if (request.url.encodedPath == "/v1/translated/abcdefghijk") {
                 return@client respond("""
                     {"type":"success","data":[{"videoId":"abcdefghijk","language":"id",
-                    "translatedLyric":"[00:02.00]Unmatched\n[00:01.00]Langit biru"}]}
+                    "translatedLyric":"[00:02.00]Unmatched\n[00:01.02]Langit biru"}]}
                 """.trimIndent())
             }
             assertEquals("/v1/abcdefghijk", request.url.encodedPath)
@@ -233,6 +254,36 @@ class WordLyricsSourcesTest {
             assertFalse(candidate.wordSynced)
             assertEquals(2000L, candidate.lines.single().startMs)
             assertEquals("Sky", candidate.lines.single().text)
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun simpMusicKeepsTranslationWithinTheParallelRequestBudget() = runTest {
+        for (lyricsDelay in listOf(200L, 650L)) {
+            val start = currentTime
+            var translationStartedAt: Long? = null
+            HttpClient(MockEngine) {
+                engine {
+                    dispatcher = StandardTestDispatcher(testScheduler)
+                    addHandler { request ->
+                        if (request.url.encodedPath.startsWith("/v1/translated/")) {
+                            translationStartedAt = currentTime - start
+                            delay(800L)
+                            respond("""{"type":"success","data":[{"translatedLyric":"[00:01.00]Translation"}]}""")
+                        } else {
+                            delay(lyricsDelay)
+                            respond("""{"type":"success","data":[{"syncedLyrics":"[00:01.00]Original"}]}""")
+                        }
+                    }
+                }
+            }.use { http ->
+                val line = SimpMusicSource(http).search(track).single().lines.single()
+                assertEquals(0L, translationStartedAt)
+                assertEquals(maxOf(300L, lyricsDelay), currentTime - start)
+                assertEquals("Original", line.text)
+                assertNull(line.translation)
+            }
         }
     }
 

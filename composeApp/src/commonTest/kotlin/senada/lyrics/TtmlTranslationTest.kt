@@ -48,4 +48,25 @@ class TtmlTranslationTest {
         assertEquals(listOf("Night & stars", "Blue sky", null), lines.map { it.translation })
         assertEquals("yoru", lines.first().romanization)
     }
+
+    @Test
+    fun prefersAppLanguageThenEnglishThenFirstAvailable() {
+        val lines = TtmlParser.parse(
+            """
+            <tt><head><metadata><translations>
+              <translation xml:lang="fr"><text for="L1">Nuit</text><text for="L2">Ciel</text></translation>
+              <translation xml:lang="en-US"><text for="L1">Night</text></translation>
+              <translation xml:lang="id-ID"><text for="L1">Malam</text></translation>
+              <translation xml:lang="es"><text for="L2">Cielo</text></translation>
+            </translations></metadata></head><body><div>
+              <p begin="1s" key="L1">夜</p><p begin="2s" key="L2">空</p>
+            </div></body></tt>
+            """.trimIndent(),
+        )
+
+        assertEquals("Malam", lines[0].translationFor("id"))
+        assertEquals("Night", lines[0].translationFor("en"))
+        assertEquals("Night", lines[0].translationFor("de"))
+        assertEquals("Ciel", lines[1].translationFor("id"))
+    }
 }

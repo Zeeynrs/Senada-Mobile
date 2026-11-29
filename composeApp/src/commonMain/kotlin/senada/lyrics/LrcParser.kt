@@ -19,6 +19,7 @@ internal data class LyricLine(
     val agent: String? = null,
     val background: LyricLine? = null,
     val translation: String? = null,
+    val translationsByLanguage: Map<String, String> = emptyMap(),
 )
 
 private val whitespaceRun = Regex("""\s+""")
@@ -190,13 +191,14 @@ internal object LrcParser {
         return parseLrc(text)
     }
 
-    fun parseTranslation(text: String): List<LyricLine> = parseLrc(text, separateBacking = false)
+    fun parseTranslation(text: String, offsetMs: Long?): List<LyricLine> =
+        parseLrc(text, separateBacking = false, offsetOverrideMs = offsetMs)
 
-    private fun parseLrc(text: String, separateBacking: Boolean = true): List<LyricLine> {
-        val offsetMs = offset.findAll(text)
-            .mapNotNull { it.groupValues[1].toLongOrNull() }
-            .lastOrNull() ?: 0L
+    fun declaredOffsetMs(text: String): Long? =
+        offset.findAll(text).mapNotNull { it.groupValues[1].toLongOrNull() }.lastOrNull()
 
+    private fun parseLrc(text: String, separateBacking: Boolean = true, offsetOverrideMs: Long? = null): List<LyricLine> {
+        val offsetMs = offsetOverrideMs ?: declaredOffsetMs(text) ?: 0L
         data class RawParsedLine(
             val startMs: Long,
             val text: String,
@@ -290,7 +292,7 @@ internal object LrcParser {
             )
         }
 
-        if (!separateBacking) return finalized.map { it.second }
+        if (!separateBacking) return finalized.mapNotNull { (backing, line) -> line.takeUnless { backing } }
         val result = mutableListOf<LyricLine>()
         for ((isBackground, parsedLine) in finalized) {
             if (isBackground) {
@@ -504,22 +506,26 @@ internal object TtmlParser {
                         background = parsed.background,
                     )
                     val line = if (parsed.usedLegacyNestedBg) rawLine else splitInlineBackingVocal(rawLine)
-                    val translation = lyricTranslation(line.text, parsed.translation)
-                        ?: lyricTranslation(line.text, attrs["key"]?.let(translations::get))
-                    lines += line.copy(translation = translation)
+                    val localized = translations[attrs["key"]].orEmpty().mapNotNull { (lang, value) ->
+                        lyricTranslation(line.text, value)?.let { lang to it }
+                    }.toMap()
+                    val translation = localized["en"] ?: localized.values.firstOrNull()
+                        ?: lyricTranslation(line.text, parsed.translation)
+                    lines += line.copy(translation = translation, translationsByLanguage = localized)
                 }
             }
         }
         return lines.sortedBy { it.startMs }
     }
 
-    private fun translationsByLineKey(ttml: String): Map<String, String> = buildMap {
+    private fun translationsByLineKey(ttml: String): Map<String, Map<String, String>> = buildMap<String, MutableMap<String, String>> {
         val head = headTag.find(ttml)?.groupValues?.get(2) ?: return@buildMap
         for (translation in translationTag.findAll(head)) {
+            val language = parseAttrs(translation.groupValues[1])["lang"].orEmpty().substringBefore('-').lowercase()
             for (text in referenceTextTag.findAll(translation.groupValues[2])) {
                 val key = parseAttrs(text.groupValues[1])["for"] ?: continue
                 val value = plainXmlText(text.groupValues[2])
-                if (value.isNotEmpty() && key !in this) put(key, value)
+                if (value.isNotEmpty()) getOrPut(key) { mutableMapOf() }.getOrPut(language) { value }
             }
         }
     }

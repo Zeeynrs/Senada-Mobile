@@ -189,7 +189,7 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
     private fun List<LyricLine>.withQqTranslation(raw: String?): List<LyricLine> {
         val translations = parseLrcTranslations(raw?.let(::decodeQqLyricText)).filterValues { it != "//" }
         // QQ's translated LRC truncates the QRC millisecond timestamps to centiseconds.
-        return withTimestampTranslations(translations, timestampPrecisionMs = 10L)
+        return withTimestampTranslations(translations, toleranceMs = 9L)
     }
 
     private fun decodeQqLyricText(raw: String): String? {

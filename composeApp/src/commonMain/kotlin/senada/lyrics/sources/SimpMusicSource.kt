@@ -3,6 +3,7 @@ package senada.lyrics.sources
 
 import io.ktor.client.HttpClient
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
@@ -18,7 +19,9 @@ internal class SimpMusicSource(private val http: HttpClient) : LyricsSource {
     override suspend fun search(track: Track): List<LyricsCandidate> = coroutineScope {
         val videoId = track.youtubeVideoId()?.takeIf(VIDEO_ID::matches) ?: return@coroutineScope emptyList()
         val durationMs = track.durationMs?.takeIf { it > 0L }
-        val translation = async { fetchTranslation(videoId) }
+        val translation = async(start = CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(TRANSLATION_BUDGET_MS) { fetchTranslation(videoId) }.orEmpty()
+        }
         val candidates = http.getLyricsJson(id, "$API/$videoId") { response ->
             if (response.lyricsString("type") != "success" && !response.lyricsFlag("success")) {
                 return@getLyricsJson emptyList()
@@ -43,7 +46,7 @@ internal class SimpMusicSource(private val http: HttpClient) : LyricsSource {
         else candidates.map { it.copy(lines = it.lines.withTimestampTranslations(byTimestamp)) }
     }
 
-    private suspend fun fetchTranslation(videoId: String): Map<Long, String> = withTimeoutOrNull(1_000L) {
+    private suspend fun fetchTranslation(videoId: String): Map<Long, String>? =
         try {
             http.getLyricsJson(id, "$API/translated/$videoId") { response ->
                 response.lyricsArray("data").firstNotNullOfOrNull { item ->
@@ -55,7 +58,6 @@ internal class SimpMusicSource(private val http: HttpClient) : LyricsSource {
         } catch (_: LyricsSourceException) {
             null
         }
-    }.orEmpty()
 
     private fun parseCandidate(entry: JsonObject): LyricsCandidate? {
         val lines = sequenceOf("richSyncLyrics", "syncedLyrics")
@@ -75,6 +77,7 @@ internal class SimpMusicSource(private val http: HttpClient) : LyricsSource {
 
     private companion object {
         const val API = "https://api-lyrics.simpmusic.org/v1"
+        const val TRANSLATION_BUDGET_MS = 300L
         val VIDEO_ID = Regex("[A-Za-z0-9_-]+")
     }
 }
