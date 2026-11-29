@@ -6,7 +6,9 @@ import kotlinx.serialization.json.JsonObject
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
 import senada.lyrics.LyricWord
+import senada.lyrics.lyricTranslation
 import senada.lyrics.stripBackingBrackets
+import senada.lyrics.withTimestampTranslations
 import senada.model.Track
 
 internal class LyricsPlusSource(private val http: HttpClient) : LyricsSource {
@@ -40,7 +42,13 @@ internal class LyricsPlusSource(private val http: HttpClient) : LyricsSource {
         } else {
             val synced = response.lyricsString("syncedLyrics")?.let(LrcParser::parse)
                 .orEmpty().filter { it.text.isNotBlank() || it.background != null }
-            synced.takeIf { it.hasWordTiming() } ?: structured.ifEmpty { synced }
+            if (synced.hasWordTiming()) {
+                synced.withTimestampTranslations(structured.mapNotNull { line ->
+                    line.translation?.let { line.startMs to it }
+                }.toMap())
+            } else {
+                structured.ifEmpty { synced }
+            }
         }
         if (lines.isEmpty()) return null
         val metadata = response.lyricsObject("metadata")
@@ -97,7 +105,10 @@ private fun parseLine(row: JsonObject): LyricLine? {
         backingRow -> voiceLine(emptyList(), text, start, end, agent, true)
         else -> null
     }
-    return leadLine?.copy(background = background) ?: background?.let {
+    return leadLine?.copy(
+        background = background,
+        translation = lyricTranslation(leadLine.text, (row["translation"] as? JsonObject)?.lyricsString("text")),
+    ) ?: background?.let {
         LyricLine(startMs = it.startMs, text = "", endMs = it.endMs, agent = it.agent, background = it)
     }
 }

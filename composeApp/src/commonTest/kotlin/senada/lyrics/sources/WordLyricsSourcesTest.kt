@@ -114,6 +114,7 @@ class WordLyricsSourcesTest {
                 {"type":"Word","metadata":{"title":"Window","artist":"Blue Sky"},"duration":91.7,
                  "syncedLyrics":"[00:01.00]Fallback",
                  "lyrics":[{"time":1000,"duration":1400,"text":"Hello sky","element":{"singer":"v1"},
+                 "translation":{"lang":"id","text":"Halo langit"},
                  "syllabus":[{"time":1000,"duration":120,"text":"Hel"},
                              {"time":1140,"duration":220,"text":"lo"},
                              {"time":1460,"duration":300,"text":"sky"},
@@ -127,6 +128,7 @@ class WordLyricsSourcesTest {
             assertEquals("Blue Sky", candidate.artist)
             assertEquals(91_700L, candidate.durationMs)
             assertEquals("Hello sky", line.text)
+            assertEquals("Halo langit", line.translation)
             assertEquals("v1", line.agent)
             assertEquals(listOf(LyricWord(1000, 360, "Hello "), LyricWord(1460, 300, "sky")), line.words)
             assertEquals("Oh", line.background?.text)
@@ -190,6 +192,12 @@ class WordLyricsSourcesTest {
     fun simpMusicUsesVideoIdAndPrefersRichLyricsForTheMatchingDuration() = runTest {
         client { request ->
             assertEquals("api-lyrics.simpmusic.org", request.url.host)
+            if (request.url.encodedPath == "/v1/translated/abcdefghijk") {
+                return@client respond("""
+                    {"type":"success","data":[{"videoId":"abcdefghijk","language":"id",
+                    "translatedLyric":"[00:02.00]Unmatched\n[00:01.00]Langit biru"}]}
+                """.trimIndent())
+            }
             assertEquals("/v1/abcdefghijk", request.url.encodedPath)
             respond("""
                 {"type":"success","data":[
@@ -204,6 +212,7 @@ class WordLyricsSourcesTest {
             assertTrue(candidate.wordSynced)
             assertEquals(92_000L, candidate.durationMs)
             assertEquals("Blue sky", candidate.lines.single().text)
+            assertEquals("Langit biru", candidate.lines.single().translation)
             assertEquals(
                 listOf(LyricWord(1000, 450, "Blue "), LyricWord(1450, 350, "sky")),
                 candidate.lines.single().words,
@@ -213,8 +222,12 @@ class WordLyricsSourcesTest {
 
     @Test
     fun simpMusicFallsBackToLineSyncedLrc() = runTest {
-        client {
-            respond("""{"type":"success","data":[{"richSyncLyrics":"","syncedLyrics":"[00:02.00]Sky"}]}""")
+        client { request ->
+            if (request.url.encodedPath.startsWith("/v1/translated/")) {
+                respond("", HttpStatusCode.Forbidden)
+            } else {
+                respond("""{"type":"success","data":[{"richSyncLyrics":"","syncedLyrics":"[00:02.00]Sky"}]}""")
+            }
         }.use { http ->
             val candidate = SimpMusicSource(http).search(track).single()
             assertFalse(candidate.wordSynced)

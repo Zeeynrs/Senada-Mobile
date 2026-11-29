@@ -66,6 +66,7 @@ internal data class LyricsAppearance(
     val alignment: LyricsAlignment = LyricsAlignment.Left,
     val highlight: LyricsHighlight = LyricsHighlight.Karaoke,
     val romanization: Boolean = false,
+    val translation: Boolean = false,
 )
 
 internal fun lyricsAppearanceFromJson(value: JsonElement?): LyricsAppearance {
@@ -76,6 +77,7 @@ internal fun lyricsAppearanceFromJson(value: JsonElement?): LyricsAppearance {
         alignment = json.enumValue("alignment", LyricsAlignment.Left),
         highlight = json.enumValue("highlight", LyricsHighlight.Karaoke),
         romanization = (json["romanization"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        translation = (json["translation"] as? JsonPrimitive)?.booleanOrNull ?: false,
     )
 }
 
@@ -90,4 +92,5 @@ internal fun LyricsAppearance.toJson(): JsonObject = buildJsonObject {
     put("alignment", alignment.name.lowercase())
     put("highlight", highlight.name.lowercase())
     put("romanization", romanization)
+    put("translation", translation)
 }

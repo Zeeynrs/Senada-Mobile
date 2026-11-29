@@ -9,9 +9,15 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlin.math.abs
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
 import senada.lyrics.LyricWord
+import senada.lyrics.lyricTranslation
 import senada.model.Track
 
 /**
@@ -325,6 +331,7 @@ internal class KuGouSource(private val http: HttpClient) : LyricsSource {
 
         private val KRC_LINE_REGEX = Regex("""^\[(\d+),(\d+)](.*)$""")
         private val KRC_WORD_REGEX = Regex("""<(\d+),(\d+)(?:,-?\d+)?>(.*?)(?=<\d+,\d+(?:,-?\d+)?>|$)""")
+        private val KRC_LANGUAGE_REGEX = Regex("""^\[language:([^\]]+)]$""", RegexOption.IGNORE_CASE)
 
         internal fun hasKrcMagic(bytes: ByteArray): Boolean =
             bytes.size >= 4 &&
@@ -357,8 +364,9 @@ internal class KuGouSource(private val http: HttpClient) : LyricsSource {
          */
         internal fun parseKrc(krc: String): List<LyricLine> {
             val offsetMs = parseOffsetTagMs(krc)
-            return krc.lineSequence().mapNotNull { raw ->
-                val match = KRC_LINE_REGEX.matchEntire(raw.trim()) ?: return@mapNotNull null
+            val translations = krcTranslations(krc)
+            val rows = krc.lineSequence().mapNotNull { KRC_LINE_REGEX.matchEntire(it.trim()) }
+            return rows.withIndex().mapNotNull { (row, match) ->
                 val rawLineStart = match.groupValues[1].toLongOrNull() ?: return@mapNotNull null
                 val lineDuration = match.groupValues[2].toLongOrNull() ?: 0L
                 val body = match.groupValues[3]
@@ -375,13 +383,33 @@ internal class KuGouSource(private val http: HttpClient) : LyricsSource {
                     )
                 }.toList()
 
-                buildTimedLyricLine(
+                val line = buildTimedLyricLine(
                     startMs = lineStart,
                     durationMs = lineDuration,
                     rawWords = words,
                     fallbackText = if (words.isEmpty()) body else "",
-                )
+                ) ?: return@mapNotNull null
+                val translation = lyricTranslation(line.text, translations?.getOrNull(row)?.let { entry ->
+                    ((entry as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.takeIf { it.isString }?.content
+                })
+                if (translation == null) line else line.copy(translation = translation)
             }.sortedBy { it.startMs }.toList()
+        }
+
+        private fun krcTranslations(krc: String): JsonArray? {
+            val encoded = krc.lineSequence().firstNotNullOfOrNull {
+                KRC_LANGUAGE_REGEX.matchEntire(it.trim())?.groupValues?.get(1)
+            } ?: return null
+            val json = decodeBase64OrNull(encoded)?.decodeToString() ?: return null
+            val data = try {
+                Json.parseToJsonElement(json) as? JsonObject
+            } catch (_: SerializationException) {
+                return null
+            }
+            // KRC type 1 is a translation row for each timed lyric row in file order.
+            return (data?.get("content") as? JsonArray)?.firstNotNullOfOrNull { entry ->
+                (entry as? JsonObject)?.takeIf { it.intVal("type") == 1 }?.get("lyricContent") as? JsonArray
+            }
         }
     }
 }

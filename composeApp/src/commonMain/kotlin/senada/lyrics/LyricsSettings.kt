@@ -36,6 +36,7 @@ import senada.resources.lyrics_font_title
 import senada.resources.lyrics_highlight_title
 import senada.resources.lyrics_preview_heading
 import senada.resources.lyrics_romanization_title
+import senada.resources.lyrics_translation_title
 import senada.resources.lyrics_sample_1
 import senada.resources.lyrics_sample_2
 import senada.resources.lyrics_sample_3
@@ -63,7 +64,12 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LyricsLineText(appString(Res.string.lyrics_sample_1), appearance, LyricLineState.Past, baseSize = 18f)
-                    val sample = if (appearance.romanization) "함께 노래해" else appString(Res.string.lyrics_sample_2)
+                    val sampleTranslation = appString(Res.string.lyrics_sample_2)
+                    val sample = when {
+                        appearance.translation -> "리듬을 따라가"
+                        appearance.romanization -> "함께 노래해"
+                        else -> sampleTranslation
+                    }
                     val timing = if (appearance.highlight == LyricsHighlight.Karaoke) {
                         remember(sample) { karaokeTiming(LyricLine(0L, sample), 1_000L) }
                     } else {
@@ -72,6 +78,7 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
                     LyricsLineText(
                         sample, appearance, LyricLineState.Active, baseSize = 18f,
                         timing = timing, positionMs = remember { mutableLongStateOf(550L) },
+                        translation = sampleTranslation,
                     )
                     LyricsLineText(appString(Res.string.lyrics_sample_3), appearance, LyricLineState.Upcoming, baseSize = 18f)
                 }
@@ -88,13 +95,19 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
             LyricsOptions(appString(Res.string.lyrics_highlight_title), LyricsHighlight.entries, appearance.highlight, { it.label(language) }, enabled) { highlight ->
                 preferences.updateLyricsAppearance { it.copy(highlight = highlight) }
             }
-            val romanizationOn = appString(Res.string.state_on)
-            val romanizationOff = appString(Res.string.state_off)
+            val on = appString(Res.string.state_on)
+            val off = appString(Res.string.state_off)
             LyricsOptions(
                 appString(Res.string.lyrics_romanization_title), listOf(false, true), appearance.romanization,
-                { if (it) romanizationOn else romanizationOff }, enabled,
+                { if (it) on else off }, enabled,
             ) { show ->
                 preferences.updateLyricsAppearance { it.copy(romanization = show) }
+            }
+            LyricsOptions(
+                appString(Res.string.lyrics_translation_title), listOf(false, true), appearance.translation,
+                { if (it) on else off }, enabled,
+            ) { show ->
+                preferences.updateLyricsAppearance { it.copy(translation = show) }
             }
         }
     }

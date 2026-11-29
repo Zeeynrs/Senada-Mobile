@@ -371,6 +371,7 @@
     <string name="lyrics_highlight_glow">Pendar</string>
     <string name="lyrics_highlight_karaoke">Karaoke</string>
     <string name="lyrics_romanization_title">Romanisasi</string>
+    <string name="lyrics_translation_title">Terjemahan</string>
     <string name="lyrics_source_title">Sumber lirik lagu ini</string>
     <string name="lyrics_source_auto">Otomatis</string>
     <string name="lyrics_source_auto_with">Otomatis (%1$s)</string>

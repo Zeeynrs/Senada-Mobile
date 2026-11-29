@@ -41,7 +41,11 @@ import senada.resources.error_lyrics_unreadable
 
 internal sealed interface LyricsDocument {
     data class Synced(val lines: List<LyricLine>) : LyricsDocument
-    data class Plain(val lines: List<String>, val romanizations: Map<Int, String> = emptyMap()) : LyricsDocument
+    data class Plain(
+        val lines: List<String>,
+        val romanizations: Map<Int, String> = emptyMap(),
+        val translations: Map<Int, String> = emptyMap(),
+    ) : LyricsDocument
     data object Instrumental : LyricsDocument
     data object Unavailable : LyricsDocument
 }
@@ -475,6 +479,9 @@ private fun JsonObject.evaluateCandidate(track: Track): CandidateEvaluation? {
                             nonEmpty.map { it.text },
                             nonEmpty.mapIndexedNotNull { index, line ->
                                 line.romanization?.let { index to it }
+                            }.toMap(),
+                            nonEmpty.mapIndexedNotNull { index, line ->
+                                line.translation?.let { index to it }
                             }.toMap(),
                         )
                     }

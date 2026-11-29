@@ -65,7 +65,7 @@ class OfflineStoreTest {
             assertNull(store.find(track))
             assertEquals(emptyList(), store.list())
 
-            val lyrics = LyricsDocument.Plain(listOf("夜"), mapOf(0 to "yoru"))
+            val lyrics = LyricsDocument.Plain(listOf("夜"), mapOf(0 to "yoru"), translations = mapOf(0 to "Night"))
             store.save(
                 track, audio, writeAudio = { files.write(it) { writeUtf8("complete") } },
                 writeCover = { files.write(it) { writeUtf8("cover") } }, readLyrics = { lyrics },
@@ -98,6 +98,7 @@ class OfflineStoreTest {
                         startMs = 1_000L,
                         text = "夜の空",
                         romanization = "yoru no sora",
+                        translation = "Night sky",
                         words = listOf(
                             LyricWord(1_000L, 400L, "夜の"),
                             LyricWord(1_400L, 600L, "空"),
@@ -112,6 +113,32 @@ class OfflineStoreTest {
             )
             val reopened = OfflineStore(root, files) { "file://$it" }
             assertEquals(lyrics, reopened.lyrics(track))
+        } finally {
+            files.deleteRecursively(root, mustExist = false)
+        }
+    }
+
+    @Test
+    fun legacyLyricsWithoutTranslationStillLoad() {
+        val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "senada-offline-old-${Random.nextLong()}"
+        val dir = root / "test-id"
+        val manifest = dir / "song.json"
+        try {
+            files.createDirectories(dir)
+            files.write(dir / "audio.m4a") { writeUtf8("complete") }
+            val store = OfflineStore(root, files) { "file://$it" }
+            val legacyDocs = listOf(
+                """{"type":"plain","lines":["夜"],"romanizations":{"0":"yoru"}}""" to
+                    LyricsDocument.Plain(listOf("夜"), mapOf(0 to "yoru")),
+                """{"type":"synced","lines":[{"time":1000,"text":"夜","romanization":"yoru"}]}""" to
+                    LyricsDocument.Synced(listOf(LyricLine(1000L, "夜", romanization = "yoru"))),
+            )
+            for ((json, expected) in legacyDocs) {
+                files.write(manifest) {
+                    writeUtf8("""{"id":"${track.id}","title":"Lagu uji","lyrics":$json}""")
+                }
+                assertEquals(expected, store.lyrics(track))
+            }
         } finally {
             files.deleteRecursively(root, mustExist = false)
         }

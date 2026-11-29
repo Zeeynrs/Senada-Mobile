@@ -15,6 +15,8 @@ import kotlinx.serialization.json.put
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
 import senada.lyrics.LyricWord
+import senada.lyrics.parseLrcTranslations
+import senada.lyrics.withTimestampTranslations
 import senada.model.Track
 
 /**
@@ -115,7 +117,7 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
                 put("songID", song.id)
                 put("songMID", song.mid)
                 put("qrc", 1)
-                put("trans", 0)
+                put("trans", 1)
                 put("roma", 0)
                 put("crypt", 1)
                 put("lrc_t", 0)
@@ -124,9 +126,10 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
                 put("trans_t", 0)
             },
         )
-        val qrcRaw = qrcRoot?.obj("req")?.obj("data")?.str("lyric")
-        if (!qrcRaw.isNullOrBlank()) {
-            decodeQqLyricPayload(qrcRaw)?.let { return it }
+        val qrcData = qrcRoot?.obj("req")?.obj("data")
+        val qrcTranslation = qrcData?.str("trans")
+        qrcData?.str("lyric")?.let(::decodeQqLyricPayload)?.let {
+            return it.withQqTranslation(qrcTranslation)
         }
 
         // Fall back to plain base64 LRC when encrypted QRC is unavailable for this track.
@@ -136,11 +139,12 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
             param = buildJsonObject {
                 put("songMID", song.mid)
                 put("songID", song.id)
+                put("trans", 1)
             },
         ) ?: return null
-        val lrcEncoded = lrcRoot.obj("req")?.obj("data")?.str("lyric")
-        if (lrcEncoded.isNullOrBlank()) return null
-        return decodeQqLyricPayload(lrcEncoded)
+        val lrcData = lrcRoot.obj("req")?.obj("data") ?: return null
+        val lines = lrcData.str("lyric")?.let(::decodeQqLyricPayload) ?: return null
+        return lines.withQqTranslation(lrcData.str("trans")?.takeIf { it.isNotBlank() } ?: qrcTranslation)
     }
 
     private suspend fun musicu(module: String, method: String, param: JsonObject): JsonObject? {
@@ -182,22 +186,23 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
         return root
     }
 
-    private fun decodeQqLyricPayload(raw: String): List<LyricLine>? {
-        val decrypted = QqQrcCrypto.decryptQrc(raw)
-        if (decrypted != null) {
-            val content = QqQrcCrypto.extractLyricContent(decrypted)
-            val qrcLines = parseQrc(content).withoutCnCredits()
-            if (qrcLines.hasSungLyrics()) return qrcLines
+    private fun List<LyricLine>.withQqTranslation(raw: String?): List<LyricLine> {
+        val translations = parseLrcTranslations(raw?.let(::decodeQqLyricText)).filterValues { it != "//" }
+        // QQ's translated LRC truncates the QRC millisecond timestamps to centiseconds.
+        return withTimestampTranslations(translations, timestampPrecisionMs = 10L)
+    }
 
-            val lrcLines = LrcParser.parse(content).withoutCnCredits().withCnDuetAgents()
-            if (lrcLines.hasSungLyrics()) return lrcLines
+    private fun decodeQqLyricText(raw: String): String? {
+        val payload = raw.trim().removePrefix("\uFEFF")
+        val text = when {
+            payload.startsWith('[') || payload.startsWith('<') -> payload
+            else -> QqQrcCrypto.decryptQrc(payload) ?: decodeBase64OrNull(payload)?.decodeToString() ?: return null
         }
+        return QqQrcCrypto.extractLyricContent(text.removePrefix("\uFEFF"))
+    }
 
-        val decodedBytes = decodeBase64OrNull(raw) ?: return null
-        val decodedText = decodedBytes.decodeToString().removePrefix("\uFEFF")
-        if (decodedText.isBlank()) return null
-
-        val content = QqQrcCrypto.extractLyricContent(decodedText)
+    private fun decodeQqLyricPayload(raw: String): List<LyricLine>? {
+        val content = decodeQqLyricText(raw) ?: return null
         val qrcLines = parseQrc(content).withoutCnCredits()
         if (qrcLines.hasSungLyrics()) return qrcLines
 

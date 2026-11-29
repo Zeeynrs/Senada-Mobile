@@ -21,6 +21,23 @@ import senada.lyrics.karaokeTiming
 import senada.model.Track
 
 class KuGouSourceTest {
+    @Test
+    fun attachesKrcLanguageTranslationBeforeSortingRows() {
+        val metadata = """{"content":[{"type":0,"lyricContent":[["sora"]]},{"type":1,"lyricContent":[["Sky"],[""],["Night"]]}]}"""
+        val encoded = Base64.Default.encode(metadata.encodeToByteArray())
+        val lines = KuGouSource.parseKrc(
+            """
+            [language:$encoded]
+            [3000,500]<0,500,0>空
+            [2000,500]<0,500,0>Same
+            [1000,500]<0,500,0>夜
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("夜", "Same", "空"), lines.map { it.text })
+        assertEquals(listOf("Night", null, "Sky"), lines.map { it.translation })
+    }
+
     private val track = Track(
         id = "yt:track:demo3",
         title = "Morning Light",
