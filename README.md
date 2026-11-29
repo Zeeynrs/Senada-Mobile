@@ -1,6 +1,6 @@
 # Senada Mobile
 
-Senada Mobile adalah aplikasi musik untuk **Android dan iOS** yang dibangun dengan **Kotlin Multiplatform dan Compose Multiplatform**. Aplikasi ini sedang disiapkan untuk beta komunitas.
+Senada Mobile adalah aplikasi musik untuk **Android dan iOS** yang dibangun dengan **Kotlin Multiplatform dan Compose Multiplatform**. Versi stabil pertama, 1.1.0, tersedia di halaman [Releases](https://github.com/Zeeynrs/Senada-Mobile/releases).
 
 Kode sumber tersedia di [Zeeynrs/Senada-Mobile](https://github.com/Zeeynrs/Senada-Mobile).
 
@@ -42,7 +42,7 @@ Senada mengakses YouTube Music langsung dari ponsel tanpa server Senada. Cara ak
 
 Versi dependensi lainnya tercatat di [version catalog](gradle/libs.versions.toml).
 
-## Target beta pertama
+## Fitur
 
 - [x] Pencarian lagu dan hasil berhalaman dari YouTube Music.
 - [x] Pemutar, antrean tersimpan, ulangi, acak, serta kontrol media sistem saat layar terkunci.
@@ -58,7 +58,6 @@ Versi dependensi lainnya tercatat di [version catalog](gradle/libs.versions.toml
 1. Uji layar cadangan di iPhone dan Android, termasuk pertukaran data dengan Senada Desktop.
 2. Tambahkan warna tema yang mengikuti sampul, pilihan tema, dan impor satu file audio lewat pemilih dokumen.
 3. Uji sesi pemutaran panjang, kestabilan, dan performa dengan build rilis di perangkat Android dan iPhone fisik.
-4. Bagikan build beta lewat sideload ke komunitas kecil setelah memastikan pembaruan mempertahankan data pengguna.
 
 ## Proyek terkait
 

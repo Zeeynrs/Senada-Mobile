@@ -315,7 +315,7 @@ class WordLyricsSourcesTest {
         reply: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
     ): HttpClient = HttpClient(MockEngine { request ->
         assertEquals(
-            "Senada Mobile/1.0.2 (https://github.com/Zeeynrs/Senada-Mobile)",
+            "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)",
             request.headers[HttpHeaders.UserAgent],
         )
         reply(request)

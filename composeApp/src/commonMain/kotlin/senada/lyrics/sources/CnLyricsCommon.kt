@@ -28,7 +28,7 @@ import senada.lyrics.LyricWord
 import senada.lyrics.stripBackingBrackets
 import senada.model.Track
 
-internal const val CN_LYRICS_USER_AGENT = "Senada Mobile/1.0.2 (https://github.com/Zeeynrs/Senada-Mobile)"
+internal const val CN_LYRICS_USER_AGENT = "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)"
 internal const val CN_SOURCE_CONNECT_TIMEOUT_MS = 5_000L
 internal const val CN_SOURCE_REQUEST_TIMEOUT_MS = 10_000L
 internal const val CN_MAX_LYRIC_FETCH_ATTEMPTS = 3
