@@ -35,6 +35,12 @@ internal class FakeAudioOutput : SampleAudioOutput {
         if (emitEventOnPlay) emitEvent()
     }
 
+    val preloads = mutableListOf<SampleAudioSelection>()
+
+    override fun preload(selection: SampleAudioSelection) {
+        preloads += selection
+    }
+
     override fun pause() {
         pauseCount++
         volumesAtPause += volume

@@ -18,6 +18,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
@@ -33,6 +34,7 @@ import senada.playback.PlaybackState
 import senada.playback.QueueStore
 import senada.playback.RepeatMode as QueueRepeatMode
 import senada.playback.SampleAudioOutput
+import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioStatus
 import senada.app.AppStrings
 import senada.resources.Res
@@ -92,7 +94,9 @@ private class AndroidQueueStore(context: Context) : QueueStore {
 }
 
 @OptIn(UnstableApi::class)
-private class ExoAudioOutput(context: Context, initialEffects: AudioEffects) : SampleAudioOutput {
+private class ExoAudioOutput(private val context: Context, initialEffects: AudioEffects) : SampleAudioOutput {
+    private val cachedSources by lazy { ProgressiveMediaSource.Factory(AudioCache.dataSourceFactory(context)) }
+
     private val effectsProcessor = SenadaEffectsAudioProcessor()
     private val renderersFactory = object : DefaultRenderersFactory(context) {
         override fun buildAudioSink(
@@ -176,6 +180,17 @@ private class ExoAudioOutput(context: Context, initialEffects: AudioEffects) : S
         }
         player.play()
     }
+
+    /** Stream dengan kunci cache dibaca lewat [AudioCache]; file lokal dan unduhan tetap langsung. */
+    override fun play(selection: SampleAudioSelection, startAtMs: Long) {
+        val key = selection.cacheKey ?: return play(selection.uri, restart = true, startAtMs = startAtMs)
+        val item = MediaItem.Builder().setUri(selection.uri).setCustomCacheKey(key).build()
+        player.setMediaSource(cachedSources.createMediaSource(item), startAtMs)
+        player.prepare()
+        player.play()
+    }
+
+    override fun preload(selection: SampleAudioSelection) = AudioCache.preload(context, selection)
 
     override fun pause() = player.pause()
 

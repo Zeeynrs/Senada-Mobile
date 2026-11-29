@@ -668,6 +668,7 @@
     <string name="backup_invalid">Backup file format is invalid or unsupported.</string>
     <string name="storage_title">Storage</string>
     <string name="storage_cover_cache_size">Cover cache: %1$s</string>
+    <string name="storage_audio_cache_size">Audio cache: %1$s</string>
     <string name="storage_cover_cache_calculating">Calculating cover cache size…</string>
     <string name="storage_cover_cache_unavailable">Cover cache size is unavailable.</string>
     <string name="storage_clearing">Clearing…</string>

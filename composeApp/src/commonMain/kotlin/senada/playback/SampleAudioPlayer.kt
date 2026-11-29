@@ -20,6 +20,8 @@ internal data class SampleAudioSelection(
     /** Panjang audio menurut sumbernya; null bila hanya pemutar native yang tahu. */
     val durationMs: Long? = null,
     val loudnessDb: Float? = null,
+    /** Kunci cache audio yang tetap sama saat alamat stream diperbarui; null bila tidak di-cache. */
+    val cacheKey: String? = null,
 ) {
     /** Entri antrean yang alamat audionya belum didapat. */
     val isPending get() = uri.isEmpty()
@@ -101,6 +103,8 @@ internal interface SampleAudioOutput {
     fun play(selection: SampleAudioSelection, startAtMs: Long) {
         play(selection.uri, restart = true, startAtMs = startAtMs, endAtMs = selection.knownDurationMs)
     }
+    /** Mulai mengisi cache untuk awal [selection] yang mungkin diputar berikutnya; boleh diabaikan. */
+    fun preload(selection: SampleAudioSelection) {}
     /** Pilihan lama sudah tidak menjadi lagu aktif, walaupun item native masih dijeda. */
     fun clearSelection() {}
     fun pause()
