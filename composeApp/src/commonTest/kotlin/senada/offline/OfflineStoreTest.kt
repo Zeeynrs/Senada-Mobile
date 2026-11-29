@@ -65,7 +65,10 @@ class OfflineStoreTest {
             assertNull(store.find(track))
             assertEquals(emptyList(), store.list())
 
-            val lyrics = LyricsDocument.Plain(listOf("夜"), mapOf(0 to "yoru"), translations = mapOf(0 to "Night"))
+            val lyrics = LyricsDocument.Plain(
+                listOf("夜"), mapOf(0 to "yoru"), translations = mapOf(0 to "Night"),
+                translationsByLanguage = mapOf(0 to mapOf("en" to "Night", "id" to "Malam")),
+            )
             store.save(
                 track, audio, writeAudio = { files.write(it) { writeUtf8("complete") } },
                 writeCover = { files.write(it) { writeUtf8("cover") } }, readLyrics = { lyrics },
@@ -99,6 +102,7 @@ class OfflineStoreTest {
                         text = "夜の空",
                         romanization = "yoru no sora",
                         translation = "Night sky",
+                        translationsByLanguage = mapOf("en" to "Night sky", "id" to "Langit malam"),
                         words = listOf(
                             LyricWord(1_000L, 400L, "夜の"),
                             LyricWord(1_400L, 600L, "空"),

@@ -203,7 +203,8 @@ internal fun LyricsPanel(
                             LyricsLineText(
                                 line, appearance, LyricLineState.Plain, baseSize = 24f,
                                 romanization = document.romanizations[index],
-                                translation = document.translations[index],
+                                translation = document.translationsByLanguage[index]?.get(language.tag)
+                                    ?: document.translations[index],
                             )
                         }
                     }
@@ -302,7 +303,7 @@ internal fun LyricsLineText(
         }
         if (appearance.translation && !translation.isNullOrBlank()) {
             val translationSize = (size * .6f).coerceAtLeast(12f)
-            val alpha = if (state == LyricLineState.Active) .52f else color.alpha * .75f
+            val alpha = if (state == LyricLineState.Active) .7f else (color.alpha * .75f).coerceAtLeast(.45f)
             Text(
                 translation, Modifier.fillMaxWidth(),
                 color = color.copy(alpha = alpha),
@@ -388,6 +389,7 @@ private fun SyncedLyrics(
     topPadding: Dp,
     bottomPadding: Dp,
 ) {
+    val language = LocalAppLanguage.current
     val positionMs = rememberLyricsFramePosition(playback, offsetMs)
     val active = rememberActiveLyricIndex(lines, positionMs)
     val lineAlignments = remember(lines, appearance.alignment) {
@@ -473,7 +475,7 @@ private fun SyncedLyrics(
                 timing = timing,
                 positionMs = if (timing != null || (background != null && useKaraoke)) positionMs else null,
                 romanization = line.romanization,
-                translation = line.translation,
+                translation = line.translationFor(language.tag),
                 lineAlignment = lineAlignments[index],
                 background = background,
                 showBackground = showBackground,

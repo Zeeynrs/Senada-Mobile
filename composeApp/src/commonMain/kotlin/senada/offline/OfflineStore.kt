@@ -164,6 +164,13 @@ private fun LyricsDocument.encodeLyrics() = buildJsonObject {
                     translations.forEach { (index, text) -> put(index.toString(), text) }
                 })
             }
+            if (translationsByLanguage.isNotEmpty()) {
+                put("translationsByLanguage", buildJsonObject {
+                    translationsByLanguage.forEach { (index, variants) ->
+                        put(index.toString(), variants.encodeTranslations())
+                    }
+                })
+            }
         }
         is LyricsDocument.Synced -> {
             put("type", "synced")
@@ -174,6 +181,9 @@ private fun LyricsDocument.encodeLyrics() = buildJsonObject {
                         put("text", line.text)
                         line.romanization?.let { put("romanization", it) }
                         line.translation?.let { put("translation", it) }
+                        if (line.translationsByLanguage.isNotEmpty()) {
+                            put("translationsByLanguage", line.translationsByLanguage.encodeTranslations())
+                        }
                         line.endMs?.let { put("end", it) }
                         if (line.words.isNotEmpty()) {
                             put("words", buildJsonArray {
@@ -202,6 +212,13 @@ private fun JsonObject.decodeLyrics(): LyricsDocument? = when (string("type")) {
             lines,
             romanizations = indexedStrings("romanizations", lines.indices),
             translations = indexedStrings("translations", lines.indices),
+            translationsByLanguage = buildMap {
+                val saved = this@decodeLyrics["translationsByLanguage"] as? JsonObject ?: return@buildMap
+                for (index in lines.indices) {
+                    val variants = saved.languageTranslations(index.toString())
+                    if (variants.isNotEmpty()) put(index, variants)
+                }
+            },
         )
     }
     "synced" -> LyricsDocument.Synced((get("lines") as? JsonArray).orEmpty().mapNotNull { value ->
@@ -221,11 +238,21 @@ private fun JsonObject.decodeLyrics(): LyricsDocument? = when (string("type")) {
             endMs = line.primitive("end")?.longOrNull,
             romanization = line.string("romanization"),
             translation = line.string("translation"),
+            translationsByLanguage = line.languageTranslations("translationsByLanguage"),
         )
     })
     "instrumental" -> LyricsDocument.Instrumental
     "unavailable" -> LyricsDocument.Unavailable
     else -> null
+}
+
+private fun Map<String, String>.encodeTranslations() = JsonObject(mapValues { JsonPrimitive(it.value) })
+
+private fun JsonObject.languageTranslations(key: String): Map<String, String> = buildMap {
+    val variants = this@languageTranslations[key] as? JsonObject ?: return@buildMap
+    for (language in variants.keys) {
+        variants.string(language)?.let { put(language, it) }
+    }
 }
 
 private fun JsonObject.indexedStrings(key: String, indices: IntRange): Map<Int, String> = buildMap {

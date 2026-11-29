@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import senada.app.AppLanguage
+import senada.app.AppStrings
 import senada.app.AppearancePreferences
 import senada.app.LocalAppLanguage
 import senada.app.SenadaCard
@@ -64,11 +66,13 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LyricsLineText(appString(Res.string.lyrics_sample_1), appearance, LyricLineState.Past, baseSize = 18f)
-                    val sampleTranslation = appString(Res.string.lyrics_sample_2)
-                    val sample = when {
-                        appearance.translation -> "리듬을 따라가"
-                        appearance.romanization -> "함께 노래해"
-                        else -> sampleTranslation
+                    val localizedSample = appString(Res.string.lyrics_sample_2)
+                    val sample = if (appearance.romanization) "리듬을 따라가" else localizedSample
+                    val translationLanguage = if (language == AppLanguage.English) AppLanguage.Indonesian else AppLanguage.English
+                    val sampleTranslation = when {
+                        !appearance.translation -> null
+                        appearance.romanization -> localizedSample
+                        else -> AppStrings.get(Res.string.lyrics_sample_2, translationLanguage)
                     }
                     val timing = if (appearance.highlight == LyricsHighlight.Karaoke) {
                         remember(sample) { karaokeTiming(LyricLine(0L, sample), 1_000L) }

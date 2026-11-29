@@ -261,7 +261,7 @@ class NetEaseSourceTest {
                 respond(
                     """
                     {"code":200,
-                     "yrc":{"lyric":"[1030,700](1030,700,0)夜\n[3000,700](3000,700,0)Hello\n[4000,500](4000,500,0)空"},
+                     "yrc":{"lyric":"[1030,700](1030,700,0)夜\n[3000,700](3000,700,0)Hello\n[4007,500](4007,500,0)空"},
                      "lrc":{"lyric":"[00:00.90]夜\n[00:03.00]Hello\n[00:04.00]空"},
                      "ytlrc":{"lyric":"[00:04.00]Sky"},
                      "tlyric":{"lyric":"[00:03.00]Hello\n[00:00.90]Night\n[00:02.00]Unmatched"}}
@@ -274,5 +274,25 @@ class NetEaseSourceTest {
         assertTrue(candidate.wordSynced)
         assertEquals(listOf("Night", null, "Sky"), candidate.lines.map { it.translation })
         assertEquals(1030L, candidate.lines.first().startMs)
+    }
+
+    @Test
+    fun alignsOneSidedLrcOffsetsAndPreservesOriginalPlaybackTimes() = runTest {
+        for ((original, translated) in listOf(
+            "[offset:+900]\\n[00:02.00]夜" to "[00:02.00]Night",
+            "[00:01.10]夜" to "[offset:+900]\\n[00:02.00]Night",
+        )) {
+            val src = source { request ->
+                if (request.url.encodedPath == "/api/search/get") {
+                    respond("""{"code":200,"result":{"songs":[{"id":5001,"name":"Morning Light","duration":200000,"artists":[{"name":"Demo Artist"}]}]}}""")
+                } else {
+                    respond("""{"code":200,"lrc":{"lyric":"$original"},"tlyric":{"lyric":"$translated"}}""")
+                }
+            }
+
+            val line = src.search(track).single().lines.single()
+            assertEquals(1100L, line.startMs)
+            assertEquals("Night", line.translation)
+        }
     }
 }

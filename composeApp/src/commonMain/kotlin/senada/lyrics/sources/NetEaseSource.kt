@@ -7,7 +7,6 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import kotlin.math.abs
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
 import senada.lyrics.LyricWord
@@ -137,35 +136,52 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
             throw LyricsSourceException(id, "NetEase lyric fetch returned error code $code")
         }
 
-        val lrcLines = root.obj("lrc")?.str("lyric")?.let(LrcParser::parse)
+        val lrc = root.obj("lrc")?.str("lyric")
+        val tlyric = root.obj("tlyric")?.str("lyric")
+        val lrcLines = lrc?.let(LrcParser::parse)
             .orEmpty().withoutCnCredits().withCnDuetAgents()
-        val translations = parseLrcTranslations(root.obj("tlyric")?.str("lyric"))
-        val yrcLines = root.obj("yrc")?.str("lyric")?.let(::parseYrc).orEmpty().withoutCnCredits()
+            .withNetEaseTranslations(lrc, tlyric)
+        val yrc = root.obj("yrc")?.str("lyric")
+        val yrcLines = yrc?.let(::parseYrc).orEmpty().withoutCnCredits()
         if (yrcLines.hasSungLyrics()) {
-            val yrcTranslations = parseLrcTranslations(root.obj("ytlrc")?.str("lyric"))
-            return yrcLines.withTimestampTranslations(yrcTranslations)
-                .withTimestampTranslations(alignLrcTranslations(yrcLines, lrcLines, translations))
+            val translated = yrcLines.withNetEaseTranslations(yrc, root.obj("ytlrc")?.str("lyric"))
+            return if (lrcLines.isEmpty()) translated.withNetEaseTranslations(yrc, tlyric)
+            else alignLrcTranslations(translated, lrcLines)
         }
-        return lrcLines.takeIf { it.hasSungLyrics() }?.withTimestampTranslations(translations)
+        return lrcLines.takeIf { it.hasSungLyrics() }
+    }
+
+    private fun List<LyricLine>.withNetEaseTranslations(original: String?, translated: String?): List<LyricLine> {
+        if (translated.isNullOrBlank() || isEmpty()) return this
+        val originalOffset = original?.let(LrcParser::declaredOffsetMs)
+        val translatedOffset = LrcParser.declaredOffsetMs(translated)
+        val alternate = if ((originalOffset == null) != (translatedOffset == null)) {
+            // A missing tag can mean both files share the original file's offset.
+            parseLrcTranslations(translated, offsetMs = originalOffset ?: 0L)
+        } else {
+            emptyMap()
+        }
+        return withTimestampTranslations(parseLrcTranslations(translated), fallbackByTimestamp = alternate)
     }
 
     private fun alignLrcTranslations(
         yrc: List<LyricLine>,
         lrc: List<LyricLine>,
-        translations: Map<Long, String>,
-    ): Map<Long, String> {
-        if (lrc.isEmpty() || translations.isEmpty()) return translations
-        // The line-timed translation follows the LRC recording's timestamps.
-        // Match the corresponding original text before carrying it over to YRC.
-        val originalByText = lrc.groupBy { it.text }
-        return buildMap {
-            for (line in yrc) {
-                val match = originalByText[line.text]?.minByOrNull { abs(it.startMs - line.startMs) }
-                if (match != null && abs(match.startMs - line.startMs) <= LRC_TO_YRC_WINDOW_MS) {
-                    translations[match.startMs]?.let { put(line.startMs, it) }
-                }
+    ): List<LyricLine> {
+        val translatedLrc = lrc.filter { it.translation != null }
+        if (translatedLrc.isEmpty()) return yrc
+        // Only carry over a line-timed translation when the original lyrics also agree.
+        val byText = translatedLrc.groupBy { it.text }
+        val result = yrc.toMutableList()
+        for ((text, lines) in yrc.withIndex().groupBy { it.value.text }) {
+            val translations = byText[text]?.mapNotNull { line ->
+                line.translation?.let { line.startMs to it }
+            }?.toMap() ?: continue
+            lines.map { it.value }.withTimestampTranslations(translations).forEachIndexed { index, line ->
+                result[lines[index].index] = line
             }
         }
+        return result
     }
 
     private data class NetEaseSong(
@@ -180,7 +196,6 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
         private const val SEARCH_URL = "https://music.163.com/api/search/get"
         private const val LYRIC_URL = "https://music.163.com/api/song/lyric"
         private const val SEARCH_LIMIT = 10
-        private const val LRC_TO_YRC_WINDOW_MS = 500L
 
         private val YRC_LINE_REGEX = Regex("""^\[(\d+),(\d+)](.*)$""")
         private val YRC_WORD_REGEX = Regex("""\((\d+),(\d+),-?\d+\)(.*?)(?=\(\d+,\d+,-?\d+\)|$)""")
