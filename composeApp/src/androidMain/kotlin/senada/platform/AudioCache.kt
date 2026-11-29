@@ -50,6 +50,17 @@ internal object AudioCache {
         .setUpstreamDataSourceFactory(DefaultDataSource.Factory(context.applicationContext))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
+    /** Membuka cache di latar belakang saat aplikasi mulai, agar lagu pertama tidak menunggu pemindaian folder. */
+    fun warmUp(context: Context) {
+        preloadExecutor.execute {
+            try {
+                cache(context)
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Audio cache unavailable", e)
+            }
+        }
+    }
+
     /** Mengisi awal [selection] ke cache di latar belakang; preload sebelumnya dibatalkan. Dipanggil dari main thread. */
     fun preload(context: Context, selection: SampleAudioSelection) {
         val key = selection.cacheKey ?: return
@@ -71,9 +82,12 @@ internal object AudioCache {
 
     fun sizeBytes(context: Context): Long = cache(context).cacheSpace
 
+    /** Dijalankan di antrean preload, jadi preload yang sedang menulis selesai atau batal lebih dulu. */
     fun clear(context: Context) {
         preloading?.cancel()
-        val opened = cache(context)
-        opened.keys.toList().forEach(opened::removeResource)
+        preloadExecutor.submit {
+            val opened = cache(context)
+            opened.keys.toList().forEach(opened::removeResource)
+        }.get()
     }
 }

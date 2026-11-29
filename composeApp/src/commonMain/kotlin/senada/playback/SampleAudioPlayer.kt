@@ -22,6 +22,8 @@ internal data class SampleAudioSelection(
     val loudnessDb: Float? = null,
     /** Kunci cache audio yang tetap sama saat alamat stream diperbarui; null bila tidak di-cache. */
     val cacheKey: String? = null,
+    /** Awal audio boleh diunduh sebelum diputar; false saat penghemat data aktif. */
+    val allowPreload: Boolean = false,
 ) {
     /** Entri antrean yang alamat audionya belum didapat. */
     val isPending get() = uri.isEmpty()
