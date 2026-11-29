@@ -76,9 +76,9 @@ android {
         applicationId = "io.github.zeeynrs.senada"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        // Akhiran -beta menaruh build rilis di kanal Beta, karena rilis GitHub Senada masih pre-release.
-        versionName = "1.0.2-beta"
+        versionCode = 5
+        // Tanpa akhiran -beta, build rilis memakai kanal Stabil. Tambahkan -beta lagi untuk rilis pre-release.
+        versionName = "1.1.0"
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
     }
 

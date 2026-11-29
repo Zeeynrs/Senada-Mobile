@@ -21,7 +21,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import senada.lyrics.LyricLine
 
-private const val LYRICS_SOURCE_USER_AGENT = "Senada Mobile/1.0.2 (https://github.com/Zeeynrs/Senada-Mobile)"
+private const val LYRICS_SOURCE_USER_AGENT = "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)"
 
 internal suspend fun <T> HttpClient.getLyricsJson(
     sourceId: String,
