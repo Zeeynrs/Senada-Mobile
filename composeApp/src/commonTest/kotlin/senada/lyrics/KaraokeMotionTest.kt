@@ -67,6 +67,28 @@ class KaraokeMotionTest {
         assertEquals(1_000L, position.longValue)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun heldNotesWithoutRiseKeepEveryLetterOnTheBaseline() = runTest {
+        val timing = karaokeTiming(LyricLine(1_000L, "Hold this", endMs = 3_000L), null)
+        val words = karaokeVisualWords(timing.text, timing.offsets)
+        val cells = karaokeMotionCells(words)
+        val rising = KaraokeMotion(timing, words, cells)
+        val still = KaraokeMotion(timing, words, cells, rises = false)
+        val position = mutableLongStateOf(1_000L)
+        val frames = Channel<Long>(Channel.UNLIMITED)
+        val clock = object : MonotonicFrameClock {
+            override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R = onFrame(frames.receive())
+        }
+        backgroundScope.launch(clock) { rising.follow(position, animationScale = 1f) }
+        backgroundScope.launch(clock) { still.follow(position, animationScale = 1f) }
+        runCurrent()
+
+        // Before the line is sung, Rise holds the letters below the baseline; Held notes leaves them in place.
+        assertEquals(0f, rising.riseAt(cells.lastIndex))
+        assertEquals(List(cells.size) { 1f }, cells.indices.map(still::riseAt))
+    }
+
     @Test
     fun riseBlendsTheWordAndLetterTargets() {
         assertEquals(0f, karaokeRiseTarget(1.5f, wordStart = 2, wordEnd = 12, cellStart = 2))

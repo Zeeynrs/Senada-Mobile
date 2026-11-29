@@ -287,7 +287,7 @@ internal fun LyricsLineText(
     ) {
         if (text.isNotEmpty() || background == null) {
             if (timing != null && positionMs != null) {
-                KaraokeText(timing, positionMs, color, style, Modifier.fillMaxWidth())
+                KaraokeText(timing, positionMs, color, style, appearance.wordEffect, Modifier.fillMaxWidth())
             } else {
                 Text(text, Modifier.fillMaxWidth(), color = color, style = style)
             }
@@ -372,7 +372,7 @@ private fun BackingVocalLine(
                 .graphicsLayer { alpha = BACKING_VOCAL_ALPHA },
         ) {
             if (bgTiming != null && positionMs != null) {
-                KaraokeText(bgTiming, positionMs, bgColor, bgStyle, Modifier.fillMaxWidth())
+                KaraokeText(bgTiming, positionMs, bgColor, bgStyle, appearance.wordEffect, Modifier.fillMaxWidth())
             } else {
                 Text(background.text, Modifier.fillMaxWidth(), color = bgColor, style = bgStyle)
             }

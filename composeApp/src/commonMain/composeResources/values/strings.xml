@@ -388,10 +388,14 @@
     <string name="lyrics_alignment_title">Alignment</string>
     <string name="lyrics_align_left">Left</string>
     <string name="lyrics_align_center">Center</string>
-    <string name="lyrics_highlight_title">Active line highlight</string>
+    <string name="lyrics_highlight_title">Sung line</string>
     <string name="lyrics_highlight_bright">Bright</string>
     <string name="lyrics_highlight_glow">Glow</string>
     <string name="lyrics_highlight_karaoke">Karaoke</string>
+    <string name="lyrics_word_effect_title">Word effect</string>
+    <string name="lyrics_word_effect_sweep">Sweep</string>
+    <string name="lyrics_word_effect_swell">Held notes</string>
+    <string name="lyrics_word_effect_rise">Rise</string>
     <string name="lyrics_romanization_title">Romanization</string>
     <string name="lyrics_translation_title">Translation</string>
     <string name="lyrics_source_title">Lyrics source for this song</string>

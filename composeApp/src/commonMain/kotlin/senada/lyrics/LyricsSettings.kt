@@ -39,6 +39,7 @@ import senada.resources.lyrics_highlight_title
 import senada.resources.lyrics_preview_heading
 import senada.resources.lyrics_romanization_title
 import senada.resources.lyrics_translation_title
+import senada.resources.lyrics_word_effect_title
 import senada.resources.lyrics_sample_1
 import senada.resources.lyrics_sample_2
 import senada.resources.lyrics_sample_3
@@ -98,6 +99,14 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
             }
             LyricsOptions(appString(Res.string.lyrics_highlight_title), LyricsHighlight.entries, appearance.highlight, { it.label(language) }, enabled) { highlight ->
                 preferences.updateLyricsAppearance { it.copy(highlight = highlight) }
+            }
+            if (appearance.highlight == LyricsHighlight.Karaoke) {
+                LyricsOptions(
+                    appString(Res.string.lyrics_word_effect_title), KaraokeWordEffect.entries, appearance.wordEffect,
+                    { it.label(language) }, enabled,
+                ) { effect ->
+                    preferences.updateLyricsAppearance { it.copy(wordEffect = effect) }
+                }
             }
             val on = appString(Res.string.state_on)
             val off = appString(Res.string.state_off)

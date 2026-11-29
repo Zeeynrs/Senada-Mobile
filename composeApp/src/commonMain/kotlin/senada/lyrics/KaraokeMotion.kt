@@ -114,6 +114,8 @@ internal class KaraokeMotion(
     private val timing: KaraokeTiming,
     private val words: List<KaraokeVisualWord>,
     val cells: List<KaraokeMotionCell>,
+    /** False keeps every letter on the baseline, so only held notes move. */
+    private val rises: Boolean = true,
 ) {
     val drawFrame = mutableIntStateOf(0)
     var entryAmplitude = 0f
@@ -176,7 +178,7 @@ internal class KaraokeMotion(
         var settling = nextEntry < 1f
         for ((index, cell) in cells.withIndex()) {
             val word = words[cell.word]
-            val riseTarget = karaokeRiseTarget(head, word.start, word.end, cell.start)
+            val riseTarget = if (rises) karaokeRiseTarget(head, word.start, word.end, cell.start) else 1f
             val cue = cueForCell[index]
             val swellTarget = if (cue < 0) 0f else karaokeCellSwell(head, cell.start, cueEnvelopes[cue])
             val oldRise = rise[index]

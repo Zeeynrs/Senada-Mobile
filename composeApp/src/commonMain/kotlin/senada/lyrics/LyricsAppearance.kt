@@ -17,6 +17,9 @@ import senada.resources.lyrics_highlight_karaoke
 import senada.resources.lyrics_size_large
 import senada.resources.lyrics_size_medium
 import senada.resources.lyrics_size_small
+import senada.resources.lyrics_word_effect_rise
+import senada.resources.lyrics_word_effect_sweep
+import senada.resources.lyrics_word_effect_swell
 
 internal enum class LyricsSize(val scale: Float) {
     Small(.85f), Medium(1f), Large(1.2f);
@@ -60,11 +63,30 @@ internal enum class LyricsHighlight {
     val label: String get() = label()
 }
 
+/** How the words of a karaoke line move while they are sung. The fill sweep is always drawn. */
+internal enum class KaraokeWordEffect {
+    /** The fill only. */
+    Sweep,
+
+    /** The fill, and held notes swell and glow. */
+    Swell,
+
+    /** The fill, held notes, and letters that rise into place as they are sung. */
+    Rise;
+
+    fun label(language: AppLanguage = AppStrings.currentLanguage): String = when (this) {
+        Sweep -> AppStrings.get(Res.string.lyrics_word_effect_sweep, language)
+        Swell -> AppStrings.get(Res.string.lyrics_word_effect_swell, language)
+        Rise -> AppStrings.get(Res.string.lyrics_word_effect_rise, language)
+    }
+}
+
 internal data class LyricsAppearance(
     val size: LyricsSize = LyricsSize.Medium,
     val font: LyricsFont = LyricsFont.Sans,
     val alignment: LyricsAlignment = LyricsAlignment.Left,
     val highlight: LyricsHighlight = LyricsHighlight.Karaoke,
+    val wordEffect: KaraokeWordEffect = KaraokeWordEffect.Sweep,
     val romanization: Boolean = false,
     val translation: Boolean = false,
 )
@@ -76,6 +98,7 @@ internal fun lyricsAppearanceFromJson(value: JsonElement?): LyricsAppearance {
         font = json.enumValue("font", LyricsFont.Sans),
         alignment = json.enumValue("alignment", LyricsAlignment.Left),
         highlight = json.enumValue("highlight", LyricsHighlight.Karaoke),
+        wordEffect = json.enumValue("wordEffect", KaraokeWordEffect.Sweep),
         romanization = (json["romanization"] as? JsonPrimitive)?.booleanOrNull ?: false,
         translation = (json["translation"] as? JsonPrimitive)?.booleanOrNull ?: false,
     )
@@ -91,6 +114,7 @@ internal fun LyricsAppearance.toJson(): JsonObject = buildJsonObject {
     put("font", font.name.lowercase())
     put("alignment", alignment.name.lowercase())
     put("highlight", highlight.name.lowercase())
+    put("wordEffect", wordEffect.name.lowercase())
     put("romanization", romanization)
     put("translation", translation)
 }
