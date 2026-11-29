@@ -11,9 +11,11 @@ import senada.local.LOCAL_FILE_SOURCE
 import senada.local.LocalAudioException
 import senada.local.LocalAudioFiles
 import senada.local.localFileNameOf
+import senada.lyrics.sources.youtubeVideoId
 import senada.offline.canDownloadOffline
 import senada.playback.LoudnessMatchingOutput
 import senada.playback.PlaybackController
+import senada.playback.QueueAutoplay
 import senada.playback.QueueItem
 import senada.playback.QueueStore
 import senada.playback.SampleAudioOutput
@@ -82,6 +84,9 @@ internal fun createPlayback(
         },
     ) { entry -> queueAudioSelection(entry, saveData, localFiles) }
         .apply { persistQueue(queueStore) }
+    QueueAutoplay(controller, scope, enabled = { withContext(Dispatchers.Default) { store.load().autoplay } }) { seed ->
+        seed.youtubeVideoId()?.let { videoId -> SenadaSources.discover.radio(videoId).map { it.track } }.orEmpty()
+    }.attach()
     return PlaybackComponents(controller, audioEffects)
 }
 

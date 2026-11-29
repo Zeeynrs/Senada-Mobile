@@ -14,6 +14,16 @@ import senada.app.theme.AccentChoice
 
 class AppearanceTest {
     @Test
+    fun autoplayIsOnByDefaultForOldSettingsAndCanBeTurnedOff() {
+        var saved: String? = """{"version":3,"mode":"Dark","accent":"mint"}"""
+        fun open() = AppearanceStore({ saved }, { saved = it })
+        assertTrue(open().load().autoplay)
+
+        open().save(open().load().copy(autoplay = false))
+        assertFalse(open().load().autoplay)
+    }
+
+    @Test
     fun settings_survive_reopening_the_store() {
         var saved: String? = null
         fun open() = AppearanceStore({ saved }, { saved = it })

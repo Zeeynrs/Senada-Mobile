@@ -67,6 +67,8 @@ internal class AppearancePreferences(private val store: AppearanceStore) {
 
     fun saveMobileData(enabled: Boolean) = update { it.copy(saveMobileData = enabled) }
 
+    fun setAutoplay(enabled: Boolean) = update { it.copy(autoplay = enabled) }
+
     fun setCoverRadius(radiusDp: Int) = update { it.copy(coverRadius = clampCoverRadius(radiusDp)) }
 
     fun setPlayerBackdropFromCover(enabled: Boolean) = update { it.copy(playerBackdropFromCover = enabled) }
