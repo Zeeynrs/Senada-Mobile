@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import senada.app.AboutSection
 import senada.app.AppearanceSection
 import senada.app.BackupSection
+import senada.app.AutoplaySection
 import senada.app.DataSection
 import senada.app.DeveloperSection
 import senada.app.StorageSection
@@ -560,7 +561,10 @@ internal fun AppShell(
                         ProfileRoute.Appearance -> item { AppearanceSection(appearance) }
                         ProfileRoute.Lyrics -> item { LyricsSettingsSection(appearance) }
                         ProfileRoute.Language -> item { LanguageSection(appearance) }
-                        ProfileRoute.Playback -> item { DataSection(appearance) }
+                        ProfileRoute.Playback -> {
+                            item { AutoplaySection(appearance) }
+                            item { DataSection(appearance) }
+                        }
                         ProfileRoute.Backup -> item { BackupSection(library) }
                         ProfileRoute.Storage -> item { StorageSection(playback, library) }
                         ProfileRoute.Developer -> item { DeveloperSection(playback, fullAudioEffects) }

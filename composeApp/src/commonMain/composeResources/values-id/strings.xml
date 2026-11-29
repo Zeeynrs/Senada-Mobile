@@ -385,6 +385,9 @@
     <string name="queue_item_position">Posisi %1$d dari %2$d</string>
 
     <!-- Playback & Data Saver -->
+    <string name="autoplay_title">Putar otomatis</string>
+    <string name="autoplay_label">Lanjutkan dengan lagu serupa</string>
+    <string name="autoplay_desc">Saat antrean habis, Senada menambahkan lagu dari radio lagu terakhir</string>
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Hemat data seluler</string>
     <string name="playback_mobile_data_save_desc">Turunkan bitrate audio dan hindari unduhan besar di jaringan seluler</string>

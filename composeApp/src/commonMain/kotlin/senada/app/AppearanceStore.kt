@@ -83,6 +83,8 @@ internal data class Appearance(
     val mode: ThemeMode = ThemeMode.System,
     val accent: AccentChoice = AccentChoice.FollowCover,
     val saveMobileData: Boolean = false,
+    /** Saat antrean habis, lanjutkan dengan lagu dari radio lagu terakhir. */
+    val autoplay: Boolean = true,
     val coverRadius: Int = DEFAULT_COVER_RADIUS_DP,
     val playerBackdropFromCover: Boolean = true,
     val glass: Boolean = true,
@@ -125,6 +127,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
                     mode = mode,
                     accent = accent,
                     saveMobileData = saveData,
+                    autoplay = value.optionalBoolean("autoplay", default = true),
                     coverRadius = coverRadius,
                     playerBackdropFromCover = playerBackdrop,
                     glass = glass,
@@ -146,6 +149,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
         put("mode", settings.mode.name)
         put("accent", settings.accent.key)
         put("saveMobileData", settings.saveMobileData)
+        put("autoplay", settings.autoplay)
         put("coverRadius", clampCoverRadius(settings.coverRadius))
         put("playerBackdropFromCover", settings.playerBackdropFromCover)
         put("glass", settings.glass)
