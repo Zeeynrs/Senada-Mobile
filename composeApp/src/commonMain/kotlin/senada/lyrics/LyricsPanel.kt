@@ -203,6 +203,7 @@ internal fun LyricsPanel(
                             LyricsLineText(
                                 line, appearance, LyricLineState.Plain, baseSize = 24f,
                                 romanization = document.romanizations[index],
+                                translation = document.translations[index],
                             )
                         }
                     }
@@ -236,6 +237,7 @@ internal fun LyricsLineText(
     timing: KaraokeTiming? = null,
     positionMs: LongState? = null,
     romanization: String? = null,
+    translation: String? = null,
     lineAlignment: LyricLineAlignment = defaultLineAlignment(appearance.alignment),
     background: LyricLine? = null,
     showBackground: Boolean = false,
@@ -295,6 +297,16 @@ internal fun LyricsLineText(
                 reading, Modifier.fillMaxWidth(),
                 color = Color.White.copy(alpha = if (state == LyricLineState.Active) .8f else color.alpha),
                 fontSize = readingSize.sp, lineHeight = (readingSize * 1.25f).sp,
+                fontFamily = font, textAlign = alignment,
+            )
+        }
+        if (appearance.translation && !translation.isNullOrBlank()) {
+            val translationSize = (size * .6f).coerceAtLeast(12f)
+            val alpha = if (state == LyricLineState.Active) .52f else color.alpha * .75f
+            Text(
+                translation, Modifier.fillMaxWidth(),
+                color = color.copy(alpha = alpha),
+                fontSize = translationSize.sp, lineHeight = (translationSize * 1.25f).sp,
                 fontFamily = font, textAlign = alignment,
             )
         }
@@ -461,6 +473,7 @@ private fun SyncedLyrics(
                 timing = timing,
                 positionMs = if (timing != null || (background != null && useKaraoke)) positionMs else null,
                 romanization = line.romanization,
+                translation = line.translation,
                 lineAlignment = lineAlignments[index],
                 background = background,
                 showBackground = showBackground,

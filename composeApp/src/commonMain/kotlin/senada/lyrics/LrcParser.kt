@@ -18,6 +18,7 @@ internal data class LyricLine(
     val romanization: String? = null,
     val agent: String? = null,
     val background: LyricLine? = null,
+    val translation: String? = null,
 )
 
 private val whitespaceRun = Regex("""\s+""")
@@ -189,7 +190,9 @@ internal object LrcParser {
         return parseLrc(text)
     }
 
-    private fun parseLrc(text: String): List<LyricLine> {
+    fun parseTranslation(text: String): List<LyricLine> = parseLrc(text, separateBacking = false)
+
+    private fun parseLrc(text: String, separateBacking: Boolean = true): List<LyricLine> {
         val offsetMs = offset.findAll(text)
             .mapNotNull { it.groupValues[1].toLongOrNull() }
             .lastOrNull() ?: 0L
@@ -287,6 +290,7 @@ internal object LrcParser {
             )
         }
 
+        if (!separateBacking) return finalized.map { it.second }
         val result = mutableListOf<LyricLine>()
         for ((isBackground, parsedLine) in finalized) {
             if (isBackground) {
@@ -443,6 +447,8 @@ internal object LrcParser {
 
 internal object TtmlParser {
     private val transliterationTag = metadataTag("transliteration")
+    private val translationTag = metadataTag("translation")
+    private val headTag = metadataTag("head")
     private val referenceTextTag = metadataTag("text")
     private val divOrPTagRegex = Regex(
         """<div\b([^>]*?)(/?)>|</div\s*>|<p\b([^>]*)>(.*?)</p>""",
@@ -461,6 +467,7 @@ internal object TtmlParser {
         if (timingMode == "none") return emptyList()
 
         val romanizations = romanizationsByLineKey(ttml)
+        val translations = translationsByLineKey(ttml)
         val divAgents = ArrayDeque<String?>()
         val lines = mutableListOf<LyricLine>()
         for (match in divOrPTagRegex.findAll(ttml)) {
@@ -496,11 +503,25 @@ internal object TtmlParser {
                         agent = lineAgent,
                         background = parsed.background,
                     )
-                    lines += if (parsed.usedLegacyNestedBg) rawLine else splitInlineBackingVocal(rawLine)
+                    val line = if (parsed.usedLegacyNestedBg) rawLine else splitInlineBackingVocal(rawLine)
+                    val translation = lyricTranslation(line.text, parsed.translation)
+                        ?: lyricTranslation(line.text, attrs["key"]?.let(translations::get))
+                    lines += line.copy(translation = translation)
                 }
             }
         }
         return lines.sortedBy { it.startMs }
+    }
+
+    private fun translationsByLineKey(ttml: String): Map<String, String> = buildMap {
+        val head = headTag.find(ttml)?.groupValues?.get(2) ?: return@buildMap
+        for (translation in translationTag.findAll(head)) {
+            for (text in referenceTextTag.findAll(translation.groupValues[2])) {
+                val key = parseAttrs(text.groupValues[1])["for"] ?: continue
+                val value = plainXmlText(text.groupValues[2])
+                if (value.isNotEmpty() && key !in this) put(key, value)
+            }
+        }
     }
 
     private fun romanizationsByLineKey(ttml: String): Map<String, String> = buildMap {
@@ -536,6 +557,7 @@ internal object TtmlParser {
         val words: List<LyricWord>,
         val background: LyricLine?,
         val usedLegacyNestedBg: Boolean,
+        val translation: String? = null,
     )
 
     private fun parseParagraphContent(inner: String, pBegin: Long?, pEnd: Long?): ParsedParagraph {
@@ -548,7 +570,6 @@ internal object TtmlParser {
             val beginMs: Long?,
             val endMs: Long?,
             val isBgRoot: Boolean,
-            val isIgnoredRoot: Boolean,
             var hasChildSpan: Boolean = false,
         )
 
@@ -560,6 +581,8 @@ internal object TtmlParser {
         var cursor = 0
         var xBgDepth = 0
         var ignoredDepth = 0
+        var translationStart: Int? = null
+        var translation: String? = null
         var legacyBgDepth = 0
         var usedLegacyNestedBg = false
         var bgSpanStartMs: Long? = null
@@ -616,6 +639,9 @@ internal object TtmlParser {
                 val end = parseSpanEnd(attrs, begin)
                 val spanAgent = attrs["agent"]?.trim()?.takeIf { it.isNotEmpty() }
                 val isIgnoredRoot = ignoredDepth == 0 && (role == "x-translation" || role == "x-roman")
+                if (isIgnoredRoot && role == "x-translation" && xBgDepth == 0 && translation == null) {
+                    translationStart = m.range.last + 1
+                }
                 val isBgRoot = ignoredDepth == 0 && !isIgnoredRoot && xBgDepth == 0 && role == "x-bg"
 
                 when {
@@ -649,11 +675,18 @@ internal object TtmlParser {
                         }
                     }
                 }
-                stack.addLast(SpanFrame(begin, end, isBgRoot = isBgRoot, isIgnoredRoot = isIgnoredRoot))
+                stack.addLast(SpanFrame(begin, end, isBgRoot = isBgRoot))
             } else if (isClose) {
                 val popped = if (stack.isNotEmpty()) stack.removeLast() else null
                 when {
-                    ignoredDepth > 0 -> ignoredDepth--
+                    ignoredDepth > 0 -> {
+                        ignoredDepth--
+                        if (ignoredDepth == 0) {
+                            translation = translationStart?.let { plainXmlText(inner.substring(it, m.range.first)) }
+                                ?.takeIf { it.isNotEmpty() } ?: translation
+                            translationStart = null
+                        }
+                    }
                     xBgDepth > 0 -> xBgDepth--
                     popped?.hasChildSpan == true && legacyBgDepth > 0 -> {
                         legacyBgDepth--
@@ -707,7 +740,7 @@ internal object TtmlParser {
         } else {
             null
         }
-        return ParsedParagraph(mainText, mainWords, background, usedLegacyNestedBg)
+        return ParsedParagraph(mainText, mainWords, background, usedLegacyNestedBg, translation)
     }
 
     private fun parseAttrs(raw: String): Map<String, String> = buildMap {

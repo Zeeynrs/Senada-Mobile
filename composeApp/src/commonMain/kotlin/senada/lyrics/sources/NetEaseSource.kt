@@ -7,9 +7,12 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlin.math.abs
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
 import senada.lyrics.LyricWord
+import senada.lyrics.parseLrcTranslations
+import senada.lyrics.withTimestampTranslations
 import senada.model.Track
 
 /**
@@ -118,6 +121,8 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
                 parameter("id", songId)
                 parameter("lv", 1)
                 parameter("yv", 1)
+                parameter("tv", 1)
+                parameter("ytv", 1)
             }
             if (response.status == HttpStatusCode.NotFound) return@withCnSourceRequest null
             if (!response.status.isSuccess()) {
@@ -132,18 +137,35 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
             throw LyricsSourceException(id, "NetEase lyric fetch returned error code $code")
         }
 
-        val yrcRaw = root.obj("yrc")?.str("lyric")
-        if (!yrcRaw.isNullOrBlank()) {
-            val yrcLines = parseYrc(yrcRaw).withoutCnCredits()
-            if (yrcLines.hasSungLyrics()) return yrcLines
+        val lrcLines = root.obj("lrc")?.str("lyric")?.let(LrcParser::parse)
+            .orEmpty().withoutCnCredits().withCnDuetAgents()
+        val translations = parseLrcTranslations(root.obj("tlyric")?.str("lyric"))
+        val yrcLines = root.obj("yrc")?.str("lyric")?.let(::parseYrc).orEmpty().withoutCnCredits()
+        if (yrcLines.hasSungLyrics()) {
+            val yrcTranslations = parseLrcTranslations(root.obj("ytlrc")?.str("lyric"))
+            return yrcLines.withTimestampTranslations(yrcTranslations)
+                .withTimestampTranslations(alignLrcTranslations(yrcLines, lrcLines, translations))
         }
+        return lrcLines.takeIf { it.hasSungLyrics() }?.withTimestampTranslations(translations)
+    }
 
-        val lrcRaw = root.obj("lrc")?.str("lyric")
-        if (!lrcRaw.isNullOrBlank()) {
-            val lrcLines = LrcParser.parse(lrcRaw).withoutCnCredits().withCnDuetAgents()
-            if (lrcLines.hasSungLyrics()) return lrcLines
+    private fun alignLrcTranslations(
+        yrc: List<LyricLine>,
+        lrc: List<LyricLine>,
+        translations: Map<Long, String>,
+    ): Map<Long, String> {
+        if (lrc.isEmpty() || translations.isEmpty()) return translations
+        // The line-timed translation follows the LRC recording's timestamps.
+        // Match the corresponding original text before carrying it over to YRC.
+        val originalByText = lrc.groupBy { it.text }
+        return buildMap {
+            for (line in yrc) {
+                val match = originalByText[line.text]?.minByOrNull { abs(it.startMs - line.startMs) }
+                if (match != null && abs(match.startMs - line.startMs) <= LRC_TO_YRC_WINDOW_MS) {
+                    translations[match.startMs]?.let { put(line.startMs, it) }
+                }
+            }
         }
-        return null
     }
 
     private data class NetEaseSong(
@@ -158,6 +180,7 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
         private const val SEARCH_URL = "https://music.163.com/api/search/get"
         private const val LYRIC_URL = "https://music.163.com/api/song/lyric"
         private const val SEARCH_LIMIT = 10
+        private const val LRC_TO_YRC_WINDOW_MS = 500L
 
         private val YRC_LINE_REGEX = Regex("""^\[(\d+),(\d+)](.*)$""")
         private val YRC_WORD_REGEX = Regex("""\((\d+),(\d+),-?\d+\)(.*?)(?=\(\d+,\d+,-?\d+\)|$)""")

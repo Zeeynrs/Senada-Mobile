@@ -393,6 +393,7 @@
     <string name="lyrics_highlight_glow">Glow</string>
     <string name="lyrics_highlight_karaoke">Karaoke</string>
     <string name="lyrics_romanization_title">Romanization</string>
+    <string name="lyrics_translation_title">Translation</string>
     <string name="lyrics_source_title">Lyrics source for this song</string>
     <string name="lyrics_source_auto">Automatic</string>
     <string name="lyrics_source_auto_with">Automatic (%1$s)</string>

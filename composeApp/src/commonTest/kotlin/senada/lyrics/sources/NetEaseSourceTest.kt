@@ -250,4 +250,29 @@ class NetEaseSourceTest {
             cursor = found + token.length
         }
     }
+
+    @Test
+    fun matchesTranslationByTimestampWhenYrcTimingDiffersFromLrc() = runTest {
+        val src = source { request ->
+            if (request.url.encodedPath == "/api/search/get") {
+                respond("""{"code":200,"result":{"songs":[{"id":5001,"name":"Morning Light","duration":200000,"artists":[{"name":"Demo Artist"}]}]}}""")
+            } else {
+                assertEquals("1", request.url.parameters["tv"])
+                respond(
+                    """
+                    {"code":200,
+                     "yrc":{"lyric":"[1030,700](1030,700,0)夜\n[3000,700](3000,700,0)Hello\n[4000,500](4000,500,0)空"},
+                     "lrc":{"lyric":"[00:00.90]夜\n[00:03.00]Hello\n[00:04.00]空"},
+                     "ytlrc":{"lyric":"[00:04.00]Sky"},
+                     "tlyric":{"lyric":"[00:03.00]Hello\n[00:00.90]Night\n[00:02.00]Unmatched"}}
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        val candidate = src.search(track).single()
+        assertTrue(candidate.wordSynced)
+        assertEquals(listOf("Night", null, "Sky"), candidate.lines.map { it.translation })
+        assertEquals(1030L, candidate.lines.first().startMs)
+    }
 }

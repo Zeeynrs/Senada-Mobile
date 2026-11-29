@@ -206,6 +206,41 @@ class QqMusicSourceTest {
         }
     }
 
+    @Test
+    fun attachesBase64TranslationByTimestampToEncryptedQrc() = runTest {
+        val trans = Base64.Default.encode("[00:07.50]Starlight\n[00:02.00]Hello world\n[00:04.00]Unmatched".encodeToByteArray())
+        val src = source { request ->
+            val body = requestBody(request)
+            if (body.contains("DoSearchForQQMusicDesktop")) {
+                respond(SEARCH_RESPONSE)
+            } else {
+                assertTrue(body.contains("\"trans\":1"))
+                respond("""{"code":0,"req":{"code":0,"data":{"lyric":"${ZlibAndQrcCryptoTest.QRC_ENCRYPTED_HEX}","trans":"$trans"}}}""")
+            }
+        }
+
+        val candidate = src.search(track).single()
+        assertTrue(candidate.wordSynced)
+        assertEquals(listOf(null, null, "Starlight"), candidate.lines.map { it.translation })
+    }
+
+    @Test
+    fun matchesCentisecondTranslationToMillisecondQrcTiming() = runTest {
+        val lyric = Base64.Default.encode("[7529,500]星(7529,500)\n[9000,500]空(9000,500)".encodeToByteArray())
+        val trans = Base64.Default.encode("[00:09.00]//\n[00:07.52]Star (shining)".encodeToByteArray())
+        val src = source { request ->
+            if (requestBody(request).contains("DoSearchForQQMusicDesktop")) {
+                respond(SEARCH_RESPONSE)
+            } else {
+                respond("""{"code":0,"req":{"code":0,"data":{"lyric":"$lyric","trans":"$trans"}}}""")
+            }
+        }
+
+        val lines = src.search(track).single().lines
+        assertEquals(listOf("Star (shining)", null), lines.map { it.translation })
+        assertEquals(7529L, lines.first().startMs)
+    }
+
     private companion object {
         val SEARCH_RESPONSE = """
             {
