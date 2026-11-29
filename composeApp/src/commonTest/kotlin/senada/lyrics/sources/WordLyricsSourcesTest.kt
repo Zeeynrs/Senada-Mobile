@@ -18,6 +18,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
@@ -310,16 +311,24 @@ class WordLyricsSourcesTest {
         }
     }
 
-    private fun client(
+    /**
+     * Replies run on the test scheduler, like the requests. On a real dispatcher a slow machine (the iOS
+     * simulator in CI) could answer after virtual time already ran out a source's timeout budget.
+     */
+    private fun TestScope.client(
         expectSuccess: Boolean = false,
         reply: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
-    ): HttpClient = HttpClient(MockEngine { request ->
-        assertEquals(
-            "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)",
-            request.headers[HttpHeaders.UserAgent],
-        )
-        reply(request)
-    }) {
+    ): HttpClient = HttpClient(MockEngine) {
+        engine {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { request ->
+                assertEquals(
+                    "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)",
+                    request.headers[HttpHeaders.UserAgent],
+                )
+                reply(request)
+            }
+        }
         this.expectSuccess = expectSuccess
     }
 }
