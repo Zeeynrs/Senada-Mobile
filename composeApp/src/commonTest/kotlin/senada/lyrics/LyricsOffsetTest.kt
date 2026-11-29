@@ -173,21 +173,26 @@ class LyricsOffsetTest {
             LyricLine(4_000L, "Line two"),
         )
 
-        assertEquals(1_500L, applyLyricsOffset(1_000L, 500))
-        assertEquals(500L, applyLyricsOffset(1_000L, -500))
-        assertEquals(-200L, applyLyricsOffset(300L, -500))
+        // The lyrics always run LYRICS_LEAD_MS (250 ms) ahead of the audio, on top of the per-song offset.
+        assertEquals(1_250L, applyLyricsOffset(1_000L, 0))
+        assertEquals(1_750L, applyLyricsOffset(1_000L, 500))
+        assertEquals(750L, applyLyricsOffset(1_000L, -500))
+        assertEquals(50L, applyLyricsOffset(300L, -500))
+        assertEquals(-200L, applyLyricsOffset(0L, -450))
 
         // Positive offset shows lyrics earlier; negative offset delays them (including a 0 ms first line).
         assertEquals(0, activeLineIndex(lines, positionMs = 1_700L, offsetMs = 0))
+        assertEquals(1, activeLineIndex(lines, positionMs = 1_750L, offsetMs = 0))
         assertEquals(1, activeLineIndex(lines, positionMs = 1_700L, offsetMs = 300))
-        assertEquals(0, activeLineIndex(lines, positionMs = 2_100L, offsetMs = -200))
+        assertEquals(0, activeLineIndex(lines, positionMs = 2_100L, offsetMs = -500))
         assertEquals(0, activeLineIndex(lines, positionMs = 300L, offsetMs = 0))
-        assertEquals(-1, activeLineIndex(lines, positionMs = 300L, offsetMs = -500))
+        assertEquals(-1, activeLineIndex(lines, positionMs = 300L, offsetMs = -600))
 
-        // Seeking a lyric line while offset is active compensates so playback lands on that line.
-        assertEquals(10_000L, lyricSeekPositionMs(lineStartMs = 12_000L, offsetMs = 2_000))
+        // Seeking a lyric line lands where that line starts in lyrics time, so the voice follows the lit line.
+        assertEquals(9_750L, lyricSeekPositionMs(lineStartMs = 12_000L, offsetMs = 2_000))
         assertEquals(0L, lyricSeekPositionMs(lineStartMs = 1_000L, offsetMs = 2_000))
-        assertEquals(14_000L, lyricSeekPositionMs(lineStartMs = 12_000L, offsetMs = -2_000))
+        assertEquals(13_750L, lyricSeekPositionMs(lineStartMs = 12_000L, offsetMs = -2_000))
+        assertEquals(12_000L, applyLyricsOffset(lyricSeekPositionMs(lineStartMs = 12_000L, offsetMs = 700), 700))
 
         // Adding offset after LyricsPositionFilter takes effect immediately and leaves filter state intact.
         val filter = LyricsPositionFilter()
@@ -198,25 +203,25 @@ class LyricsOffsetTest {
             sampledAtMs = 100L,
         )
 
-        val baseFrame = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = 0)
+        val baseFrame = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = -250)
         assertEquals(1_700L, baseFrame)
         assertEquals(0, activeLineIndex(lines, baseFrame))
 
         // Same timestamp, offset changed to +500 ms (no seek): frame position and active line shift immediately.
-        val shiftedEarlier = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = 500)
+        val shiftedEarlier = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = 250)
         assertEquals(2_200L, shiftedEarlier)
         assertEquals(1, activeLineIndex(lines, shiftedEarlier))
 
         // Offset changed to -500 ms (no seek): shifts backward immediately even while playing.
-        val shiftedLater = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = -500)
+        val shiftedLater = filter.resolveWithOffset(playing, monotonicMs = 100L, offsetMs = -750)
         assertEquals(1_200L, shiftedLater)
         assertEquals(0, activeLineIndex(lines, shiftedLater))
 
-        // Next frame back at 0 offset continues smoothly from 1700 + 16 = 1716 ms.
-        assertEquals(1_716L, filter.resolveWithOffset(playing, monotonicMs = 116L, offsetMs = 0))
+        // Next frame without an offset continues smoothly from 1700 + 16 ms, plus the lead.
+        assertEquals(1_966L, filter.resolveWithOffset(playing, monotonicMs = 116L, offsetMs = 0))
 
         // Next cue wait accounts for offset-shifted position.
-        assertEquals(300L, nextCueWaitWallMs(lines, currentIndex = 0, positionMs = applyLyricsOffset(1_200L, 500), playbackSpeed = 1f))
-        assertEquals(1_300L, nextCueWaitWallMs(lines, currentIndex = 0, positionMs = applyLyricsOffset(1_200L, -500), playbackSpeed = 1f))
+        assertEquals(50L, nextCueWaitWallMs(lines, currentIndex = 0, positionMs = applyLyricsOffset(1_200L, 500), playbackSpeed = 1f))
+        assertEquals(1_050L, nextCueWaitWallMs(lines, currentIndex = 0, positionMs = applyLyricsOffset(1_200L, -500), playbackSpeed = 1f))
     }
 }
