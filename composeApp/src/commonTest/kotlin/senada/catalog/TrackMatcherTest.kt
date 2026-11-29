@@ -1,4 +1,4 @@
-package senada.catalog.spotify
+package senada.catalog
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,17 +41,17 @@ class TrackMatcherTest {
 
         assertEquals(
             "queen bohemian rhapsody",
-            searchQuery(SpotifyTrack("sp1", "Bohemian Rhapsody - Remastered 2011", listOf("Queen"))),
+            searchQuery(ExternalTrack("sp1", "Bohemian Rhapsody - Remastered 2011", listOf("Queen"))),
         )
         assertEquals(
             "future ya hit",
-            searchQuery(SpotifyTrack("sp2", "Ya Hit (feat. Drake)", listOf("Future", "Drake"))),
+            searchQuery(ExternalTrack("sp2", "Ya Hit (feat. Drake)", listOf("Future", "Drake"))),
         )
     }
 
     @Test
     fun foldsAccentsAndHandlesRemasterAndFeatVariants() {
-        val remasterSource = SpotifyTrack(
+        val remasterSource = ExternalTrack(
             id = "sp1",
             title = "Bohemian Rhapsody - Remastered 2011",
             artists = listOf("Queen"),
@@ -63,7 +63,7 @@ class TrackMatcherTest {
         )
         assertTrue(remasterScore.score >= 95, "Skor remaster harus tinggi: $remasterScore")
 
-        val featSource = SpotifyTrack(
+        val featSource = ExternalTrack(
             id = "sp2",
             title = "lovely (with Khalid)",
             artists = listOf("Billie Eilish", "Khalid"),
@@ -79,14 +79,14 @@ class TrackMatcherTest {
         assertEquals("yt:track:ok", ranked.first().candidate.track.id)
         assertTrue(ranked.first().match.score >= MATCHER_ACCEPT)
 
-        val accentedSource = SpotifyTrack("sp3", "Café del Mar", listOf("Beyoncé"), durationMs = 210_000L)
+        val accentedSource = ExternalTrack("sp3", "Café del Mar", listOf("Beyoncé"), durationMs = 210_000L)
         val accentedScore = scoreCandidate(accentedSource, candidate("b1", "Cafe del Mar", "Beyonce", durationMs = 210_000L))
         assertTrue(accentedScore.score >= 95, "Skor aksen harus tinggi: $accentedScore")
     }
 
     @Test
     fun officialUploadBeatsKaraokeCoverAndLyrics() {
-        val source = SpotifyTrack("sp1", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L)
+        val source = ExternalTrack("sp1", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L)
         val ranked = rankCandidates(
             source,
             listOf(
@@ -106,7 +106,7 @@ class TrackMatcherTest {
 
     @Test
     fun usesDurationClosenessAsTieBreakerAndDisqualifiesFarDurations() {
-        val source = SpotifyTrack("sp1", "Evaluasi", listOf("Hindia"), durationMs = 200_000L)
+        val source = ExternalTrack("sp1", "Evaluasi", listOf("Hindia"), durationMs = 200_000L)
         val ranked = rankCandidates(
             source,
             listOf(
@@ -127,7 +127,7 @@ class TrackMatcherTest {
 
     @Test
     fun fallsBackToVideosAndReturnsNullWhenNoCandidateMeetsMinimum() = runTest {
-        val source = SpotifyTrack("sp1", "Lagu Langka", listOf("Artis Indie"), durationMs = 190_000L)
+        val source = ExternalTrack("sp1", "Lagu Langka", listOf("Artis Indie"), durationMs = 190_000L)
         val videoSearcher = CandidateSearcher { _, includeVideos ->
             if (!includeVideos) {
                 emptyList()
@@ -135,11 +135,11 @@ class TrackMatcherTest {
                 listOf(candidate("mv1", "Lagu Langka", "Artis Indie", durationMs = 191_000L, videoType = "MUSIC_VIDEO_TYPE_OMV"))
             }
         }
-        assertEquals("yt:track:mv1", matchSpotifyTrack(source, videoSearcher)?.id)
+        assertEquals("yt:track:mv1", matchExternalTrack(source, videoSearcher)?.id)
 
         val badSearcher = CandidateSearcher { _, _ ->
             listOf(candidate("wrong", "Lagu Sama Sekali Berbeda", "Orang Lain", durationMs = 310_000L))
         }
-        assertNull(matchSpotifyTrack(source, badSearcher))
+        assertNull(matchExternalTrack(source, badSearcher))
     }
 }

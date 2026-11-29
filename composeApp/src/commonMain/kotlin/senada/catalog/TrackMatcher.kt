@@ -1,9 +1,8 @@
-package senada.catalog.spotify
+package senada.catalog
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import senada.catalog.CatalogException
 import senada.catalog.youtube.CandidateSearcher
 import senada.catalog.youtube.MatchCandidate
 import senada.model.Track
@@ -11,7 +10,7 @@ import senada.model.Track
 internal const val MATCHER_ACCEPT = 70
 internal const val MATCHER_MINIMUM = 45
 
-/** Skor kecocokan 0–100 antara lagu sumber (Spotify) dan kandidat YouTube Music (`senada/matching.py`). */
+/** Skor kecocokan 0–100 antara lagu sumber dan kandidat YouTube Music (`senada/matching.py`). */
 internal data class MatchScore(
     val score: Int,
     val title: Double,
@@ -27,12 +26,12 @@ internal data class RankedCandidate(
 )
 
 /**
- * Mencocokkan satu lagu Spotify ke lagu YouTube Music terbaik.
+ * Mencocokkan satu lagu dari sumber lain ke lagu YouTube Music terbaik.
  * Pertama mencari tab Lagu; bila belum meyakinkan (< [MATCHER_ACCEPT]), mencari tab Video juga.
  * Mengembalikan null bila tidak ada kandidat yang memenuhi ambang [MATCHER_MINIMUM].
  */
-internal suspend fun matchSpotifyTrack(
-    source: SpotifyTrack,
+internal suspend fun matchExternalTrack(
+    source: ExternalTrack,
     searcher: CandidateSearcher,
 ): Track? {
     val query = searchQuery(source)
@@ -72,7 +71,7 @@ internal suspend fun matchSpotifyTrack(
     return if (best.match.score >= MATCHER_MINIMUM) best.candidate.track else null
 }
 
-internal fun searchQuery(source: SpotifyTrack): String {
+internal fun searchQuery(source: ExternalTrack): String {
     val primaryArtist = source.artists.firstOrNull { it.isNotBlank() }?.let(::foldText).orEmpty()
     var title = foldText(source.title)
     title = FEAT_REGEX.replace(title, " ")
@@ -82,7 +81,7 @@ internal fun searchQuery(source: SpotifyTrack): String {
 }
 
 internal fun rankCandidates(
-    source: SpotifyTrack,
+    source: ExternalTrack,
     candidates: List<MatchCandidate>,
 ): List<RankedCandidate> {
     val seen = HashSet<String>()
@@ -107,7 +106,7 @@ internal fun rankCandidates(
     return scored
 }
 
-internal fun scoreCandidate(source: SpotifyTrack, candidate: MatchCandidate): MatchScore {
+internal fun scoreCandidate(source: ExternalTrack, candidate: MatchCandidate): MatchScore {
     val srcTitle = source.title
     val srcArtists = splitArtistEntries(source.artists) + featuredArtists(srcTitle)
     val candTitle = candidate.track.title

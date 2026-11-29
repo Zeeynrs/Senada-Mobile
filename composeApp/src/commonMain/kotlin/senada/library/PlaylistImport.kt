@@ -1,6 +1,7 @@
 package senada.library
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -9,15 +10,23 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.UiText
 import senada.catalog.CatalogException
+import senada.catalog.ExternalPlaylist
+import senada.catalog.ExternalTrack
 import senada.catalog.PlaylistImportException
 import senada.catalog.PlaylistLink
+import senada.catalog.external.AppleMusicPlaylistReader
+import senada.catalog.external.DeezerPlaylistReader
+import senada.catalog.external.PUBLIC_PLAYLIST_LIMIT
+import senada.catalog.external.SongListOrder
+import senada.catalog.external.parseSongList
+import senada.catalog.matchExternalTrack
 import senada.catalog.spotify.SpotifyPlaylistSource
-import senada.catalog.spotify.SpotifyTrack
-import senada.catalog.spotify.matchSpotifyTrack
 import senada.catalog.youtube.CandidateSearcher
 import senada.catalog.youtube.YouTubeMusicPlaylists
 import senada.catalog.youtube.YouTubePlaylistSource
@@ -26,11 +35,17 @@ import senada.resources.Res
 import senada.resources.error_playlist_no_matches
 import senada.resources.playlist_import_partial_spotify
 import senada.resources.playlist_import_partial_yt
+import senada.resources.playlist_import_reading_apple
+import senada.resources.playlist_import_reading_deezer
 import senada.resources.playlist_import_reading_spotify
+import senada.resources.playlist_import_reading_text
 import senada.resources.playlist_import_reading_yt
 import senada.resources.playlist_import_skip_search_failed
 import senada.resources.playlist_import_skip_unmatched
 import senada.resources.playlist_import_skip_yt_unavailable
+import senada.resources.playlist_public_partial
+import senada.resources.playlist_text_default_name
+import senada.resources.playlist_text_partial
 
 /** Tahapan proses impor playlist untuk ditampilkan di dialog progres. */
 internal sealed interface PlaylistImportProgress {
@@ -89,7 +104,7 @@ internal data class PlaylistImportSummary(
     val partialNote: String? get() = partialNote()
 }
 
-/** Semua lagu dari playlist Spotify gagal dicocokkan ke YouTube Music. */
+/** Semua lagu dari sumber asal gagal dicocokkan ke YouTube Music. */
 internal class NoMatchedTracksException(
     val playlistName: String,
     val skippedTracks: List<SkippedImportTrack>,
@@ -119,13 +134,15 @@ internal suspend fun savePlaylistWithUniqueName(
 }
 
 /**
- * Mengimpor playlist publik dari YouTube Music atau Spotify menjadi playlist lokal Senada.
- * Untuk Spotify, setiap lagu dicocokkan ke YouTube Music dengan konkurensi terbatas.
+ * Mengimpor playlist publik atau daftar lagu menjadi playlist lokal Senada.
+ * Lagu dari sumber lain dicocokkan ke YouTube Music dengan konkurensi terbatas.
  */
 internal class PlaylistImporter(
     private val library: LibraryRepository,
     private val youTubePlaylists: YouTubePlaylistSource,
     private val spotifyPlaylists: SpotifyPlaylistSource,
+    private val appleMusicPlaylists: AppleMusicPlaylistReader,
+    private val deezerPlaylists: DeezerPlaylistReader,
     private val candidateSearcher: CandidateSearcher,
     private val matchConcurrency: Int = DEFAULT_MATCH_CONCURRENCY,
 ) {
@@ -138,7 +155,37 @@ internal class PlaylistImporter(
         onProgress: (PlaylistImportProgress) -> Unit = {},
     ): PlaylistImportSummary = when (link) {
         is PlaylistLink.YouTubeMusic -> importYouTubePlaylist(link.playlistId, onProgress)
-        is PlaylistLink.Spotify -> importSpotifyPlaylist(link.playlistId, onProgress)
+        is PlaylistLink.Spotify -> {
+            onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_spotify)))
+            val playlist = spotifyPlaylists.fetchPlaylist(link.playlistId)
+            val partialNote = if (playlist.complete) null else
+                UiText.Resource(Res.string.playlist_import_partial_spotify, playlist.tracks.size)
+            matchAndSave(playlist, partialNote, onProgress)
+        }
+        is PlaylistLink.AppleMusic -> importPublicPlaylist(
+            "Apple Music", Res.string.playlist_import_reading_apple, onProgress,
+        ) { appleMusicPlaylists.fetchPlaylist(link) }
+        is PlaylistLink.DeezerLink -> importPublicPlaylist(
+            "Deezer", Res.string.playlist_import_reading_deezer, onProgress,
+        ) { deezerPlaylists.fetchPlaylist(link) }
+    }
+
+    suspend fun importSongs(
+        text: String,
+        order: SongListOrder,
+        onProgress: (PlaylistImportProgress) -> Unit = {},
+    ): PlaylistImportSummary {
+        onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_text)))
+        val tracks = withContext(Dispatchers.Default) { parseSongList(text, order) }
+        val playlist = ExternalPlaylist(
+            id = "text",
+            name = AppStrings.get(Res.string.playlist_text_default_name),
+            tracks = tracks.take(PUBLIC_PLAYLIST_LIMIT),
+            complete = tracks.size <= PUBLIC_PLAYLIST_LIMIT,
+        )
+        val partialNote = if (playlist.complete) null else
+            UiText.Resource(Res.string.playlist_text_partial, playlist.tracks.size)
+        return matchAndSave(playlist, partialNote, onProgress)
     }
 
     private suspend fun importYouTubePlaylist(
@@ -168,12 +215,24 @@ internal class PlaylistImporter(
         )
     }
 
-    private suspend fun importSpotifyPlaylist(
-        playlistId: String,
+    private suspend fun importPublicPlaylist(
+        serviceName: String,
+        reading: StringResource,
+        onProgress: (PlaylistImportProgress) -> Unit,
+        fetch: suspend () -> ExternalPlaylist,
+    ): PlaylistImportSummary {
+        onProgress(PlaylistImportProgress.Reading(UiText.Resource(reading)))
+        val playlist = fetch()
+        val partialNote = if (playlist.complete) null else
+            UiText.Resource(Res.string.playlist_public_partial, playlist.tracks.size, serviceName)
+        return matchAndSave(playlist, partialNote, onProgress)
+    }
+
+    private suspend fun matchAndSave(
+        playlist: ExternalPlaylist,
+        partialNoteText: UiText?,
         onProgress: (PlaylistImportProgress) -> Unit,
     ): PlaylistImportSummary {
-        onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_spotify)))
-        val playlist = spotifyPlaylists.fetchPlaylist(playlistId)
         val total = playlist.tracks.size
         onProgress(PlaylistImportProgress.Matching(playlist.name, 0, total))
 
@@ -182,20 +241,20 @@ internal class PlaylistImporter(
         var completed = 0
 
         val attempts = coroutineScope {
-            playlist.tracks.map { spotifyTrack ->
+            playlist.tracks.map { sourceTrack ->
                 async {
                     semaphore.withPermit {
                         val attempt = try {
-                            val matched = matchSpotifyTrack(spotifyTrack, candidateSearcher)
+                            val matched = matchExternalTrack(sourceTrack, candidateSearcher)
                             if (matched != null) {
                                 MatchAttempt.Matched(matched)
                             } else {
-                                MatchAttempt.Unmatched(spotifyTrack)
+                                MatchAttempt.Unmatched(sourceTrack)
                             }
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: CatalogException) {
-                            MatchAttempt.Failed(spotifyTrack, e)
+                            MatchAttempt.Failed(sourceTrack, e)
                         }
                         progressLock.withLock {
                             completed++
@@ -237,17 +296,11 @@ internal class PlaylistImporter(
             throw NoMatchedTracksException(playlist.name, skipped)
         }
 
-        val partialNote = if (!playlist.complete) {
-            UiText.Resource(Res.string.playlist_import_partial_spotify, playlist.tracks.size)
-        } else {
-            null
-        }
-
         return saveImportedPlaylist(
             rawName = playlist.name,
             tracks = matchedTracks,
             skipped = skipped,
-            partialNoteText = partialNote,
+            partialNoteText = partialNoteText,
             onProgress = onProgress,
         )
     }
@@ -272,13 +325,12 @@ internal class PlaylistImporter(
 
     private sealed interface MatchAttempt {
         data class Matched(val track: Track) : MatchAttempt
-        data class Unmatched(val source: SpotifyTrack) : MatchAttempt
-        data class Failed(val source: SpotifyTrack, val error: CatalogException) : MatchAttempt
+        data class Unmatched(val source: ExternalTrack) : MatchAttempt
+        data class Failed(val source: ExternalTrack, val error: CatalogException) : MatchAttempt
     }
 
     companion object {
         const val DEFAULT_MATCH_CONCURRENCY = 4
-        private const val DEFAULT_PLAYLIST_NAME = "Playlist impor"
     }
 }
 

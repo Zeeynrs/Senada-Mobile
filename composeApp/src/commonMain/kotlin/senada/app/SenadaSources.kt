@@ -7,6 +7,8 @@ import senada.catalog.ArtistResolver
 import senada.catalog.CatalogBrowser
 import senada.catalog.HomeCatalog
 import senada.catalog.StreamResolver
+import senada.catalog.external.AppleMusicPlaylistReader
+import senada.catalog.external.DeezerPlaylistReader
 import senada.catalog.spotify.SpotifyPlaylistReader
 import senada.catalog.spotify.SpotifyPlaylistSource
 import senada.catalog.youtube.CandidateSearcher
@@ -19,6 +21,8 @@ import senada.catalog.youtube.YouTubeMusicHome
 import senada.catalog.youtube.YouTubeMusicPlaylists
 import senada.catalog.youtube.YouTubeMusicResolver
 import senada.catalog.youtube.YouTubePlaylistSource
+import senada.library.LibraryRepository
+import senada.library.PlaylistImporter
 import senada.lyrics.LyricsRepository
 import senada.lyrics.sources.defaultLyricsSources
 
@@ -44,7 +48,18 @@ internal object SenadaSources {
     val homeCatalog: HomeCatalog by lazy { YouTubeMusicHome(innertube) }
     val youTubePlaylists: YouTubePlaylistSource by lazy { YouTubeMusicPlaylists(innertube) }
     val spotifyPlaylists: SpotifyPlaylistSource by lazy { SpotifyPlaylistReader(http) }
+    private val appleMusicPlaylists by lazy { AppleMusicPlaylistReader(http) }
+    private val deezerPlaylists by lazy { DeezerPlaylistReader(http) }
     val candidateSearcher: CandidateSearcher by lazy { InnertubeCandidateSearcher(innertube) }
     val streams: StreamResolver by lazy { YouTubeMusicResolver(innertube) }
     val lyrics by lazy { LyricsRepository(http, wordSources = defaultLyricsSources(http)) }
+
+    fun playlistImporter(library: LibraryRepository) = PlaylistImporter(
+        library = library,
+        youTubePlaylists = youTubePlaylists,
+        spotifyPlaylists = spotifyPlaylists,
+        appleMusicPlaylists = appleMusicPlaylists,
+        deezerPlaylists = deezerPlaylists,
+        candidateSearcher = candidateSearcher,
+    )
 }

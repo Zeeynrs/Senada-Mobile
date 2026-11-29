@@ -395,12 +395,7 @@ internal class LibraryActions(
         playback.setShuffleEnabled(true)
     }
 
-    fun createPlaylistImporter(): PlaylistImporter = PlaylistImporter(
-        library = library,
-        youTubePlaylists = SenadaSources.youTubePlaylists,
-        spotifyPlaylists = SenadaSources.spotifyPlaylists,
-        candidateSearcher = SenadaSources.candidateSearcher,
-    )
+    fun createPlaylistImporter(): PlaylistImporter = SenadaSources.playlistImporter(library)
 
     /** Menyimpan daftar lagu ke playlist baru di library dengan nama unik bila sudah ada. */
     suspend fun savePlaylistToLibrary(playlistId: String, name: String, tracks: List<Track>): CatalogPlaylistSaveOutcome =

@@ -33,30 +33,15 @@ import senada.resources.spotify_not_found_or_private
 import senada.resources.spotify_rate_limited
 import senada.resources.spotify_unreadable_data
 import kotlinx.serialization.json.putJsonObject
+import senada.catalog.ExternalPlaylist
+import senada.catalog.ExternalTrack
 import senada.catalog.PlaylistImportException
-
-/** Metadata lagu dari halaman publik Spotify sebelum dicocokkan ke YouTube Music. */
-internal data class SpotifyTrack(
-    val id: String,
-    val title: String,
-    val artists: List<String>,
-    val album: String = "",
-    val durationMs: Long? = null,
-)
-
-/** Isi playlist Spotify yang berhasil dibaca tanpa akun. */
-internal data class SpotifyPlaylist(
-    val id: String,
-    val name: String,
-    val tracks: List<SpotifyTrack>,
-    val complete: Boolean = true,
-)
 
 internal interface SpotifyPlaylistSource {
     suspend fun fetchPlaylist(
         playlistId: String,
         limit: Int = SpotifyPlaylistReader.DEFAULT_LIMIT,
-    ): SpotifyPlaylist
+    ): ExternalPlaylist
 }
 
 /**
@@ -70,7 +55,7 @@ internal class SpotifyPlaylistReader(
     private val hashLock = Mutex()
     private var cachedPlaylistHash: String = DEFAULT_PLAYLIST_HASH
 
-    override suspend fun fetchPlaylist(playlistId: String, limit: Int): SpotifyPlaylist {
+    override suspend fun fetchPlaylist(playlistId: String, limit: Int): ExternalPlaylist {
         val embed = fetchEmbed(playlistId)
         val firstTracks = embed.tracks.distinctBy { it.id }
 
@@ -79,7 +64,7 @@ internal class SpotifyPlaylistReader(
             if (capped.isEmpty()) {
                 throw PlaylistImportException(UiText.Resource(Res.string.spotify_empty_or_private))
             }
-            return SpotifyPlaylist(
+            return ExternalPlaylist(
                 id = playlistId,
                 name = embed.name,
                 tracks = capped,
@@ -98,7 +83,7 @@ internal class SpotifyPlaylistReader(
         if (deduped.isEmpty()) {
             throw PlaylistImportException(UiText.Resource(Res.string.spotify_empty_or_private))
         }
-        return SpotifyPlaylist(
+        return ExternalPlaylist(
             id = playlistId,
             name = embed.name,
             tracks = deduped,
@@ -133,10 +118,10 @@ internal class SpotifyPlaylistReader(
     private suspend fun loadRemainingTracks(
         playlistId: String,
         token: String,
-        initialTracks: List<SpotifyTrack>,
+        initialTracks: List<ExternalTrack>,
         rawInitialCount: Int,
         limit: Int,
-    ): Pair<List<SpotifyTrack>, Boolean> {
+    ): Pair<List<ExternalTrack>, Boolean> {
         try {
             val partnerTracks = fetchPartnerPlaylist(playlistId, token, limit)
             if (partnerTracks.isNotEmpty()) {
@@ -162,10 +147,10 @@ internal class SpotifyPlaylistReader(
         playlistId: String,
         token: String,
         limit: Int,
-    ): List<SpotifyTrack> {
+    ): List<ExternalTrack> {
         var queryHash = hashLock.withLock { cachedPlaylistHash }
         var refreshed = false
-        val tracks = mutableListOf<SpotifyTrack>()
+        val tracks = mutableListOf<ExternalTrack>()
         var offset = 0
         var totalCount: Int? = null
 
@@ -264,9 +249,9 @@ internal class SpotifyPlaylistReader(
         token: String,
         startOffset: Int,
         remainingLimit: Int,
-    ): List<SpotifyTrack> {
+    ): List<ExternalTrack> {
         if (remainingLimit <= 0) return emptyList()
-        val out = mutableListOf<SpotifyTrack>()
+        val out = mutableListOf<ExternalTrack>()
         var useInitialUrl = true
         var nextUrl: String? = null
 
@@ -369,11 +354,11 @@ internal class SpotifyPlaylistReader(
 internal data class EmbedPage(
     val name: String,
     val accessToken: String,
-    val tracks: List<SpotifyTrack>,
+    val tracks: List<ExternalTrack>,
     val rawTrackCount: Int,
 )
 
-internal fun parseEmbedTrack(item: JsonElement): SpotifyTrack? {
+internal fun parseEmbedTrack(item: JsonElement): ExternalTrack? {
     val uri = item.str("uri").orEmpty()
     if (!uri.startsWith(SPOTIFY_TRACK_PREFIX)) return null
     val id = uri.removePrefix(SPOTIFY_TRACK_PREFIX).takeIf { it.isNotBlank() } ?: return null
@@ -384,10 +369,10 @@ internal fun parseEmbedTrack(item: JsonElement): SpotifyTrack? {
     }
     val durationMs = item.long("duration")?.takeIf { it > 0 }
     val album = item.str("album").orEmpty().trim()
-    return SpotifyTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
+    return ExternalTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
 }
 
-internal fun parsePartnerTrack(data: JsonElement?): SpotifyTrack? {
+internal fun parsePartnerTrack(data: JsonElement?): ExternalTrack? {
     if (data == null) return null
     val typename = data.str("__typename")
     val uri = data.str("uri").orEmpty()
@@ -399,10 +384,10 @@ internal fun parsePartnerTrack(data: JsonElement?): SpotifyTrack? {
         .mapNotNull { it.at("profile").str("name")?.trim()?.takeIf { n -> n.isNotEmpty() } }
     val album = data.at("albumOfTrack").str("name").orEmpty().trim()
     val durationMs = data.at("trackDuration").long("totalMilliseconds")?.takeIf { it > 0 }
-    return SpotifyTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
+    return ExternalTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
 }
 
-internal fun parseWebApiTrack(track: JsonElement?): SpotifyTrack? {
+internal fun parseWebApiTrack(track: JsonElement?): ExternalTrack? {
     if (track == null) return null
     val type = track.str("type")
     val uri = track.str("uri").orEmpty()
@@ -414,7 +399,7 @@ internal fun parseWebApiTrack(track: JsonElement?): SpotifyTrack? {
         .mapNotNull { it.str("name")?.trim()?.takeIf { n -> n.isNotEmpty() } }
     val album = track.at("album").str("name").orEmpty().trim()
     val durationMs = track.long("duration_ms")?.takeIf { it > 0 }
-    return SpotifyTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
+    return ExternalTrack(id = id, title = title, artists = artists, album = album, durationMs = durationMs)
 }
 
 private fun parseArtistList(element: JsonElement?): List<String> = when (element) {
