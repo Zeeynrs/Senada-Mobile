@@ -371,6 +371,16 @@
     <string name="lyrics_highlight_glow">Pendar</string>
     <string name="lyrics_highlight_karaoke">Karaoke</string>
     <string name="lyrics_romanization_title">Romanisasi</string>
+    <string name="lyrics_source_title">Sumber lirik lagu ini</string>
+    <string name="lyrics_source_auto">Otomatis</string>
+    <string name="lyrics_source_auto_with">Otomatis (%1$s)</string>
+    <string name="lyrics_source_option">%1$s · %2$s</string>
+    <string name="lyrics_source_loading">Mencari di semua sumber…</string>
+    <string name="lyrics_source_none">Tidak ada sumber yang punya lirik yang pas untuk lagu ini.</string>
+    <string name="lyrics_source_missing">Tidak ada lirik dari: %1$s</string>
+    <string name="lyrics_timing_word">per kata</string>
+    <string name="lyrics_timing_line">per baris</string>
+    <string name="lyrics_timing_text">teks saja</string>
     <string name="queue_drag_handle">Urutkan %1$s</string>
     <string name="queue_item_position">Posisi %1$d dari %2$d</string>
 

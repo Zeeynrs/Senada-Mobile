@@ -102,7 +102,12 @@ internal fun LyricsSettingsSection(preferences: AppearancePreferences) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LyricsSettingsSheet(preferences: AppearancePreferences, onDismiss: () -> Unit) {
+internal fun LyricsSettingsSheet(
+    preferences: AppearancePreferences,
+    onDismiss: () -> Unit,
+    /** Shown above the display options, e.g. the lyrics source for the song that is playing. */
+    header: (@Composable () -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     ModalBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -119,6 +124,7 @@ internal fun LyricsSettingsSheet(preferences: AppearancePreferences, onDismiss: 
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
+            header?.invoke()
             LyricsSettingsSection(preferences)
         }
     }

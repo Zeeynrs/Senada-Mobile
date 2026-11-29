@@ -117,6 +117,8 @@ import senada.lyrics.LyricsOffsetSheet
 import senada.lyrics.LyricsPanel
 import senada.lyrics.LyricsPanelResult
 import senada.lyrics.LyricsSettingsSheet
+import senada.lyrics.LyricsSourceController
+import senada.lyrics.LyricsSourceSection
 import senada.lyrics.formatLyricsOffset
 import senada.lyrics.rememberActiveLyricIndex
 import senada.lyrics.rememberLyrics
@@ -172,6 +174,7 @@ internal fun NowPlayingScreen(
     actions: LibraryActions,
     appearance: AppearancePreferences,
     lyricsOffsets: LyricsOffsetController,
+    lyricsSources: LyricsSourceController,
     screenVisible: Boolean,
     onClose: () -> Unit,
     onOpenAudioLab: () -> Unit,
@@ -191,13 +194,21 @@ internal fun NowPlayingScreen(
     var lyricsAttempt by remember(track?.id) { mutableStateOf(0) }
     val allOffsets by lyricsOffsets.state.collectAsState()
     val lyricsOffsetMs = track?.id?.let { allOffsets[it] } ?: 0
+    val pinnedSources by lyricsSources.state.collectAsState()
+    val lyricsSourceId = track?.id?.let { pinnedSources[it] }
     val downloads = actions.downloads
     val localLyrics = remember(downloads) { downloads?.let { it::lyrics } }
     val lyricsAppearance = appearance.settings?.lyricsAppearance ?: LyricsAppearance()
     val lyrics = rememberLyrics(
         track, SenadaSources.lyrics, screenVisible && immersive, lyricsAttempt, localLyrics,
         showRomanization = lyricsAppearance.romanization,
+        sourceId = lyricsSourceId,
     )
+    val lyricsSourceHeader: (@Composable () -> Unit)? = track?.let { current ->
+        {
+            LyricsSourceSection(current, SenadaSources.lyrics, lyricsSourceId) { lyricsSources.select(current.id, it) }
+        }
+    }
     val coverUrl = rememberOfflineArtwork(track?.id, downloads) ?: track?.artworkUrl
     val synced = (lyrics as? LyricsPanelResult.Ready)?.document as? LyricsDocument.Synced
     val canSyncLyrics = synced != null && track != null
@@ -298,7 +309,7 @@ internal fun NowPlayingScreen(
                                 }
                             }
                             if (immersive && isLyrics && settingsOpen) {
-                                LyricsSettingsSheet(appearance) { settingsOpen = false }
+                                LyricsSettingsSheet(appearance, { settingsOpen = false }, lyricsSourceHeader)
                             }
                         }
                     }
@@ -306,7 +317,7 @@ internal fun NowPlayingScreen(
                         FullViewThemeSheet(fullViewTheme, appearance::selectFullViewTheme) { themePickerOpen = false }
                     }
                     if (immersive && fullViewTheme == FullViewTheme.Vinyl && vinylLyricsSettingsOpen) {
-                        LyricsSettingsSheet(appearance) { vinylLyricsSettingsOpen = false }
+                        LyricsSettingsSheet(appearance, { vinylLyricsSettingsOpen = false }, lyricsSourceHeader)
                     }
                     val activeTrackId = track?.id
                     if (immersive && lyricsSyncOpen && canSyncLyrics && activeTrackId != null) {
