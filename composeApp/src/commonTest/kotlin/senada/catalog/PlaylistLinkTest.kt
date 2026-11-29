@@ -7,6 +7,49 @@ import kotlin.test.assertTrue
 
 class PlaylistLinkTest {
     @Test
+    fun parsesAppleMusicPlaylistsAndAlbums() {
+        val inputs = listOf(
+            "https://music.apple.com/id/playlist/mix/pl.u-abc_123?ls=1" to
+                PlaylistLink.AppleMusic("/id/playlist/mix/pl.u-abc_123", "pl.u-abc_123", false),
+            "music.apple.com/us/album/abbey-road/1441164426" to
+                PlaylistLink.AppleMusic("/us/album/abbey-road/1441164426", "1441164426", true),
+        )
+        for ((input, expected) in inputs) {
+            assertEquals(PlaylistLinkParseResult.Valid(expected), parsePlaylistLink(input))
+        }
+    }
+
+    @Test
+    fun parsesDeezerPlaylistsAndShortLinks() {
+        for (input in listOf("https://www.deezer.com/id/playlist/123?utm_source=share", "deezer.com/playlist/123")) {
+            assertEquals(PlaylistLinkParseResult.Valid(PlaylistLink.Deezer("123")), parsePlaylistLink(input))
+        }
+        for (hostAndPath in listOf("link.deezer.com/s/ABC12", "deezer.page.link/ABC12")) {
+            val url = "https://$hostAndPath?ref=share"
+            assertEquals(PlaylistLinkParseResult.Valid(PlaylistLink.DeezerShort(url)), parsePlaylistLink(url))
+        }
+    }
+
+    @Test
+    fun rejectsInvalidAppleAndDeezerLinks() {
+        val inputs = listOf(
+            "https://music.apple.com/us/playlist/mix/123",
+            "https://music.apple.com/us/playlist/mix/pl.",
+            "https://music.apple.com/us/album/abbey-road/1441164426?i=1441164430",
+            "https://music.apple.com.evil.test/us/playlist/mix/pl.abc",
+            "https://music.apple.com@evil.test/us/playlist/mix/pl.abc",
+            "https://deezer.com/en/track/123",
+            "https://deezer.com/en/playlist/123abc",
+            "https://deezer.com/en/playlist/000",
+            "https://link.deezer.com/",
+            "https://deezer.page.link.evil.test/a",
+        )
+        for (input in inputs) {
+            assertIs<PlaylistLinkParseResult.Invalid>(parsePlaylistLink(input), input)
+        }
+    }
+
+    @Test
     fun parsesYouTubeAndYouTubeMusicPlaylistLinks() {
         val cases = listOf(
             "https://music.youtube.com/playlist?list=PLabc123_XYZ&si=shareToken" to "PLabc123_XYZ",

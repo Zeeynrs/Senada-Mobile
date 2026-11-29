@@ -15,7 +15,7 @@ internal fun interface CandidateSearcher {
     suspend fun search(query: String, includeVideos: Boolean): List<MatchCandidate>
 }
 
-/** Mencari kandidat lagu atau video lewat Innertube untuk pencocokan playlist Spotify. */
+/** Mencari kandidat lagu atau video lewat Innertube untuk pencocokan lagu impor. */
 internal class InnertubeCandidateSearcher(
     private val innertube: InnertubeClient,
 ) : CandidateSearcher {

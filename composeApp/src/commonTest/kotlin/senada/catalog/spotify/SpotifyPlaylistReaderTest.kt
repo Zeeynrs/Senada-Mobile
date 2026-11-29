@@ -1,5 +1,6 @@
 package senada.catalog.spotify
 
+import senada.catalog.ExternalTrack
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -85,11 +86,11 @@ class SpotifyPlaylistReaderTest {
         assertTrue(playlist.complete)
         assertEquals(2, playlist.tracks.size)
         assertEquals(
-            SpotifyTrack("1111111111111111111111", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L),
+            ExternalTrack("1111111111111111111111", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L),
             playlist.tracks[0],
         )
         assertEquals(
-            SpotifyTrack("3333333333333333333333", "lovely (with Khalid)", listOf("Billie Eilish", "Khalid"), durationMs = 200_000L),
+            ExternalTrack("3333333333333333333333", "lovely (with Khalid)", listOf("Billie Eilish", "Khalid"), durationMs = 200_000L),
             playlist.tracks[1],
         )
     }

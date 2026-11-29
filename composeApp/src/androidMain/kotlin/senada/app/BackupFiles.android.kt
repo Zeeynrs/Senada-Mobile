@@ -58,7 +58,7 @@ private class PendingResults {
     var open: CompletableDeferred<Uri?>? = null
 }
 
-private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+internal fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
     val out = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(64 * 1024)
     while (out.size() < limit) {

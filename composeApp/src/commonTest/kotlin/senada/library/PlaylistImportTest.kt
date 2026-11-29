@@ -1,5 +1,8 @@
 package senada.library
 
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,9 +21,12 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import senada.catalog.CatalogException
 import senada.catalog.PlaylistLink
-import senada.catalog.spotify.SpotifyPlaylist
+import senada.catalog.external.AppleMusicPlaylistReader
+import senada.catalog.external.DeezerPlaylistReader
+import senada.catalog.external.SongListOrder
+import senada.catalog.ExternalPlaylist
 import senada.catalog.spotify.SpotifyPlaylistSource
-import senada.catalog.spotify.SpotifyTrack
+import senada.catalog.ExternalTrack
 import senada.catalog.youtube.CandidateSearcher
 import senada.catalog.youtube.MatchCandidate
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
@@ -31,6 +37,7 @@ import senada.model.Track
 
 class PlaylistImportTest {
     private val database = SenadaDatabase(testLibraryDriver())
+    private val unusedHttp = HttpClient(MockEngine { error("Unexpected request") })
     private var clock = 1_000L
     private var playlistSeq = 0
 
@@ -48,8 +55,62 @@ class PlaylistImportTest {
         override suspend fun fetchPlaylist(playlistId: String, limit: Int): YouTubeMusicPlaylist = block(playlistId, limit)
     }
 
-    private fun spSource(block: suspend (String, Int) -> SpotifyPlaylist) = object : SpotifyPlaylistSource {
-        override suspend fun fetchPlaylist(playlistId: String, limit: Int): SpotifyPlaylist = block(playlistId, limit)
+    private fun spSource(block: suspend (String, Int) -> ExternalPlaylist) = object : SpotifyPlaylistSource {
+        override suspend fun fetchPlaylist(playlistId: String, limit: Int): ExternalPlaylist = block(playlistId, limit)
+    }
+
+    @Test
+    fun readsMatchesSkipsAndSavesEachAdditionalSource() = runTest {
+        val repo = repository()
+        HttpClient(MockEngine { request ->
+            when (request.url.host) {
+                "music.apple.com" -> respond("""
+                    <script id="serialized-server-data">
+                    {"data":[{"intent":{"contentDescriptor":{"kind":"playlist","identifiers":{"storeAdamID":"pl.test"}}},
+                    "data":{"sections":[{"itemKind":"containerDetailHeaderLockup","items":[{"title":"Apple Mix","trackCount":1}]},
+                    {"itemKind":"trackLockup","items":[{"title":"Evaluasi","artistName":"Hindia",
+                    "contentDescriptor":{"identifiers":{"storeAdamID":"1"}}}]}]}}]}
+                    </script>
+                """.trimIndent())
+                "api.deezer.com" -> respond("""
+                    {"id":123,"title":"Deezer Mix","nb_tracks":1,"tracks":{"data":[
+                    {"id":1,"title":"Evaluasi","artist":{"name":"Hindia"}}]}}
+                """.trimIndent())
+                else -> error("Unexpected request")
+            }
+        }).use { http ->
+            val importer = PlaylistImporter(
+                library = repo,
+                youTubePlaylists = ytSource { _, _ -> error("Unexpected YouTube playlist request") },
+                spotifyPlaylists = spSource { _, _ -> error("Unexpected Spotify playlist request") },
+                appleMusicPlaylists = AppleMusicPlaylistReader(http),
+                deezerPlaylists = DeezerPlaylistReader(http),
+                candidateSearcher = CandidateSearcher { query, _ ->
+                    if (query == "hindia evaluasi") {
+                        listOf(MatchCandidate(ytTrack("evaluasi", "Evaluasi", "Hindia"), "MUSIC_VIDEO_TYPE_ATV"))
+                    } else {
+                        emptyList()
+                    }
+                },
+            )
+            val progress = mutableListOf<PlaylistImportProgress>()
+            val onProgress: (PlaylistImportProgress) -> Unit = { progress += it }
+            val apple = importer.import(PlaylistLink.AppleMusic("/id/playlist/mix/pl.test", "pl.test", false), onProgress)
+            val deezer = importer.import(PlaylistLink.Deezer("123"), onProgress)
+            val text = importer.importSongs("Hindia - Evaluasi\nUnknown - Missing", SongListOrder.ArtistFirst, onProgress)
+
+            assertEquals("Apple Mix", apple.playlistName)
+            assertEquals("Deezer Mix", deezer.playlistName)
+            assertEquals("Missing", text.skippedTracks.single().title)
+            for (summary in listOf(apple, deezer, text)) {
+                assertEquals(1, summary.addedCount)
+                val saved = repo.playlist(summary.playlistId).first()!!
+                assertEquals("yt:track:evaluasi", saved.entries.single().track.id)
+            }
+            assertEquals(3, progress.count { it is PlaylistImportProgress.Reading })
+            assertEquals(3, progress.count { it is PlaylistImportProgress.Matching && it.completed == it.total })
+            assertEquals(3, progress.count { it == PlaylistImportProgress.Saving })
+        }
     }
 
     @Test
@@ -58,6 +119,8 @@ class PlaylistImportTest {
         repo.createPlaylist("Favorit Sore", listOf(ytTrack("old", "Lama", "Artis")))
         val importer = PlaylistImporter(
             library = repo,
+            appleMusicPlaylists = AppleMusicPlaylistReader(unusedHttp),
+            deezerPlaylists = DeezerPlaylistReader(unusedHttp),
             youTubePlaylists = ytSource { _, _ ->
                 YouTubeMusicPlaylist(
                     id = "PLabc",
@@ -95,11 +158,11 @@ class PlaylistImportTest {
     fun spotifyImportRespectsConcurrencyLimitsTracksProgressAndReportsPartialFailures() = runTest {
         val repo = repository()
         val spotifyTracks = listOf(
-            SpotifyTrack("sp1", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L),
-            SpotifyTrack("sp2", "Lagu Hilang", listOf("Tanpa Padanan"), durationMs = 210_000L),
-            SpotifyTrack("sp3", "Gagal Jaringan", listOf("Artis Error"), durationMs = 195_000L),
-            SpotifyTrack("sp4", "Evaluasi", listOf("Hindia"), durationMs = 208_000L),
-            SpotifyTrack("sp5", "Secukupnya", listOf("Hindia"), durationMs = 195_000L),
+            ExternalTrack("sp1", "Hati-Hati di Jalan", listOf("Tulus"), durationMs = 242_000L),
+            ExternalTrack("sp2", "Lagu Hilang", listOf("Tanpa Padanan"), durationMs = 210_000L),
+            ExternalTrack("sp3", "Gagal Jaringan", listOf("Artis Error"), durationMs = 195_000L),
+            ExternalTrack("sp4", "Evaluasi", listOf("Hindia"), durationMs = 208_000L),
+            ExternalTrack("sp5", "Secukupnya", listOf("Hindia"), durationMs = 195_000L),
         )
 
         val lock = Mutex()
@@ -108,9 +171,11 @@ class PlaylistImportTest {
 
         val importer = PlaylistImporter(
             library = repo,
+            appleMusicPlaylists = AppleMusicPlaylistReader(unusedHttp),
+            deezerPlaylists = DeezerPlaylistReader(unusedHttp),
             youTubePlaylists = ytSource { _, _ -> error("Should not call YouTube playlist") },
             spotifyPlaylists = spSource { _, _ ->
-                SpotifyPlaylist("37i9dQZF1DXcBWIGoYBM5M", "Mix Spotify", spotifyTracks, complete = true)
+                ExternalPlaylist("37i9dQZF1DXcBWIGoYBM5M", "Mix Spotify", spotifyTracks, complete = true)
             },
             candidateSearcher = CandidateSearcher { query, _ ->
                 lock.withLock {
@@ -164,12 +229,14 @@ class PlaylistImportTest {
         val repo = repository()
         val importer = PlaylistImporter(
             library = repo,
+            appleMusicPlaylists = AppleMusicPlaylistReader(unusedHttp),
+            deezerPlaylists = DeezerPlaylistReader(unusedHttp),
             youTubePlaylists = ytSource { _, _ -> error("unused") },
             spotifyPlaylists = spSource { _, _ ->
-                SpotifyPlaylist(
+                ExternalPlaylist(
                     "spEmptyMatch",
                     "Tidak Cocok",
-                    listOf(SpotifyTrack("sp1", "Lagu Unik", listOf("Artis X"), durationMs = 200_000L)),
+                    listOf(ExternalTrack("sp1", "Lagu Unik", listOf("Artis X"), durationMs = 200_000L)),
                 )
             },
             candidateSearcher = CandidateSearcher { _, _ -> emptyList() },
@@ -191,14 +258,16 @@ class PlaylistImportTest {
 
         val importer = PlaylistImporter(
             library = repo,
+            appleMusicPlaylists = AppleMusicPlaylistReader(unusedHttp),
+            deezerPlaylists = DeezerPlaylistReader(unusedHttp),
             youTubePlaylists = ytSource { _, _ -> error("unused") },
             spotifyPlaylists = spSource { _, _ ->
-                SpotifyPlaylist(
+                ExternalPlaylist(
                     "37i9dQZF1DXcBWIGoYBM5M",
                     "Dibatalkan",
                     listOf(
-                        SpotifyTrack("sp1", "Satu", listOf("Artis"), durationMs = 200_000L),
-                        SpotifyTrack("sp2", "Dua", listOf("Artis"), durationMs = 200_000L),
+                        ExternalTrack("sp1", "Satu", listOf("Artis"), durationMs = 200_000L),
+                        ExternalTrack("sp2", "Dua", listOf("Artis"), durationMs = 200_000L),
                     ),
                 )
             },

@@ -1,9 +1,14 @@
 package senada.catalog
 
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
+import io.ktor.http.encodedPath
 import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.UiText
 import senada.resources.Res
+import senada.resources.playlist_link_apple_invalid
+import senada.resources.playlist_link_deezer_invalid
 import senada.resources.playlist_link_empty
 import senada.resources.playlist_link_spotify_invalid_id
 import senada.resources.playlist_link_spotify_only_playlists
@@ -16,10 +21,14 @@ import senada.resources.playlist_link_yt_missing_id
 import senada.resources.playlist_link_yt_mix
 import senada.resources.playlist_link_yt_not_playlist
 
-/** Tautan playlist yang siap dibaca dari YouTube Music atau Spotify. */
+/** Tautan playlist atau album yang siap dibaca dari layanan asal. */
 internal sealed interface PlaylistLink {
     data class YouTubeMusic(val playlistId: String) : PlaylistLink
     data class Spotify(val playlistId: String) : PlaylistLink
+    data class AppleMusic(val path: String, val id: String, val isAlbum: Boolean) : PlaylistLink
+    sealed interface DeezerLink : PlaylistLink
+    data class Deezer(val playlistId: String) : DeezerLink
+    data class DeezerShort(val url: String) : DeezerLink
 }
 
 /** Hasil validasi tautan playlist dari kolom input. */
@@ -47,13 +56,17 @@ internal open class PlaylistImportException(
 }
 
 /**
- * Mengurai tautan playlist YouTube Music / YouTube (`list=`) dan Spotify (`open.spotify.com/playlist/...`
- * beserta awalan `intl-...`, atau `spotify:playlist:...`).
+ * Mengurai tautan YouTube Music, Spotify, Apple Music, dan Deezer dari teks yang ditempel.
  */
 internal fun parsePlaylistLink(input: String): PlaylistLinkParseResult {
     val trimmed = input.trim()
     if (trimmed.isEmpty()) {
         return PlaylistLinkParseResult.Invalid(UiText.Resource(Res.string.playlist_link_empty))
+    }
+
+    val publicMusicUrl = PUBLIC_MUSIC_URL_REGEX.find(trimmed)?.groupValues?.get(1)
+    if (publicMusicUrl != null) {
+        return parsePublicMusicLink(publicMusicUrl)
     }
 
     val spotifyUri = SPOTIFY_URI_REGEX.find(trimmed)
@@ -94,6 +107,47 @@ internal fun parsePlaylistLink(input: String): PlaylistLinkParseResult {
     return PlaylistLinkParseResult.Invalid(
         UiText.Resource(Res.string.playlist_link_unknown),
     )
+}
+
+private fun parsePublicMusicLink(rawUrl: String): PlaylistLinkParseResult {
+    val urlText = if (rawUrl.startsWith("https://", true) || rawUrl.startsWith("http://", true)) rawUrl else "https://$rawUrl"
+    val url = runCatching { Url(urlText) }.getOrNull()
+    val host = url?.host?.lowercase()
+    val invalidResource = if (host == "music.apple.com" || rawUrl.contains("music.apple.com", ignoreCase = true)) {
+        Res.string.playlist_link_apple_invalid
+    } else {
+        Res.string.playlist_link_deezer_invalid
+    }
+    val invalid = PlaylistLinkParseResult.Invalid(UiText.Resource(invalidResource))
+    if (url == null || url.protocol !in setOf(URLProtocol.HTTPS, URLProtocol.HTTP) ||
+        url.port != url.protocol.defaultPort || url.user != null || url.password != null
+    ) return invalid
+
+    val path = url.encodedPath
+    val link = when (host) {
+        "music.apple.com" -> {
+            val match = APPLE_PATH_REGEX.matchEntire(path) ?: return invalid
+            val id = match.groupValues[2]
+            val isAlbum = match.groupValues[1] == "album"
+            if (isAlbum) {
+                if (!PUBLIC_NUMERIC_ID_REGEX.matches(id) || "i" in url.parameters) return invalid
+            } else if (!APPLE_PLAYLIST_ID_REGEX.matches(id)) {
+                return invalid
+            }
+            PlaylistLink.AppleMusic(path, id, isAlbum)
+        }
+        "deezer.com", "www.deezer.com" -> {
+            val match = DEEZER_PATH_REGEX.matchEntire(path) ?: return invalid
+            PlaylistLink.Deezer(match.groupValues[1])
+        }
+        "link.deezer.com", "deezer.page.link" -> {
+            if (!DEEZER_SHORT_PATH_REGEX.matches(path)) return invalid
+            val query = urlText.substringBefore('#').substringAfter('?', "")
+            PlaylistLink.DeezerShort("https://$host$path" + if (query.isEmpty()) "" else "?$query")
+        }
+        else -> return invalid
+    }
+    return PlaylistLinkParseResult.Valid(link)
 }
 
 private fun parseYouTubePlaylistUrl(rawUrl: String): PlaylistLinkParseResult {
@@ -183,6 +237,16 @@ private fun percentDecode(input: String): String {
 
 private const val SPOTIFY_ID_LENGTH = 22
 private val YT_ACCOUNT_LISTS = setOf("LM", "LL", "WL", "SE")
+
+private val PUBLIC_MUSIC_URL_REGEX = Regex(
+    """(?:^|\s)((?:https?://)?(?:music\.apple\.com|(?:www\.)?deezer\.com|link\.deezer\.com|deezer\.page\.link)(?=$|[/\s?#])[^\s]*)""",
+    RegexOption.IGNORE_CASE,
+)
+private val APPLE_PATH_REGEX = Regex("""/[a-zA-Z]{2}/(playlist|album)/(?:[^/]+/)?([^/]+)/?""")
+private val APPLE_PLAYLIST_ID_REGEX = Regex("""pl\.[A-Za-z0-9_-]{1,100}""")
+private val PUBLIC_NUMERIC_ID_REGEX = Regex("""[1-9][0-9]{0,18}""")
+private val DEEZER_PATH_REGEX = Regex("""/(?:[A-Za-z]{2}(?:-[A-Za-z]{2})?/)?playlist/([1-9][0-9]{0,18})/?""")
+private val DEEZER_SHORT_PATH_REGEX = Regex("""/(?:s/)?[A-Za-z0-9_-]{1,100}/?""")
 
 private val SPOTIFY_URI_REGEX = Regex(
     """(?:^|\s)spotify:(?:user:[^:\s]+:)?(playlist|album|track|artist|episode|show):([A-Za-z0-9]+)(?=$|[\s?#])""",
