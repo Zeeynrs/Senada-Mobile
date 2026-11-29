@@ -47,6 +47,7 @@ import senada.playback.PlaybackController
 import senada.resources.Res
 import senada.resources.action_cancel
 import senada.resources.action_delete
+import senada.resources.storage_audio_cache_size
 import senada.resources.storage_clear_cache
 import senada.resources.storage_clear_cache_done
 import senada.resources.storage_clear_cache_failed
@@ -70,6 +71,11 @@ internal const val ARTWORK_CACHE_DIRECTORY = "coil3_disk_cache"
 
 internal expect fun artworkCacheDirectory(context: PlatformContext): Path
 
+/** Ukuran cache audio stream dalam byte, atau null bila platform ini tidak menyimpannya. Dipanggil di luar main thread. */
+internal expect fun audioCacheBytes(context: PlatformContext): Long?
+
+internal expect fun clearAudioCache(context: PlatformContext)
+
 private val storageCacheLock = Mutex()
 
 @Composable
@@ -81,10 +87,12 @@ internal fun StorageSection(playback: PlaybackController, library: LibraryReposi
     var readingSize by remember(imageLoader) { mutableStateOf(true) }
     var clearing by remember(imageLoader) { mutableStateOf(false) }
     var clearMessage by remember(imageLoader) { mutableStateOf<UiText?>(null) }
+    var audioCacheSize by remember(context) { mutableStateOf<Long?>(null) }
     val language = LocalAppLanguage.current
 
     LaunchedEffect(imageLoader) {
         cacheSize = imageLoader.readArtworkCacheSize()
+        audioCacheSize = readAudioCacheSize(context)
         readingSize = false
     }
 
@@ -99,6 +107,13 @@ internal fun StorageSection(playback: PlaybackController, library: LibraryReposi
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        audioCacheSize?.let {
+            Text(
+                appString(Res.string.storage_audio_cache_size, formatSize(it)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         OutlinedButton(
             enabled = !readingSize && !clearing,
             shape = CircleShape,
@@ -116,6 +131,7 @@ internal fun StorageSection(playback: PlaybackController, library: LibraryReposi
                                 withContext(Dispatchers.IO) {
                                     imageLoader.memoryCache?.clear()
                                     imageLoader.diskCache?.clear()
+                                    clearAudioCache(context)
                                 }
                             }
                         }
@@ -123,6 +139,7 @@ internal fun StorageSection(playback: PlaybackController, library: LibraryReposi
                         failed = true
                     } finally {
                         cacheSize = imageLoader.readArtworkCacheSize()
+                        audioCacheSize = readAudioCacheSize(context)
                         clearMessage = if (failed) {
                             UiText.Resource(Res.string.storage_clear_cache_failed)
                         } else {
@@ -269,6 +286,15 @@ private suspend fun ImportedAudioStorage.readImportedAudioSummary(): ImportedAud
             }
         }
     }
+
+private suspend fun readAudioCacheSize(context: PlatformContext): Long? = withContext(Dispatchers.IO) {
+    try {
+        audioCacheBytes(context)
+    } catch (_: IllegalStateException) {
+        // Cache yang gagal dibuka tidak perlu ditampilkan; pemutaran tetap memakai jaringan.
+        null
+    }
+}
 
 private suspend fun ImageLoader.readArtworkCacheSize(): Long? = storageCacheLock.withLock {
     withContext(Dispatchers.IO) {

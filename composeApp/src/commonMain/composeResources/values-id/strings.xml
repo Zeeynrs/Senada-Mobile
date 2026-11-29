@@ -642,6 +642,7 @@
     <string name="backup_invalid">Format file backup tidak valid atau tidak didukung.</string>
     <string name="storage_title">Penyimpanan</string>
     <string name="storage_cover_cache_size">Cache sampul: %1$s</string>
+    <string name="storage_audio_cache_size">Cache audio: %1$s</string>
     <string name="storage_cover_cache_calculating">Menghitung ukuran cache sampul…</string>
     <string name="storage_cover_cache_unavailable">Ukuran cache sampul tidak tersedia.</string>
     <string name="storage_clearing">Menghapus…</string>

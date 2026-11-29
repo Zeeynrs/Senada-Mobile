@@ -19,6 +19,7 @@ import senada.playback.QueueStore
 import senada.playback.SampleAudioOutput
 import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioSource
+import senada.playback.streamCacheKey
 
 /**
  * Alamat audio entri antrean: stream YouTube Music yang dicari saat diputar, file audio yang diimpor
@@ -39,6 +40,7 @@ internal suspend fun queueAudioSelection(
             expiresAtEpochMs = audio.expiresAtEpochMs,
             durationMs = audio.durationMs,
             loudnessDb = audio.loudnessDb,
+            cacheKey = streamCacheKey(entry.track.id, audio.location),
         )
     }
     LOCAL_FILE_SOURCE -> {
