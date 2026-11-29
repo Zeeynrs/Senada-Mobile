@@ -33,7 +33,8 @@ internal suspend fun queueAudioSelection(
     localFiles: LocalAudioFiles,
 ): SampleAudioSelection = when (entry.track.source) {
     YOUTUBE_MUSIC_SOURCE -> {
-        val audio = SenadaSources.streams.resolve(entry.track, saveData())
+        val savingData = saveData()
+        val audio = SenadaSources.streams.resolve(entry.track, savingData)
         SampleAudioSelection(
             entry.track.title,
             SampleAudioSource.YouTubeMusic,
@@ -43,6 +44,7 @@ internal suspend fun queueAudioSelection(
             durationMs = audio.durationMs,
             loudnessDb = audio.loudnessDb,
             cacheKey = streamCacheKey(entry.track.id, audio.location),
+            allowPreload = !savingData,
         )
     }
     LOCAL_FILE_SOURCE -> {

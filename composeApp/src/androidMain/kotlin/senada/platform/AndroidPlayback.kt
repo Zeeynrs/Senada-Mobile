@@ -55,6 +55,7 @@ internal object AndroidPlayback {
 
     private fun create(context: Context): Components {
         val audioEffects = AudioEffectsController(audioEffectsStore(context))
+        AudioCache.warmUp(context)
         val output = ExoAudioOutput(context, audioEffects.effects.value)
         val controller = createPlayback(
             output, AndroidQueueStore(context), AndroidLocalAudioFiles(context), context, audioEffects,

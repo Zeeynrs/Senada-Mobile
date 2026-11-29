@@ -362,7 +362,7 @@ internal class PlaybackController(
             scope.async {
                 // Kegagalan di sini tidak ditampilkan; alamat dicari ulang saat entri diputar.
                 try {
-                    selectionFor(next).also { if (it.cacheKey != null) output.preload(it) }
+                    selectionFor(next).also { if (it.cacheKey != null && it.allowPreload) output.preload(it) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
