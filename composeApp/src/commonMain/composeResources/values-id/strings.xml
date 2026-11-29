@@ -366,10 +366,14 @@
     <string name="lyrics_alignment_title">Perataan</string>
     <string name="lyrics_align_left">Kiri</string>
     <string name="lyrics_align_center">Tengah</string>
-    <string name="lyrics_highlight_title">Sorotan baris aktif</string>
+    <string name="lyrics_highlight_title">Baris yang dinyanyikan</string>
     <string name="lyrics_highlight_bright">Terang</string>
     <string name="lyrics_highlight_glow">Pendar</string>
     <string name="lyrics_highlight_karaoke">Karaoke</string>
+    <string name="lyrics_word_effect_title">Efek kata</string>
+    <string name="lyrics_word_effect_sweep">Sapuan</string>
+    <string name="lyrics_word_effect_swell">Nada panjang</string>
+    <string name="lyrics_word_effect_rise">Terangkat</string>
     <string name="lyrics_romanization_title">Romanisasi</string>
     <string name="lyrics_translation_title">Terjemahan</string>
     <string name="lyrics_source_title">Sumber lirik lagu ini</string>

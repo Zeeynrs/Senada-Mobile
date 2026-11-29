@@ -11,6 +11,7 @@ class LyricsAppearanceTest {
     fun appearanceStoreKeepsLyricsChoicesAcrossSessions() {
         val appearance = LyricsAppearance(
             LyricsSize.Large, LyricsFont.Serif, LyricsAlignment.Center, LyricsHighlight.Glow,
+            wordEffect = KaraokeWordEffect.Rise,
             romanization = true,
             translation = true,
         )
@@ -26,6 +27,9 @@ class LyricsAppearanceTest {
 
         assertEquals(LyricsAppearance(), load("""{"version":3,"mode":"Dark","accent":"senada"}"""))
         assertFalse(LyricsAppearance().translation)
+        assertEquals(KaraokeWordEffect.Sweep, load("""{"version":3,"mode":"Dark","accent":"senada"}""").wordEffect)
+        assertEquals(KaraokeWordEffect.Swell, load("""{"version":3,"mode":"Dark","accent":"senada","lyricsAppearance":{"wordEffect":"swell"}}""").wordEffect)
+        assertEquals(KaraokeWordEffect.Sweep, load("""{"version":3,"mode":"Dark","accent":"senada","lyricsAppearance":{"wordEffect":"bounce"}}""").wordEffect)
         assertFalse(load("""{"version":3,"lyricsAppearance":{"romanization":true}}""").translation)
         assertEquals(LyricsHighlight.Karaoke, load("""{"version":3,"mode":"Dark","accent":"senada"}""").highlight)
         assertEquals(

@@ -41,12 +41,13 @@ internal fun KaraokeText(
     positionMs: LongState,
     color: Color,
     style: TextStyle,
+    effect: KaraokeWordEffect,
     modifier: Modifier = Modifier,
 ) {
     var layout by remember(timing.text) { mutableStateOf<TextLayoutResult?>(null) }
     val animationScale = LocalSenadaLook.current.animationScale
     // Lines timed only by line light up whole (see KaraokeTiming.lineLightAt), so they have no letters to move.
-    val motionEnabled = animationScale > 0f && !timing.isEstimated
+    val motionEnabled = animationScale > 0f && !timing.isEstimated && effect != KaraokeWordEffect.Sweep
     val measured = if (motionEnabled) layout else null
     val motionWords = remember(timing, motionEnabled) {
         if (motionEnabled) karaokeVisualWords(timing.text, timing.offsets) else emptyList()
@@ -60,8 +61,9 @@ internal fun KaraokeText(
     }
     val usesLetters = cells.size > motionWords.size
     val textStyle = if (usesLetters) style.copy(fontFeatureSettings = LIGATURES_OFF) else style
-    val motion = remember(timing, motionWords, cells) {
-        if (cells.isEmpty()) null else KaraokeMotion(timing, motionWords, cells)
+    val rises = effect == KaraokeWordEffect.Rise
+    val motion = remember(timing, motionWords, cells, rises) {
+        if (cells.isEmpty()) null else KaraokeMotion(timing, motionWords, cells, rises)
     }
     val motionLayer = if (motion != null) rememberGraphicsLayer() else null
     if (motion != null) LaunchedEffect(motion, positionMs, animationScale) {
