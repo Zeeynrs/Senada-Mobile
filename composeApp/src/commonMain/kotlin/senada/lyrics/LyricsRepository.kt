@@ -65,22 +65,67 @@ internal class LyricsRepository(
 ) {
     private data class LyricsCacheKey(val trackId: String, val durationMs: Long?)
 
-    private val cache = mutableMapOf<LyricsCacheKey, LyricsDocument>()
+    private fun Track.cacheKey() = LyricsCacheKey(id, lyricsDurationMs)
+
+    // Provider results per track, so switching the lyrics source never searches again.
+    private val candidateCache = mutableMapOf<LyricsCacheKey, List<LyricsCandidate>>()
+    private val lrclibCache = mutableMapOf<LyricsCacheKey, LyricsDocument>()
     private val cacheLock = Mutex()
     private val romanizationCache = mutableMapOf<String, List<LyricLine>>()
     private val romanizationLock = Mutex()
 
     suspend fun clearCache() {
-        cacheLock.withLock { cache.clear() }
+        cacheLock.withLock {
+            candidateCache.clear()
+            lrclibCache.clear()
+        }
         romanizationLock.withLock { romanizationCache.clear() }
     }
 
-    suspend fun get(track: Track): LyricsDocument {
+    /**
+     * Lyrics for [track]. With [sourceId] (a [LyricsSource.id] or [LRCLIB_SOURCE_ID]) that provider's lyrics are
+     * used when it has a fitting version; otherwise, and without it, the best match across all providers.
+     */
+    suspend fun get(track: Track, sourceId: String? = null): LyricsDocument {
         // File impor hanya punya nama file; mencari dengan judul saja mudah salah lagu.
-        if (track.source == "demo" || track.source == LOCAL_FILE_SOURCE) return LyricsDocument.Unavailable
-        val key = LyricsCacheKey(track.id, track.lyricsDurationMs)
+        if (!track.hasOnlineLyrics()) return LyricsDocument.Unavailable
+        val key = track.cacheKey()
         return cacheLock.withLock {
-            cache[key] ?: withContext(Dispatchers.Default) { fetch(track) }.also { cache[key] = it }
+            withContext(Dispatchers.Default) {
+                val candidates = candidateCache[key] ?: searchSources(track)
+                val document = sourceId?.let { pinned(track, key, candidates, it) } ?: automatic(track, key, candidates)
+                // Cached only after success, so a retry after a network error searches every provider again.
+                candidateCache[key] = candidates
+                document
+            }
+        }
+    }
+
+    /** Which providers have lyrics that fit [track], in preference order, and which one is picked automatically. */
+    suspend fun sourceChoices(track: Track): LyricsSourceChoices {
+        val searched = wordSources.map { it.id } + LRCLIB_SOURCE_ID
+        if (!track.hasOnlineLyrics()) return LyricsSourceChoices(emptyList(), null, searched)
+        val key = track.cacheKey()
+        return cacheLock.withLock {
+            withContext(Dispatchers.Default) {
+                val candidates = candidateCache[key] ?: searchSources(track)
+                val lrclib = lrclibResult(track, key)
+                // When everything failed the network is likely down; keep nothing so a retry searches again.
+                if (lrclib.isSuccess || candidates.isNotEmpty()) candidateCache[key] = candidates
+                val options = buildList {
+                    for (source in wordSources) {
+                        candidates.bestFrom(source.id, track)?.let { add(LyricsSourceOption(source.id, it.second)) }
+                    }
+                    lrclib.getOrNull()?.takeIf { it is LyricsDocument.Synced || it is LyricsDocument.Plain }
+                        ?.let { add(LyricsSourceOption(LRCLIB_SOURCE_ID, it.timing())) }
+                }
+                val automatic = try {
+                    automaticPick(track, candidates, lrclib)
+                } catch (_: LyricsException) {
+                    null
+                }
+                LyricsSourceChoices(options, automatic?.sourceId, searched)
+            }
         }
     }
 
@@ -126,18 +171,31 @@ internal class LyricsRepository(
         }.orEmpty()
     }
 
-    private suspend fun fetch(track: Track): LyricsDocument {
-        // LRCLIB is nearly always timed by line only. Karaoke needs word timing, so ask the other sources first.
-        val sourced = searchSources(track)
-        sourced.best(track, wordTimed = true)?.let { return it }
-        val lrclib = try {
-            fetchLrclib(track)
-        } catch (error: LyricsException) {
-            return sourced.best(track, wordTimed = false) ?: throw error
-        }
-        if (lrclib is LyricsDocument.Synced) return lrclib
-        return sourced.best(track, wordTimed = false) ?: lrclib
+    private suspend fun pinned(
+        track: Track,
+        key: LyricsCacheKey,
+        candidates: List<LyricsCandidate>,
+        sourceId: String,
+    ): LyricsDocument? {
+        if (sourceId != LRCLIB_SOURCE_ID) return candidates.bestFrom(sourceId, track)?.first
+        return lrclibResult(track, key).getOrNull()
+            ?.takeIf { it is LyricsDocument.Synced || it is LyricsDocument.Plain }
     }
+
+    private suspend fun automatic(track: Track, key: LyricsCacheKey, sourced: List<LyricsCandidate>): LyricsDocument {
+        // LRCLIB is nearly always timed by line only. Karaoke needs word timing, so ask the other sources first.
+        sourced.best(track, wordTimed = true)?.let { return it.first }
+        return automaticPick(track, sourced, lrclibResult(track, key)).document
+    }
+
+    private suspend fun lrclibResult(track: Track, key: LyricsCacheKey): Result<LyricsDocument> = try {
+        Result.success(cachedLrclib(track, key))
+    } catch (error: LyricsException) {
+        Result.failure(error)
+    }
+
+    private suspend fun cachedLrclib(track: Track, key: LyricsCacheKey): LyricsDocument =
+        lrclibCache[key] ?: fetchLrclib(track).also { lrclibCache[key] = it }
 
     private suspend fun searchSources(track: Track): List<LyricsCandidate> {
         if (wordSources.isEmpty() || track.artists.firstOrNull().isNullOrBlank()) return emptyList()
@@ -260,9 +318,35 @@ internal class LyricsRepository(
     }
 }
 
-/** The best of [this] (already in source order) that fits [track], as a synced document. */
-private fun List<LyricsCandidate>.best(track: Track, wordTimed: Boolean): LyricsDocument.Synced? {
+private fun Track.hasOnlineLyrics(): Boolean = source != "demo" && source != LOCAL_FILE_SOURCE
+
+private data class AutomaticPick(val sourceId: String?, val document: LyricsDocument)
+
+/** The automatic choice: word timing first, then LRCLIB's line timing, then other line timing, then LRCLIB's text. */
+private fun automaticPick(track: Track, sourced: List<LyricsCandidate>, lrclib: Result<LyricsDocument>): AutomaticPick {
+    sourced.best(track, wordTimed = true)?.let { (document, sourceId) -> return AutomaticPick(sourceId, document) }
+    val lineTimed = sourced.best(track, wordTimed = false)?.let { (document, sourceId) -> AutomaticPick(sourceId, document) }
+    val lrclibDocument = lrclib.getOrElse { error -> return lineTimed ?: throw error }
+    if (lrclibDocument is LyricsDocument.Synced) return AutomaticPick(LRCLIB_SOURCE_ID, lrclibDocument)
+    return lineTimed ?: AutomaticPick(LRCLIB_SOURCE_ID.takeIf { lrclibDocument is LyricsDocument.Plain }, lrclibDocument)
+}
+
+/** The best fitting lyrics from one provider: word timing when it has a fitting version, otherwise line timing. */
+private fun List<LyricsCandidate>.bestFrom(sourceId: String, track: Track): Pair<LyricsDocument.Synced, LyricsTiming>? {
+    val own = filter { it.sourceId == sourceId }
+    own.best(track, wordTimed = true)?.let { return it.first to LyricsTiming.Word }
+    return own.best(track, wordTimed = false)?.let { it.first to LyricsTiming.Line }
+}
+
+private fun LyricsDocument.timing(): LyricsTiming = when (this) {
+    is LyricsDocument.Synced -> if (lines.any { it.words.isNotEmpty() }) LyricsTiming.Word else LyricsTiming.Line
+    else -> LyricsTiming.Text
+}
+
+/** The best of [this] (already in source order) that fits [track], as a synced document with its source id. */
+private fun List<LyricsCandidate>.best(track: Track, wordTimed: Boolean): Pair<LyricsDocument.Synced, String>? {
     var best: CandidateEvaluation.CompatibleSynced? = null
+    var bestSource: String? = null
     for (candidate in this) {
         if (candidate.wordSynced != wordTimed || candidate.lines.none { it.text.isNotEmpty() }) continue
         val delta = track.lyricsDurationMs?.let { trackMs -> candidate.durationMs?.takeIf { it > 0L }?.let { abs(trackMs - it) } }
@@ -274,9 +358,13 @@ private fun List<LyricsCandidate>.best(track: Track, wordTimed: Boolean): Lyrics
         )
         // Strictly better only: on a full tie the earlier, preferred source keeps its place.
         val current = best
-        if (current == null || compareSyncedCandidates(evaluated, current) > 0) best = evaluated
+        if (current == null || compareSyncedCandidates(evaluated, current) > 0) {
+            best = evaluated
+            bestSource = candidate.sourceId
+        }
     }
-    return best?.document
+    val source = bestSource ?: return null
+    return best?.document?.let { it to source }
 }
 
 private const val SOURCE_TIMEOUT_MS = 4_000L

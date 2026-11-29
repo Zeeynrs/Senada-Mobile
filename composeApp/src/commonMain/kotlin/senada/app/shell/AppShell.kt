@@ -125,6 +125,8 @@ import senada.library.mostPlayed
 import senada.library.oldestListeningStartedAt
 import senada.library.recentHomeItems
 import senada.lyrics.LyricsOffsetController
+import senada.lyrics.LyricsSourceController
+import senada.lyrics.lyricsSourceStore
 import senada.lyrics.LyricsSettingsSection
 import senada.lyrics.lyricsOffsetStore
 import senada.platform.importedAudioStorage
@@ -192,6 +194,8 @@ internal fun AppShell(
     val profileController = remember(platformContext) { UserProfileController(userProfileStore(platformContext)) }
     val lyricsOffsets = remember(platformContext) { LyricsOffsetController(lyricsOffsetStore(platformContext)) }
     LaunchedEffect(lyricsOffsets) { lyricsOffsets.restore() }
+    val lyricsSources = remember(platformContext) { LyricsSourceController(lyricsSourceStore(platformContext)) }
+    LaunchedEffect(lyricsSources) { lyricsSources.restore() }
     val profile by profileController.state.collectAsState()
     val profilePhoto = remember(platformContext, profile.photoPath) {
         profile.photoPath?.let { profilePhotoModel(platformContext, it) }
@@ -784,6 +788,7 @@ internal fun AppShell(
                     actions = actions,
                     appearance = appearance,
                     lyricsOffsets = lyricsOffsets,
+                    lyricsSources = lyricsSources,
                     screenVisible = screenVisible,
                     onClose = navigator::closeNowPlaying,
                     onOpenAudioLab = {
