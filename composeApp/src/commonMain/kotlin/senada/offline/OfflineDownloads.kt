@@ -1,15 +1,6 @@
 package senada.offline
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.timeout
-import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.URLProtocol
-import io.ktor.http.Url
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -409,46 +400,5 @@ internal class OfflineDownloads(
         throw e
     } catch (_: Exception) {
         null
-    }
-}
-
-internal suspend fun fetchOfflineFile(
-    http: HttpClient,
-    url: String,
-    target: Path,
-    headers: Map<String, String> = emptyMap(),
-    cover: Boolean = false,
-    progress: (Int?) -> Unit = {},
-) {
-    check(Url(url).protocol == URLProtocol.HTTPS)
-    val limit = if (cover) 8L * 1024 * 1024 else Long.MAX_VALUE
-    http.prepareGet(url) {
-        headers.forEach { (key, value) -> header(key, value) }
-        timeout { requestTimeoutMillis = if (cover) 15_000 else 900_000 }
-    }.execute { response ->
-        check(response.status == HttpStatusCode.OK)
-        val mime = response.headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim()?.lowercase()
-        check(if (cover) mime?.startsWith("image/") == true else mime == null || mime == "audio/mp4" || mime == "application/octet-stream")
-        val length = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf { it > 0L }
-        check(length == null || length <= limit)
-        val channel = response.bodyAsChannel()
-        val buffer = ByteArray(64 * 1024)
-        var received = 0L
-        var lastPercent: Int? = null
-        FileSystem.SYSTEM.write(target) {
-            while (true) {
-                val count = channel.readAvailable(buffer, 0, buffer.size)
-                if (count == -1) break
-                received += count
-                check(received <= limit && (length == null || received <= length))
-                write(buffer, 0, count)
-                val percent = length?.let { ((received * 100) / it).toInt() }
-                if (percent != lastPercent) {
-                    progress(percent)
-                    lastPercent = percent
-                }
-            }
-        }
-        check(received > 0L && (length == null || received == length))
     }
 }
