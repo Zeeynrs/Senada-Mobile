@@ -2,9 +2,11 @@ package senada.catalog.external
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.request.request
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpMethod
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
@@ -41,7 +43,9 @@ internal class PublicPlaylistRequests(private val http: HttpClient, private val 
         response.bodyAsText()
     }
 
-    suspend fun fetchRedirect(url: String): HttpResponse = request { http.get(url) }
+    suspend fun fetchRedirect(url: String, requestMethod: HttpMethod): HttpResponse = request {
+        http.request(url) { method = requestMethod }
+    }
 
     fun parseObject(body: String): JsonObject = try {
         Json.parseToJsonElement(body) as? JsonObject ?: throw formatChanged()

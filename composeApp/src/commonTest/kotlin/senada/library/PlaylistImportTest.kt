@@ -57,10 +57,12 @@ class PlaylistImportTest {
 
     private fun ytSource(block: suspend (String, Int) -> YouTubeMusicPlaylist) = object : YouTubePlaylistSource {
         override suspend fun fetchPlaylist(playlistId: String, limit: Int): YouTubeMusicPlaylist = block(playlistId, limit)
+        override suspend fun fetchAlbum(browseId: String): YouTubeMusicPlaylist = error("Unexpected YouTube album")
     }
 
     private fun spSource(block: suspend (String, Int) -> ExternalPlaylist) = object : SpotifyPlaylistSource {
         override suspend fun fetchPlaylist(playlistId: String, limit: Int): ExternalPlaylist = block(playlistId, limit)
+        override suspend fun fetchAlbum(albumId: String, limit: Int): ExternalPlaylist = error("Unexpected Spotify album")
     }
 
     @Test

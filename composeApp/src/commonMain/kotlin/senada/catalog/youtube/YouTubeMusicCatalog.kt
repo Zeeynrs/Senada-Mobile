@@ -25,6 +25,23 @@ internal class YouTubeMusicCatalog(
     private val innertube: InnertubeClient,
     internal val artistIds: ArtistIdIndex = ArtistIdIndex(),
 ) : CatalogBrowser {
+    /** Mengambil metadata lagu yang dibagikan langsung lewat ID video. */
+    suspend fun track(videoId: String): Track? {
+        val response = innertube.player(videoId)
+        if (response.string("playabilityStatus", "status") != "OK") return null
+        val details = response.at("videoDetails")
+        val title = details.string("title")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return Track(
+            id = youTubeTrackId(videoId),
+            title = title,
+            artists = listOfNotNull(details.string("author")?.trim()?.takeIf { it.isNotEmpty() }),
+            durationMs = details.string("lengthSeconds")?.toLongOrNull()
+                ?.takeIf { it in 1..Long.MAX_VALUE / 1_000 }?.times(1_000),
+            artworkUrl = details.array("thumbnail", "thumbnails").lastOrNull()?.string("url"),
+            source = YOUTUBE_MUSIC_SOURCE,
+        )
+    }
+
     override suspend fun search(query: String, pageToken: String?): TrackPage {
         if (pageToken != null) return parseSearchPage(innertube.searchContinuation(pageToken), artistIds::record)
         val trimmed = query.trim()

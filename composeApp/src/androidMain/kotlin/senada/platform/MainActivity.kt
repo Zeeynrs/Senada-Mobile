@@ -1,24 +1,44 @@
 package senada.platform
 
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import senada.app.SenadaApp
+import senada.app.IncomingMusicLinks
 
 class MainActivity : ComponentActivity() {
     private var sessionConnection: ListenableFuture<MediaController>? = null
+    private val sharedLinks: IncomingMusicLinksViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val playback = AndroidPlayback.get(this)
         val library = AndroidLibrary.get(this)
-        setContent { SenadaApp(playback.controller, library, playback.audioEffects) }
+        if (savedInstanceState == null) receiveSharedText(intent)
+        setContent {
+            SenadaApp(playback.controller, library, playback.audioEffects, incomingMusicLinks = sharedLinks.links)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveSharedText(intent)
+    }
+
+    private fun receiveSharedText(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND || intent.type != "text/plain") return
+        val text = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() }.getOrNull()
+        sharedLinks.links.offer(text.orEmpty())
     }
 
     override fun onStart() {
@@ -34,4 +54,8 @@ class MainActivity : ComponentActivity() {
         sessionConnection = null
         super.onStop()
     }
+}
+
+internal class IncomingMusicLinksViewModel : ViewModel() {
+    val links = IncomingMusicLinks()
 }

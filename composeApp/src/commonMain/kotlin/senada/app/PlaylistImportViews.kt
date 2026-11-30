@@ -103,12 +103,13 @@ internal fun PlaylistImportDialog(
     importer: PlaylistImporter,
     onDismiss: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    initialLink: String = "",
 ) {
     val language = LocalAppLanguage.current
     val scope = rememberCoroutineScope()
     val files = rememberSongListFiles()
     var mode by remember { mutableStateOf(ImportInputMode.Link) }
-    var linkText by remember { mutableStateOf("") }
+    var linkText by remember { mutableStateOf(initialLink) }
     var songList by remember { mutableStateOf("") }
     var songOrder by remember { mutableStateOf(SongListOrder.ArtistFirst) }
     var pickingFile by remember { mutableStateOf(false) }

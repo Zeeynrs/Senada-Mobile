@@ -31,6 +31,8 @@ internal interface YouTubePlaylistSource {
         playlistId: String,
         limit: Int = YouTubeMusicPlaylists.DEFAULT_PLAYLIST_LIMIT,
     ): YouTubeMusicPlaylist
+
+    suspend fun fetchAlbum(browseId: String): YouTubeMusicPlaylist
 }
 
 /** Membaca playlist publik atau tidak terdaftar dari Innertube `browse` (`VL<playlistId>`) maupun mix via `next`. */
@@ -39,6 +41,19 @@ internal class YouTubeMusicPlaylists(
 ) : YouTubePlaylistSource {
     override suspend fun fetchPlaylist(playlistId: String, limit: Int): YouTubeMusicPlaylist =
         fetchInternal(playlistId = playlistId, limit = limit, allowMixFallback = false)
+
+    override suspend fun fetchAlbum(browseId: String): YouTubeMusicPlaylist {
+        val response = try {
+            innertube.browse(browseId)
+        } catch (e: CatalogException) {
+            throw mapBrowseError(e)
+        }
+        val album = parseAlbumPage(browseId, response)
+        if (album.title.isBlank() || album.tracks.isEmpty()) {
+            throw PlaylistImportException(UiText.Resource(Res.string.yt_playlist_unreachable))
+        }
+        return YouTubeMusicPlaylist(id = browseId, name = album.title, tracks = album.tracks)
+    }
 
     /** Membuka isi halaman playlist beserta metadata pemilik, jumlah lagu, dan dukungan mix/radio. */
     suspend fun fetchPlaylistDetail(

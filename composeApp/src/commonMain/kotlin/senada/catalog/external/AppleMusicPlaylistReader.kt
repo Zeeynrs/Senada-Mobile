@@ -5,10 +5,29 @@ import kotlinx.serialization.json.JsonObject
 import senada.catalog.ExternalPlaylist
 import senada.catalog.ExternalTrack
 import senada.catalog.PlaylistLink
+import senada.catalog.TrackLink
 
 /** Membaca metadata playlist dan album yang dirender di halaman publik Apple Music tanpa token. */
 internal class AppleMusicPlaylistReader(http: HttpClient) {
     private val requests = PublicPlaylistRequests(http, "Apple Music")
+
+    /** Membaca lagu di halaman album yang sudah didukung atau lewat lookup untuk tautan /song/. */
+    suspend fun fetchTrack(link: TrackLink.AppleMusic): ExternalTrack? {
+        link.album?.let { album -> return fetchPlaylist(album).tracks.firstOrNull { it.id == link.id } }
+        val response = requests.parseObject(
+            requests.read("https://itunes.apple.com/lookup?id=${link.id}&country=${link.storefront}"),
+        )
+        val song = response.objects("results").firstOrNull {
+            it.text("kind") == "song" && it.number("trackId")?.toString() == link.id
+        } ?: return null
+        return ExternalTrack(
+            id = link.id,
+            title = song.text("trackName") ?: return null,
+            artists = listOfNotNull(song.text("artistName")),
+            album = song.text("collectionName").orEmpty(),
+            durationMs = song.number("trackTimeMillis")?.takeIf { it > 0 },
+        )
+    }
 
     suspend fun fetchPlaylist(link: PlaylistLink.AppleMusic, limit: Int = PUBLIC_PLAYLIST_LIMIT): ExternalPlaylist {
         require(limit > 0)

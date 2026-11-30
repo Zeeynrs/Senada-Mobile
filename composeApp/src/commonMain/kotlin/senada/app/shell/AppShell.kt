@@ -64,11 +64,13 @@ import senada.app.ArtistOpenBanner
 import senada.app.ArtistOpenController
 import senada.app.LIBRARY_PAGE_SIZE
 import senada.app.LibraryActions
+import senada.app.IncomingMusicLinks
 import senada.app.LibraryState
 import senada.app.LanguageSection
 import senada.app.LocalAppLanguage
 import senada.app.SenadaSources
 import senada.app.UiText
+import senada.app.SharedMusicLinkHandler
 import senada.app.UserProfileController
 import senada.app.appString
 import senada.app.rememberAudioImportController
@@ -172,6 +174,7 @@ internal fun AppShell(
     screenVisible: Boolean,
     audioEffects: AudioEffectsController?,
     fullAudioEffectsAvailable: Boolean,
+    incomingMusicLinks: IncomingMusicLinks?,
 ) {
     val navigator = rememberAppNavigator()
     // Perubahan posisi berkala hanya dibaca oleh bilah posisi dan lirik tersinkron, bukan seluruh shell.
@@ -191,6 +194,13 @@ internal fun AppShell(
     val downloads = remember(platformContext) { offlineDownloads(platformContext) }
     val actions = remember(library, playback, uiScope, artistOpener, downloads) {
         LibraryActions(library, playback, uiScope, onOpenArtist = artistOpener::open, downloads = downloads)
+    }
+    if (incomingMusicLinks != null) {
+        SharedMusicLinkHandler(incomingMusicLinks, actions) { playlistId ->
+            navigator.closeNowPlaying()
+            navigator.select(AppDestination.Library)
+            navigator.openPlaylist(playlistId)
+        }
     }
     val profileController = remember(platformContext) { UserProfileController(userProfileStore(platformContext)) }
     val lyricsOffsets = remember(platformContext) { LyricsOffsetController(lyricsOffsetStore(platformContext)) }

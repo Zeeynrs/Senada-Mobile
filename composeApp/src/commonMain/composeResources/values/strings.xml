@@ -608,7 +608,11 @@
     <string name="import_audio_no_space">Not enough storage space to import this file.</string>
     <string name="import_audio_folder_unavailable">App audio folder could not be opened.</string>
     <string name="playlist_import_title">Import playlist</string>
-    <string name="playlist_import_desc">Paste a public playlist link from YouTube Music, Spotify, Apple Music, or Deezer.</string>
+    <string name="share_link_unsupported">Share a song, playlist, or album link from YouTube, YouTube Music, Spotify, Apple Music, or Deezer.</string>
+    <string name="share_link_failed">Could not open this music link. Check your connection and try sharing it again.</string>
+    <string name="share_link_no_match">No matching song was found on YouTube Music.</string>
+    <string name="share_link_short_unavailable">Could not open this short link. Try sharing the full song, playlist, or album link.</string>
+    <string name="playlist_import_desc">Paste a public playlist or album link from YouTube Music, Spotify, Apple Music, or Deezer.</string>
     <string name="playlist_import_field_label">Playlist link</string>
     <string name="playlist_import_clear_link">Clear link</string>
     <string name="playlist_import_cancelled">Import cancelled.</string>
@@ -653,7 +657,7 @@
     <string name="playlist_import_partial_yt">Up to the first %1$d tracks are imported.</string>
     <string name="playlist_import_partial_spotify">Only the first %1$d tracks could be read from Spotify right now.</string>
     <string name="playlist_link_empty">Paste a playlist link first.</string>
-    <string name="playlist_link_spotify_only_playlists">Only Spotify playlists are supported right now. Paste a Spotify playlist link.</string>
+    <string name="playlist_link_spotify_only_playlists">Paste a Spotify playlist or album link.</string>
     <string name="playlist_link_spotify_invalid_id">Invalid Spotify playlist ID. Make sure you copied the full link.</string>
     <string name="playlist_link_spotify_short">Spotify short links are not supported yet. Open the link and copy the open.spotify.com/playlist/… URL.</string>
     <string name="playlist_link_spotify_unsupported">This Spotify link is not a supported playlist. Use an open.spotify.com/playlist/… or spotify:playlist:… link.</string>

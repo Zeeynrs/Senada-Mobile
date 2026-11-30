@@ -40,6 +40,40 @@ class SpotifyPlaylistReaderTest {
         respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
 
     @Test
+    fun readsStandaloneTrackFromTheEmbedEntity() = runTest {
+        val id = "4cOdK2wGLETKBW3PvgPWqT"
+        val track = reader { request ->
+            assertEquals("https://open.spotify.com/embed/track/$id", request.url.toString())
+            html(wrapNextData("""
+                {"props":{"pageProps":{"state":{"data":{"entity":{
+                    "uri":"spotify:track:$id","name":"Never Gonna Give You Up",
+                    "artists":[{"name":"Rick Astley"}],"duration":213573
+                }}}}}}
+            """.trimIndent()))
+        }.fetchTrack(id)
+        assertEquals(ExternalTrack(id, "Never Gonna Give You Up", listOf("Rick Astley"), durationMs = 213_573L), track)
+    }
+
+    @Test
+    fun readsAlbumTracksFromTheEmbedEntity() = runTest {
+        val id = "6dVIqQ8qmQ5GBnJ9shOYGE"
+        val album = reader { request ->
+            assertEquals("https://open.spotify.com/embed/album/$id", request.url.toString())
+            html(wrapNextData("""
+                {"props":{"pageProps":{"state":{"data":{"entity":{
+                    "uri":"spotify:album:$id","name":"OK Computer","trackList":[
+                        {"uri":"spotify:track:7c378mlmubSu7NGkLFa4sN","title":"Airbag","subtitle":"Radiohead"}
+                    ]
+                }}}}}}
+            """.trimIndent()))
+        }.fetchAlbum(id)
+        assertEquals("OK Computer", album.name)
+        assertEquals("Airbag", album.tracks.single().title)
+        assertEquals("OK Computer", album.tracks.single().album)
+        assertEquals(listOf("Radiohead"), album.tracks.single().artists)
+    }
+
+    @Test
     fun readsSmallPlaylistFromEmbedNextDataAndSkipsPodcastEpisodes() = runTest {
         val embedHtml = wrapNextData(
             """

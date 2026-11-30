@@ -586,7 +586,11 @@
     <string name="import_audio_no_space">Ruang penyimpanan tidak cukup untuk mengimpor file ini.</string>
     <string name="import_audio_folder_unavailable">Folder aplikasi tidak dapat dibuka.</string>
     <string name="playlist_import_title">Impor playlist</string>
-    <string name="playlist_import_desc">Tempel tautan playlist publik dari YouTube Music, Spotify, Apple Music, atau Deezer.</string>
+    <string name="share_link_unsupported">Bagikan tautan lagu, playlist, atau album dari YouTube, YouTube Music, Spotify, Apple Music, atau Deezer.</string>
+    <string name="share_link_failed">Tautan musik ini tidak dapat dibuka. Periksa koneksi lalu coba bagikan lagi.</string>
+    <string name="share_link_no_match">Lagu yang cocok tidak ditemukan di YouTube Music.</string>
+    <string name="share_link_short_unavailable">Tautan pendek ini tidak dapat dibuka. Coba bagikan tautan lengkap lagu, playlist, atau album.</string>
+    <string name="playlist_import_desc">Tempel tautan playlist atau album publik dari YouTube Music, Spotify, Apple Music, atau Deezer.</string>
     <string name="playlist_import_field_label">Tautan playlist</string>
     <string name="playlist_import_clear_link">Hapus tautan</string>
     <string name="playlist_import_cancelled">Impor dibatalkan.</string>
@@ -631,7 +635,7 @@
     <string name="playlist_import_partial_yt">Maksimal %1$d lagu pertama yang diimpor.</string>
     <string name="playlist_import_partial_spotify">Hanya %1$d lagu pertama yang dapat dibaca dari Spotify saat ini.</string>
     <string name="playlist_link_empty">Tempel tautan playlist terlebih dahulu.</string>
-    <string name="playlist_link_spotify_only_playlists">Saat ini hanya playlist Spotify yang didukung. Tempel tautan playlist Spotify.</string>
+    <string name="playlist_link_spotify_only_playlists">Tempel tautan playlist atau album Spotify.</string>
     <string name="playlist_link_spotify_invalid_id">ID playlist Spotify tidak valid. Pastikan seluruh tautan disalin.</string>
     <string name="playlist_link_spotify_short">Tautan singkat Spotify belum didukung. Buka tautan tersebut lalu salin tautan open.spotify.com/playlist/….</string>
     <string name="playlist_link_spotify_unsupported">Tautan Spotify ini bukan playlist yang didukung. Gunakan tautan open.spotify.com/playlist/… atau spotify:playlist:…..</string>

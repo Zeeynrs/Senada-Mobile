@@ -6,11 +6,12 @@ import senada.catalog.ArtistIdIndex
 import senada.catalog.ArtistResolver
 import senada.catalog.CatalogBrowser
 import senada.catalog.HomeCatalog
+import senada.catalog.SharedTrackResolver
 import senada.catalog.StreamResolver
+import senada.catalog.TrackLink
 import senada.catalog.external.AppleMusicPlaylistReader
 import senada.catalog.external.DeezerPlaylistReader
 import senada.catalog.spotify.SpotifyPlaylistReader
-import senada.catalog.spotify.SpotifyPlaylistSource
 import senada.catalog.youtube.CandidateSearcher
 import senada.catalog.youtube.DiscoverSource
 import senada.catalog.youtube.InnertubeCandidateSearcher
@@ -47,10 +48,19 @@ internal object SenadaSources {
     val discover: DiscoverSource by lazy { YouTubeMusicDiscoverSource(innertube) }
     val homeCatalog: HomeCatalog by lazy { YouTubeMusicHome(innertube) }
     val youTubePlaylists: YouTubePlaylistSource by lazy { YouTubeMusicPlaylists(innertube) }
-    val spotifyPlaylists: SpotifyPlaylistSource by lazy { SpotifyPlaylistReader(http) }
+    val spotifyPlaylists by lazy { SpotifyPlaylistReader(http) }
     private val appleMusicPlaylists by lazy { AppleMusicPlaylistReader(http) }
     private val deezerPlaylists by lazy { DeezerPlaylistReader(http) }
     val candidateSearcher: CandidateSearcher by lazy { InnertubeCandidateSearcher(innertube) }
+    val sharedTrackResolver by lazy {
+        SharedTrackResolver(catalog::track, { link ->
+            when (link) {
+                is TrackLink.Spotify -> spotifyPlaylists.fetchTrack(link.id)
+                is TrackLink.AppleMusic -> appleMusicPlaylists.fetchTrack(link)
+                is TrackLink.Deezer -> deezerPlaylists.fetchTrack(link.id)
+            }
+        }, candidateSearcher)
+    }
     val streams: StreamResolver by lazy { YouTubeMusicResolver(innertube) }
     val lyrics by lazy { LyricsRepository(http, wordSources = defaultLyricsSources(http)) }
 
