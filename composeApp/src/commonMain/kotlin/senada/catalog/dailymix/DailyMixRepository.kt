@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalDate
+import senada.catalog.CatalogException
 import senada.catalog.youtube.DiscoverSource
 
 internal data class DailyMixState(
@@ -13,7 +14,7 @@ internal data class DailyMixState(
     val loading: Boolean = false,
 )
 
-/** Memuat mix dari cache lokal dan membatasi radio ke tiga panggilan per tanggal. */
+/** Memuat mix dari cache lokal dan mengelola jatah radio per tanggal. */
 internal class DailyMixRepository(
     private val store: DailyMixStore,
     private val source: DiscoverSource,
@@ -39,9 +40,17 @@ internal class DailyMixRepository(
                 if (saveData()) throw DataSaverActive()
                 mutableState.value = DailyMixState(previous, loading = previous.isEmpty())
                 snapshot = snapshot.copy(radioCalls = snapshot.radioCalls + 1)
-                // Catat sebelum permintaan agar menutup aplikasi atau gagal jaringan tidak mengulang jatah.
+                // Catat sebelum permintaan agar proses yang terhenti tetap memakai jatah.
                 store.save(snapshot)
-                source.radio(videoId)
+                try {
+                    source.radio(videoId)
+                } catch (e: CatalogException) {
+                    if (e.kind != CatalogException.Kind.RateLimited) {
+                        snapshot = snapshot.copy(radioCalls = snapshot.radioCalls - 1)
+                        store.save(snapshot)
+                    }
+                    throw e
+                }
             }
             if (generated.isNotEmpty() || (previous.isNotEmpty() && callsBefore == snapshot.radioCalls)) {
                 store.save(snapshot.copy(mixes = generated))

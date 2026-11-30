@@ -2,11 +2,14 @@ package senada.catalog.dailymix
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
+import senada.catalog.CatalogException
 import senada.catalog.youtube.ArtistDiscoverData
 import senada.catalog.youtube.DiscoverFeed
 import senada.catalog.youtube.DiscoverSource
@@ -151,24 +154,76 @@ class DailyMixTest {
     }
 
     @Test
-    fun offlineKeepsPreviousMixesAndDailyBudgetSurvivesRestarts() = runTest {
+    fun offlineKeepsPreviousMixesAndRefundsTheQuotaForSameDayRecovery() = runTest {
         val store = FakeStore()
         val online = repo(store, source()) { library(3) }
         online.refresh(today, saveData = { false })
         val previous = online.state.value.mixes
-        val offline = FakeRadio { error("Offline") }
+        val offline = FakeRadio { throw CatalogException(CatalogException.Kind.Network, "Offline") }
         repeat(4) {
             val reopened = repo(store, offline) { library(3) }
             reopened.refresh(tomorrow, saveData = { false })
             assertEquals(previous, reopened.state.value.mixes)
             assertFalse(reopened.state.value.loading)
+            assertEquals(0, store.storage.load().radioCalls)
         }
-        assertEquals(3, offline.calls.size)
+        assertEquals(4, offline.calls.size)
+
+        val recovered = repo(store, source()) { library(3) }
+        recovered.refresh(tomorrow, saveData = { false })
+        assertEquals(3, recovered.state.value.mixes.size)
+        assertTrue(recovered.state.value.mixes.all { it.date == tomorrow })
 
         val firstRun = repo(FakeStore(), offline) { library(3) }
         firstRun.refresh(tomorrow, saveData = { false })
         assertTrue(firstRun.state.value.mixes.isEmpty())
         assertFalse(firstRun.state.value.loading)
+    }
+
+    @Test
+    fun offlineRefundsOnlyTheFailedCallAfterAnEarlierSuccess() = runTest {
+        val store = FakeStore()
+        var calls = 0
+        val flaky = FakeRadio { seed ->
+            if (++calls == 2) throw CatalogException(CatalogException.Kind.Network, "Timeout")
+            radioTracks(seed)
+        }
+        val repository = repo(store, flaky) { library(3) }
+        repository.refresh(today, saveData = { false })
+        assertEquals(1, store.storage.load().radioCalls)
+
+        val online = source()
+        val reopened = repo(store, online) { library(3) }
+        reopened.refresh(today, saveData = { false })
+        assertEquals(2, online.calls.size)
+        assertEquals(2, reopened.state.value.mixes.size)
+    }
+
+    @Test
+    fun rateLimitedCallsKeepTheirQuotaAcrossRestarts() = runTest {
+        val store = FakeStore()
+        val rateLimited = FakeRadio { throw CatalogException(CatalogException.Kind.RateLimited, "HTTP 429") }
+        repeat(4) {
+            val reopened = repo(store, rateLimited) { library(3) }
+            reopened.refresh(today, saveData = { false })
+            assertTrue(reopened.state.value.mixes.isEmpty())
+        }
+        assertEquals(3, rateLimited.calls.size)
+        assertEquals(3, store.storage.load().radioCalls)
+    }
+
+    @Test
+    fun cancelledCallKeepsTheQuotaRecordedBeforeTheRequest() = runTest {
+        val store = FakeStore()
+        val cancelled = FakeRadio {
+            assertEquals(1, store.storage.load().radioCalls)
+            throw CancellationException("Radio cancelled")
+        }
+        val repository = repo(store, cancelled) { library(3) }
+
+        assertFailsWith<CancellationException> { repository.refresh(today, saveData = { false }) }
+        assertEquals(1, store.storage.load().radioCalls)
+        assertFalse(repository.state.value.loading)
     }
 
     @Test
@@ -187,6 +242,7 @@ class DailyMixTest {
 
     @Test
     fun loadingIsVisibleDuringFirstFetchAndDataSaverCanInterruptFurtherCalls() = runTest {
+        val store = FakeStore()
         var saveData = false
         lateinit var repository: DailyMixRepository
         val radio = FakeRadio { seed ->
@@ -194,14 +250,15 @@ class DailyMixTest {
             saveData = true
             radioTracks(seed)
         }
-        repository = repo(FakeStore(), radio) { library(3) }
+        repository = repo(store, radio) { library(3) }
         repository.refresh(today, saveData = { saveData })
         assertEquals(1, radio.calls.size)
+        assertEquals(1, store.storage.load().radioCalls)
         assertFalse(repository.state.value.loading)
     }
 
     private fun repo(store: FakeStore, radio: DiscoverSource, load: suspend () -> DailyMixLibrary) =
-        DailyMixRepository(DailyMixStore({ store.data }, { store.data = it }), radio, load)
+        DailyMixRepository(store.storage, radio, load)
 
     private suspend fun generate(data: DailyMixLibrary, date: LocalDate, source: DiscoverSource): List<DailyMix> =
         buildDailyMixes(date, data, radio = source::radio)
@@ -221,7 +278,9 @@ class DailyMixTest {
     private fun track(videoId: String, artist: String, vararg guests: String, source: String = YOUTUBE_MUSIC_SOURCE) =
         Track(youTubeTrackId(videoId), videoId, listOf(artist) + guests, 180_000, "art/$videoId", source)
 
-    private class FakeStore(var data: String? = null)
+    private class FakeStore(private var data: String? = null) {
+        val storage = DailyMixStore({ data }, { data = it })
+    }
 
     private class FakeRadio(private val result: (String) -> List<Track>) : DiscoverSource {
         val calls = mutableListOf<String>()
