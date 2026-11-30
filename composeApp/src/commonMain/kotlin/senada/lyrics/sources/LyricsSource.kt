@@ -5,7 +5,7 @@ import senada.model.Track
 
 /** One lyrics provider. Implementations never throw for "not found"; they return an empty list. */
 internal interface LyricsSource {
-    /** Stable id, e.g. "betterlyrics", "lyricsplus", "simpmusic", "netease", "qqmusic", "kugou". */
+    /** Stable id, e.g. "betterlyrics", "lyricsplus", "netease", "qqmusic", "kugou". */
     val id: String
 
     /** Candidates for [track], best first. Network/parse failures are thrown as [LyricsSourceException]. */

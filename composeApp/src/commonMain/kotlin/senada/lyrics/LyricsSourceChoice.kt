@@ -19,7 +19,6 @@ internal const val LRCLIB_SOURCE_ID = "lrclib"
 internal val LYRICS_SOURCE_NAMES: Map<String, String> = linkedMapOf(
     "betterlyrics" to "BetterLyrics",
     "lyricsplus" to "LyricsPlus",
-    "simpmusic" to "SimpMusic",
     "netease" to "NetEase",
     "qqmusic" to "QQ Music",
     "kugou" to "KuGou",

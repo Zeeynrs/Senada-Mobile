@@ -545,7 +545,7 @@ class LyricsRepositoryTest {
     fun closerDurationBucketBeatsSourceOrderAndSourceOrderBreaksTies() = runTest {
         val farther = FakeSource("betterlyrics") { listOf(wordCandidate("betterlyrics", 94_500L, firstWord = "Jauh")) }
         val closer = FakeSource("lyricsplus") { listOf(wordCandidate("lyricsplus", 91_900L, firstWord = "Dekat")) }
-        val sameBucket = FakeSource("simpmusic") { listOf(wordCandidate("simpmusic", 92_500L, firstWord = "Kedua")) }
+        val sameBucket = FakeSource("netease") { listOf(wordCandidate("netease", 92_500L, firstWord = "Kedua")) }
 
         assertEquals("Dekat turun", (repositoryWith(farther, closer).get(track) as LyricsDocument.Synced).lines.first().text)
         assertEquals("Dekat turun", (repositoryWith(closer, sameBucket).get(track.copy(id = "yt:track:b")) as LyricsDocument.Synced).lines.first().text)
@@ -553,7 +553,7 @@ class LyricsRepositoryTest {
 
     @Test
     fun failingSourcesAreSkippedAndLineOnlySourcesBackUpLrclib() = runTest {
-        val broken = FakeSource("simpmusic") { throw LyricsSourceException("simpmusic", "HTTP 403") }
+        val broken = FakeSource("qqmusic") { throw LyricsSourceException("qqmusic", "HTTP 403") }
         val lineOnly = FakeSource("netease") { listOf(wordCandidate("netease", 91_700L).copy(wordSynced = false)) }
         val document = repositoryWith(broken, lineOnly).get(track) as LyricsDocument.Synced
 

@@ -138,20 +138,20 @@ internal fun stripTitleDecorations(text: String): String {
 }
 
 private fun normalizeAlnum(text: String): String = buildString(text.length) {
-    for (ch in stripTitleDecorations(text).lowercase()) {
+    for (ch in stripTitleDecorations(text).lowercase().toSimplifiedChinese()) {
         if (ch.isLetterOrDigit()) append(ch)
     }
 }
 
 private fun normalizeRawAlnum(text: String): String = buildString(text.length) {
-    for (ch in text.lowercase()) {
+    for (ch in text.lowercase().toSimplifiedChinese()) {
         if (ch.isLetterOrDigit()) append(ch)
     }
 }
 
 private fun normalizeWords(text: String): List<String> = buildList {
     val current = StringBuilder()
-    for (ch in stripTitleDecorations(text).lowercase()) {
+    for (ch in stripTitleDecorations(text).lowercase().toSimplifiedChinese()) {
         if (ch.isLetterOrDigit()) {
             current.append(ch)
         } else if (current.isNotEmpty()) {

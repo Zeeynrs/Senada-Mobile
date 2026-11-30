@@ -2,6 +2,8 @@
 package senada.lyrics.sources
 
 import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
@@ -9,6 +11,9 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -24,7 +29,9 @@ import senada.model.Track
  *
  * Searches songs via `u.y.qq.com/cgi-bin/musicu.fcg` (`DoSearchForQQMusicDesktop`)
  * and fetches lyrics via `GetPlayLyricInfo`, preferring decrypted word-timed QRC
- * over base64 line-timed LRC.
+ * over base64 line-timed LRC. QQ often withholds desktop search results from clients outside
+ * mainland China (code 2001 or an empty list); the search-suggestion endpoint still answers, so it
+ * is the fallback, with song details filling in the duration.
  */
 internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
     override val id: String = "qqmusic"
@@ -66,14 +73,16 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
     }
 
     private suspend fun searchSongs(track: Track): List<QqSong> {
-        val query = buildString {
-            append(track.title.trim())
-            val artist = track.artists.firstOrNull()?.trim().orEmpty()
-            if (artist.isNotEmpty()) {
-                append(' ')
-                append(artist)
-            }
-        }
+        val title = stripTitleDecorations(track.title)
+        val artist = track.artists.firstOrNull()?.let(::stripTitleDecorations).orEmpty()
+        val query = "$title $artist".trim()
+        return searchDesktop(query)
+            .ifEmpty { searchSuggestions(track, query) }
+            // Nama artis bisa ditulis lain di QQ (Kenshi Yonezu = 米津玄師); judul saja masih bisa ketemu.
+            .ifEmpty { if (artist.isNotEmpty()) searchSuggestions(track, title) else emptyList() }
+    }
+
+    private suspend fun searchDesktop(query: String): List<QqSong> {
         val root = musicu(
             module = "music.search.SearchCgiService",
             method = "DoSearchForQQMusicDesktop",
@@ -107,6 +116,62 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
                 durationMs = intervalSec?.times(1_000L),
             )
         }
+    }
+
+    /** Saran pencarian QQ: hanya nama, penyanyi, dan ID; durasi diambil dari detail lagu teratas. */
+    private suspend fun searchSuggestions(track: Track, query: String): List<QqSong> {
+        val body = withCnSourceRequest(id) {
+            val response = http.get(SMARTBOX_URL) {
+                applyCnSourceDefaults(http)
+                parameter("key", query)
+                parameter("format", "json")
+            }
+            if (response.status == HttpStatusCode.NotFound) return@withCnSourceRequest null
+            if (!response.status.isSuccess()) {
+                throw LyricsSourceException(id, "QQ Music suggestion request failed with HTTP ${response.status.value}")
+            }
+            response.bodyAsText()
+        } ?: return emptyList()
+        val items = parseCnJsonObject(id, body).obj("data")?.obj("song")?.arr("itemlist").orEmpty()
+        val suggested = items.mapNotNull { element ->
+            val obj = element.asJsonObjectOrNull() ?: return@mapNotNull null
+            val songId = obj.longVal("id") ?: return@mapNotNull null
+            val songMid = obj.str("mid")?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            QqSong(
+                id = songId,
+                mid = songMid,
+                name = obj.str("name").orEmpty().trim(),
+                subtitle = null,
+                singers = obj.str("singer").orEmpty().split('/').map(String::trim).filter(String::isNotEmpty),
+                durationMs = null,
+            )
+        }
+        val ranked = rankCnSearchHits(track, suggested.map { CnSearchHit(listOf(it.name), it.singers, null, it) })
+            .take(SUGGESTION_DETAIL_LIMIT)
+            .map { it.ref }
+        return coroutineScope {
+            ranked.map { song -> async { song.withDetails() } }.awaitAll()
+        }
+    }
+
+    /** Melengkapi durasi dan nama penyanyi dari detail lagu; tanpa detail lagu tetap dipakai. */
+    private suspend fun QqSong.withDetails(): QqSong {
+        val info = try {
+            musicu(
+                module = "music.pf_song_detail_svr",
+                method = "get_song_detail_yqq",
+                param = buildJsonObject { put("song_mid", mid) },
+            )?.obj("req")?.obj("data")?.obj("track_info")
+        } catch (_: LyricsSourceException) {
+            null
+        } ?: return this
+        val singers = info.arr("singer").orEmpty().mapNotNull { it.asJsonObjectOrNull()?.str("name")?.trim()?.takeIf(String::isNotEmpty) }
+        return copy(
+            name = info.str("name")?.trim()?.takeIf(String::isNotEmpty) ?: name,
+            subtitle = info.str("subtitle")?.trim()?.takeIf(String::isNotEmpty),
+            singers = singers.ifEmpty { this.singers },
+            durationMs = info.longVal("interval")?.takeIf { it > 0L }?.times(1_000L),
+        )
     }
 
     private suspend fun fetchSongLyrics(song: QqSong): List<LyricLine>? {
@@ -221,7 +286,9 @@ internal class QqMusicSource(private val http: HttpClient) : LyricsSource {
 
     internal companion object {
         private const val MUSICU_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg"
+        private const val SMARTBOX_URL = "https://c.y.qq.com/splcloud/fcgi-bin/smartbox_new.fcg"
         private const val SEARCH_LIMIT = 10
+        private const val SUGGESTION_DETAIL_LIMIT = 3
 
         private val QRC_LINE_REGEX = Regex("""^\[(\d+),(\d+)](.*)$""")
         private val QRC_WORD_REGEX = Regex("""(.*?)\((\d+),(\d+)(?:,-?\d+)?\)""")
