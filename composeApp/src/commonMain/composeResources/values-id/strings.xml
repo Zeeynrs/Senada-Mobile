@@ -595,6 +595,7 @@
     <string name="playlist_import_not_found_heading">Lagu yang tidak ditemukan:</string>
     <string name="playlist_import_in_progress_title">Mengimpor playlist</string>
     <string name="playlist_import_matching">Mencocokkan %1$d dari %2$d</string>
+    <string name="playlist_import_retrying">Mencoba lagi %1$d dari %2$d</string>
     <string name="playlist_import_saving">Menyimpan playlist…</string>
     <string name="playlist_import_done_title">Playlist diimpor</string>
     <string name="playlist_import_open_button">Buka playlist</string>

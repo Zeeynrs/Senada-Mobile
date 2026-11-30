@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -56,10 +57,12 @@ internal sealed interface PlaylistImportProgress {
 
         val statusText: String get() = statusText()
     }
+    /** [retrying] menandai putaran kedua untuk lagu yang belum cocok; [total] lalu berisi jumlah lagu itu. */
     data class Matching(
         val playlistName: String,
         val completed: Int,
         val total: Int,
+        val retrying: Boolean = false,
     ) : PlaylistImportProgress
     data object Saving : PlaylistImportProgress
 }
@@ -240,22 +243,11 @@ internal class PlaylistImporter(
         val progressLock = Mutex()
         var completed = 0
 
-        val attempts = coroutineScope {
+        val firstPass = coroutineScope {
             playlist.tracks.map { sourceTrack ->
                 async {
                     semaphore.withPermit {
-                        val attempt = try {
-                            val matched = matchExternalTrack(sourceTrack, candidateSearcher)
-                            if (matched != null) {
-                                MatchAttempt.Matched(matched)
-                            } else {
-                                MatchAttempt.Unmatched(sourceTrack)
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: CatalogException) {
-                            MatchAttempt.Failed(sourceTrack, e)
-                        }
+                        val attempt = matchOne(sourceTrack)
                         progressLock.withLock {
                             completed++
                             onProgress(PlaylistImportProgress.Matching(playlist.name, completed, total))
@@ -265,6 +257,7 @@ internal class PlaylistImporter(
                 }
             }.awaitAll()
         }
+        val attempts = retryMisses(playlist.name, firstPass, onProgress)
 
         val matchedTracks = mutableListOf<Track>()
         val skipped = mutableListOf<SkippedImportTrack>()
@@ -323,6 +316,44 @@ internal class PlaylistImporter(
         )
     }
 
+    private suspend fun matchOne(sourceTrack: ExternalTrack): MatchAttempt = try {
+        val matched = matchExternalTrack(sourceTrack, candidateSearcher)
+        if (matched != null) MatchAttempt.Matched(matched) else MatchAttempt.Unmatched(sourceTrack)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: CatalogException) {
+        MatchAttempt.Failed(sourceTrack, e)
+    }
+
+    /**
+     * Saat banyak pencarian berjalan bersamaan, YouTube Music kadang gagal menjawab atau menjawab kosong
+     * untuk satu gelombang sekaligus. Lagu yang gagal dicari atau belum cocok dicoba sekali lagi,
+     * satu per satu, setelah jeda singkat.
+     */
+    private suspend fun retryMisses(
+        playlistName: String,
+        attempts: List<MatchAttempt>,
+        onProgress: (PlaylistImportProgress) -> Unit,
+    ): List<MatchAttempt> {
+        val retryTotal = attempts.count { it !is MatchAttempt.Matched }
+        if (retryTotal == 0) return attempts
+        onProgress(PlaylistImportProgress.Matching(playlistName, 0, retryTotal, retrying = true))
+        val rateLimited = attempts.any { it is MatchAttempt.Failed && it.error.kind == CatalogException.Kind.RateLimited }
+        delay(if (rateLimited) RATE_LIMITED_RETRY_DELAY_MS else RETRY_DELAY_MS)
+        var retried = 0
+        return attempts.map { attempt ->
+            val source = when (attempt) {
+                is MatchAttempt.Matched -> return@map attempt
+                is MatchAttempt.Unmatched -> attempt.source
+                is MatchAttempt.Failed -> attempt.source
+            }
+            matchOne(source).also {
+                retried++
+                onProgress(PlaylistImportProgress.Matching(playlistName, retried, retryTotal, retrying = true))
+            }
+        }
+    }
+
     private sealed interface MatchAttempt {
         data class Matched(val track: Track) : MatchAttempt
         data class Unmatched(val source: ExternalTrack) : MatchAttempt
@@ -331,6 +362,8 @@ internal class PlaylistImporter(
 
     companion object {
         const val DEFAULT_MATCH_CONCURRENCY = 4
+        private const val RETRY_DELAY_MS = 1_500L
+        private const val RATE_LIMITED_RETRY_DELAY_MS = 5_000L
     }
 }
 

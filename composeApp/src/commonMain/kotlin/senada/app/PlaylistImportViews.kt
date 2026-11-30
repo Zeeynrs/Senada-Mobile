@@ -64,6 +64,7 @@ import senada.resources.playlist_import_field_label
 import senada.resources.playlist_import_hint
 import senada.resources.playlist_import_in_progress_title
 import senada.resources.playlist_import_matching
+import senada.resources.playlist_import_retrying
 import senada.resources.playlist_import_mode_link
 import senada.resources.playlist_import_mode_text
 import senada.resources.playlist_import_not_found_heading
@@ -349,7 +350,11 @@ internal fun PlaylistImportDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                                 Text(
-                                    appString(Res.string.playlist_import_matching, progress.completed, progress.total),
+                                    appString(
+                                        if (progress.retrying) Res.string.playlist_import_retrying else Res.string.playlist_import_matching,
+                                        progress.completed,
+                                        progress.total,
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -397,11 +402,13 @@ internal fun PlaylistImportDialog(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Text(
-                            appPlural(Res.plurals.playlist_import_skipped_count, summary.skippedTracks.size, summary.skippedTracks.size),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (summary.skippedTracks.isNotEmpty()) {
+                            Text(
+                                appPlural(Res.plurals.playlist_import_skipped_count, summary.skippedTracks.size, summary.skippedTracks.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         summary.partialNote(language)?.let { note ->
                             Text(
                                 note,
@@ -498,12 +505,22 @@ private fun SkippedTracksSection(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        for (item in skippedTracks) {
+        // Dikelompokkan per alasan agar "gagal mencari" (bisa dicoba lagi) terbedakan dari "tidak ada padanan".
+        val language = LocalAppLanguage.current
+        for ((reason, items) in skippedTracks.groupBy { it.reason(language) }) {
             Text(
-                "• ${item.displayLabel}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                reason,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 4.dp),
             )
+            for (item in items) {
+                Text(
+                    "• ${item.displayLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
