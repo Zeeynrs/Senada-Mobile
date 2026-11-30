@@ -42,7 +42,57 @@ class QqMusicSourceTest {
         )
 
     private fun requestBody(request: HttpRequestData): String =
-        (request.body as TextContent).text
+        (request.body as? TextContent)?.text.orEmpty()
+
+    private val qrcLyricResponse =
+        """{"code":0,"req":{"code":0,"data":{"lyric":"${ZlibAndQrcCryptoTest.QRC_ENCRYPTED_HEX}"}}}"""
+
+    @Test
+    fun withheldDesktopSearchFallsBackToSuggestionsAndSongDetails() = runTest {
+        val src = source { request ->
+            val body = requestBody(request)
+            when {
+                request.url.host == "c.y.qq.com" -> {
+                    assertEquals("Morning Light Demo Artist", request.url.parameters["key"])
+                    respond(SUGGESTION_RESPONSE)
+                }
+                // QQ menahan hasil pencarian desktop untuk klien di luar Tiongkok.
+                body.contains("DoSearchForQQMusicDesktop") -> respond("""{"code":0,"req":{"code":2001}}""")
+                body.contains("get_song_detail_yqq") && body.contains("000match") ->
+                    respond("""{"code":0,"req":{"code":0,"data":{"track_info":{"id":9992,"name":"Morning Light","interval":200,"singer":[{"name":"Demo Artist"}]}}}}""")
+                // Detail yang gagal tidak membuang lagu; hanya durasinya yang tidak diketahui.
+                body.contains("get_song_detail_yqq") -> respond("", HttpStatusCode.BadGateway)
+                body.contains("GetPlayLyricInfo") -> {
+                    assertTrue(body.contains("\"songID\":9992"))
+                    respond(qrcLyricResponse)
+                }
+                else -> error("Unexpected QQ request: ${request.url} $body")
+            }
+        }
+
+        val candidate = src.search(track).single()
+        assertTrue(candidate.wordSynced)
+        assertEquals(200_000L, candidate.durationMs)
+        assertEquals("Demo Artist", candidate.artist)
+        assertEquals(listOf("u.y.qq.com", "c.y.qq.com"), requests.take(2).map { it.url.host })
+    }
+
+    @Test
+    fun traditionalChineseTitlesMatchSimplifiedSearchHits() = runTest {
+        val traditional = track.copy(title = "告白氣球", artists = listOf("周杰倫"), durationMs = 215_000L)
+        val src = source { request ->
+            val body = requestBody(request)
+            when {
+                body.contains("DoSearchForQQMusicDesktop") -> respond(
+                    """{"code":0,"req":{"code":0,"data":{"body":{"song":{"list":[{"id":7,"mid":"003OUlho2HcRHC","name":"告白气球","interval":215,"singer":[{"name":"周杰伦"}]}]}}}}}""",
+                )
+                body.contains("GetPlayLyricInfo") -> respond(qrcLyricResponse)
+                else -> error("Unexpected QQ request: ${request.url} $body")
+            }
+        }
+
+        assertEquals("告白气球", src.search(traditional).single().title)
+    }
 
     @Test
     fun decryptsAndParsesWordTimedQrcWithMetadataDuetAndBackingVocals() = runTest {
@@ -242,6 +292,13 @@ class QqMusicSourceTest {
     }
 
     private companion object {
+        val SUGGESTION_RESPONSE = """
+            {"code":0,"data":{"song":{"count":2,"itemlist":[
+              {"id":"9991","mid":"000other","name":"Evening Light","singer":"Someone Else"},
+              {"id":"9992","mid":"000match","name":"Morning Light","singer":"Demo Artist"}
+            ]}}}
+        """.trimIndent()
+
         val SEARCH_RESPONSE = """
             {
               "code": 0,

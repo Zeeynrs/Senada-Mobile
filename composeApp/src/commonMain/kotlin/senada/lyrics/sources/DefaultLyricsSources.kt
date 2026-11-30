@@ -10,7 +10,6 @@ import io.ktor.client.HttpClient
 internal fun defaultLyricsSources(http: HttpClient): List<LyricsSource> = listOf(
     BetterLyricsSource(http),
     LyricsPlusSource(http),
-    SimpMusicSource(http),
     // Strongest for Mandarin, Japanese and Korean catalogues; the duration and version checks keep wrong songs out.
     NetEaseSource(http),
     QqMusicSource(http),
