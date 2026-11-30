@@ -34,6 +34,10 @@ import senada.catalog.youtube.YouTubeMusicPlaylist
 import senada.catalog.youtube.YouTubePlaylistSource
 import senada.db.SenadaDatabase
 import senada.model.Track
+import senada.app.UiText
+import senada.resources.Res
+import senada.resources.playlist_import_skip_search_failed
+import senada.resources.playlist_import_skip_unmatched
 
 class PlaylistImportTest {
     private val database = SenadaDatabase(testLibraryDriver())
@@ -108,7 +112,15 @@ class PlaylistImportTest {
                 assertEquals("yt:track:evaluasi", saved.entries.single().track.id)
             }
             assertEquals(3, progress.count { it is PlaylistImportProgress.Reading })
-            assertEquals(3, progress.count { it is PlaylistImportProgress.Matching && it.completed == it.total })
+            assertEquals(
+                3,
+                progress.count { it is PlaylistImportProgress.Matching && !it.retrying && it.completed == it.total },
+            )
+            // Hanya "Unknown - Missing" yang dicoba lagi.
+            assertEquals(
+                listOf(0, 1),
+                progress.filterIsInstance<PlaylistImportProgress.Matching>().filter { it.retrying }.map { it.completed },
+            )
             assertEquals(3, progress.count { it == PlaylistImportProgress.Saving })
         }
     }
@@ -215,13 +227,77 @@ class PlaylistImportTest {
             summary.skippedTracks.map { it.displayLabel },
         )
 
-        val matchingSteps = progress.filterIsInstance<PlaylistImportProgress.Matching>()
+        val (retrySteps, matchingSteps) = progress.filterIsInstance<PlaylistImportProgress.Matching>()
+            .partition { it.retrying }
         assertEquals(0, matchingSteps.first().completed)
         assertEquals(5, matchingSteps.first().total)
         assertEquals(5, matchingSteps.last().completed)
+        // Dua lagu yang belum cocok dicoba sekali lagi dengan progresnya sendiri.
+        assertEquals(listOf(0, 1, 2), retrySteps.map { it.completed })
+        assertTrue(retrySteps.all { it.total == 2 })
+        assertTrue(progress.indexOf(retrySteps.first()) > progress.indexOf(matchingSteps.last()))
 
         val savedTracks = repo.playlistTracks(summary.playlistId)
         assertEquals(listOf("yt:track:yt1", "yt:track:yt4", "yt:track:yt5"), savedTracks.map { it.id })
+    }
+
+    @Test
+    fun retriesFailedAndEmptySearchesOnceAndKeepsSourceOrder() = runTest {
+        val repo = repository()
+        val tracks = listOf(
+            ExternalTrack("d1", "Circles", listOf("Post Malone"), durationMs = 215_000L),
+            ExternalTrack("d2", "I Follow", listOf("Loi"), durationMs = 169_000L),
+            ExternalTrack("d3", "Selalu Gagal", listOf("Artis Error"), durationMs = 200_000L),
+            ExternalTrack("d4", "Pace of Change", listOf("Eufrocina Manigos"), durationMs = 205_000L),
+            ExternalTrack("d5", "Tidak Ada", listOf("Siapa Pun"), durationMs = 200_000L),
+        )
+        val calls = mutableMapOf<String, Int>()
+        val importer = PlaylistImporter(
+            library = repo,
+            appleMusicPlaylists = AppleMusicPlaylistReader(unusedHttp),
+            deezerPlaylists = DeezerPlaylistReader(unusedHttp),
+            youTubePlaylists = ytSource { _, _ -> error("unused") },
+            spotifyPlaylists = spSource { _, _ -> ExternalPlaylist("sp", "Campur", tracks) },
+            candidateSearcher = CandidateSearcher { query, _ ->
+                val call = (calls[query] ?: 0) + 1
+                calls[query] = call
+                when {
+                    "selalu gagal" in query -> throw CatalogException(CatalogException.Kind.Network, "Timeout")
+                    // Kedua pencarian pertama Circles (Lagu lalu Video) gagal seperti saat jaringan putus sesaat.
+                    "circles" in query && call <= 2 -> throw CatalogException(CatalogException.Kind.RateLimited, "HTTP 429")
+                    "circles" in query -> listOf(
+                        MatchCandidate(ytTrack("c", "Circles", "Post Malone", 215_000L), "MUSIC_VIDEO_TYPE_ATV"),
+                    )
+                    "i follow" in query -> listOf(
+                        MatchCandidate(ytTrack("f", "I Follow", "Loi", 169_000L), "MUSIC_VIDEO_TYPE_ATV"),
+                    )
+                    // Saat banyak pencarian berjalan bersamaan, YouTube Music kadang menjawab kosong.
+                    "pace of change" in query && call <= 2 -> emptyList()
+                    "pace of change" in query -> listOf(
+                        MatchCandidate(ytTrack("p", "Pace of Change", "Eufrocina Manigos", 205_000L), "MUSIC_VIDEO_TYPE_ATV"),
+                    )
+                    else -> emptyList()
+                }
+            },
+        )
+
+        val summary = importer.import(PlaylistLink.Spotify("sp"))
+
+        assertEquals(
+            listOf("yt:track:c", "yt:track:f", "yt:track:p"),
+            repo.playlistTracks(summary.playlistId).map { it.id },
+        )
+        assertEquals(
+            listOf("Selalu Gagal — Artis Error", "Tidak Ada — Siapa Pun"),
+            summary.skippedTracks.map { it.displayLabel },
+        )
+        assertEquals(
+            listOf(
+                UiText.Resource(Res.string.playlist_import_skip_search_failed),
+                UiText.Resource(Res.string.playlist_import_skip_unmatched),
+            ),
+            summary.skippedTracks.map { it.uiReason },
+        )
     }
 
     @Test
