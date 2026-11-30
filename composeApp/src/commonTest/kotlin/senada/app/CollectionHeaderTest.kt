@@ -3,8 +3,14 @@ package senada.app
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.theme.AccentChoice
 import senada.app.theme.senadaColorScheme
@@ -12,6 +18,12 @@ import senada.catalog.AlbumDetail
 import senada.catalog.PlaylistDetail
 import senada.library.SavedLocalPlaylist
 import senada.model.Track
+import senada.offline.CollectionDownloadQueueOutcome
+import senada.offline.CollectionDownloadSummary
+import senada.offline.OfflineDownloadGateway
+import senada.offline.OfflineStatusSnapshot
+import senada.offline.canDownloadOffline
+import senada.offline.summarizeCollectionDownloads
 
 class CollectionHeaderTest {
     private fun track(id: String, durationMs: Long?) = Track(
@@ -210,6 +222,201 @@ class CollectionHeaderTest {
             ),
             collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = false, language = AppLanguage.Indonesian),
         )
+    }
+
+    @Test
+    fun appendsCollectionDownloadMenuItemsForEveryDownloadPhase() {
+        val idle = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 10, downloadableCount = 10, skippedCount = 0,
+            downloadedCount = 0, downloadingCount = 0, queuedCount = 0, failedCount = 0,
+        )
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.EnqueueAll, "Add all to queue", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.DownloadAll, "Download all", enabled = true),
+            ),
+            collectionMenuItems(CollectionKind.Favorites, hasTracks = true, download = idle),
+        )
+
+        val downloading = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 40, downloadableCount = 40, skippedCount = 0,
+            downloadedCount = 12, downloadingCount = 1, queuedCount = 27, failedCount = 0,
+        )
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.RenamePlaylist, "Rename", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.DeletePlaylist, "Delete playlist", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.CancelDownloads, "Cancel downloads", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RemoveDownloads, "Remove downloads", enabled = true),
+            ),
+            collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = true, download = downloading),
+        )
+
+        // Sebagian aktif (mis. hanya 1 lagu diunduh terpisah) tetap memberi aksi Unduh semua untuk sisanya.
+        val partialActive = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 12, downloadableCount = 12, skippedCount = 0,
+            downloadedCount = 0, downloadingCount = 1, queuedCount = 0, failedCount = 0,
+        )
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.EnqueueAll, "Add all to queue", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.DownloadAll, "Download all", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.CancelDownloads, "Cancel downloads", enabled = true),
+            ),
+            collectionMenuItems(CollectionKind.Album(hasArtistId = false), hasTracks = true, download = partialActive),
+        )
+
+        val downloaded = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 10, downloadableCount = 10, skippedCount = 0,
+            downloadedCount = 10, downloadingCount = 0, queuedCount = 0, failedCount = 0,
+        )
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.EnqueueAll, "Add all to queue", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RemoveDownloads, "Remove downloads", enabled = true),
+            ),
+            collectionMenuItems(CollectionKind.Favorites, hasTracks = true, download = downloaded),
+        )
+
+        val failedOnly = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 10, downloadableCount = 10, skippedCount = 0,
+            downloadedCount = 7, downloadingCount = 0, queuedCount = 0, failedCount = 3,
+        )
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.EnqueueAll, "Add all to queue", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RetryFailedDownloads, "Retry failed (3)", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RemoveDownloads, "Remove downloads", enabled = true),
+            ),
+            collectionMenuItems(CollectionKind.Favorites, hasTracks = true, download = failedOnly),
+        )
+
+        assertEquals(
+            listOf(
+                CollectionMenuItem(CollectionMenuAction.EnqueueAll, "Tambah semua ke antrean", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RetryFailedDownloads, "Coba lagi yang gagal (3)", enabled = true),
+                CollectionMenuItem(CollectionMenuAction.RemoveDownloads, "Hapus unduhan", enabled = true),
+            ),
+            collectionMenuItems(
+                CollectionKind.Favorites,
+                hasTracks = true,
+                language = AppLanguage.Indonesian,
+                download = failedOnly,
+            ),
+        )
+    }
+
+    @Test
+    fun buildsAccessibleCollectionDownloadButtonStateAcrossPhases() {
+        val empty = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 0, downloadableCount = 0, skippedCount = 0,
+            downloadedCount = 0, downloadingCount = 0, queuedCount = 0, failedCount = 0,
+        )
+        val emptyState = collectionDownloadButtonState("Manusia", empty, AppLanguage.English)
+        assertEquals(false, emptyState.enabled)
+        assertEquals("Download all songs in Manusia", emptyState.accessibilityLabel)
+
+        val downloading = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 40, downloadableCount = 40, skippedCount = 0,
+            downloadedCount = 12, downloadingCount = 1, queuedCount = 27, failedCount = 0,
+        )
+        val activeState = collectionDownloadButtonState("Manusia", downloading, AppLanguage.English)
+        assertTrue(activeState.enabled)
+        assertEquals("Cancel downloads for Manusia", activeState.accessibilityLabel)
+        assertEquals("12 of 40 downloaded", activeState.stateLabel)
+
+        val downloaded = CollectionDownloadSummary(
+            ready = true, totalUniqueTracks = 10, downloadableCount = 10, skippedCount = 0,
+            downloadedCount = 10, downloadingCount = 0, queuedCount = 0, failedCount = 0,
+        )
+        val doneState = collectionDownloadButtonState("Manusia", downloaded, AppLanguage.Indonesian)
+        assertTrue(doneState.enabled)
+        assertEquals("Terunduh. Hapus unduhan untuk Manusia", doneState.accessibilityLabel)
+        assertEquals("Terunduh", doneState.stateLabel)
+    }
+
+    @Test
+    fun collectionDownloadDialogStateGatesMobileDataSkipNoticeAndRemoveConfirmation() {
+        val status = MutableStateFlow(OfflineStatusSnapshot(ready = true))
+        val gateway = object : OfflineDownloadGateway {
+            override val status: StateFlow<OfflineStatusSnapshot> = status.asStateFlow()
+
+            override fun downloadAll(tracks: List<Track>): CollectionDownloadQueueOutcome {
+                val unique = tracks.distinctBy { it.id }
+                val downloadable = unique.filter(::canDownloadOffline)
+                val skipped = unique.size - downloadable.size
+                status.update { it.copy(queuedIds = it.queuedIds + downloadable.map { t -> t.id }) }
+                return CollectionDownloadQueueOutcome(downloadable.size, skipped, 0, 0)
+            }
+
+            override fun cancelAll(trackIds: Collection<String>): Int {
+                val targets = trackIds.toSet()
+                var count = 0
+                status.update { current ->
+                    count = (current.queuedIds + current.downloadingIds).count { it in targets }
+                    current.copy(queuedIds = current.queuedIds - targets, downloadingIds = current.downloadingIds - targets)
+                }
+                return count
+            }
+
+            override fun retryFailed(tracks: List<Track>): Int {
+                val targets = tracks.map { it.id }.filter { it in status.value.failedIds }
+                status.update { it.copy(queuedIds = it.queuedIds + targets, failedIds = it.failedIds - targets.toSet()) }
+                return targets.size
+            }
+
+            override fun removeAll(tracks: List<Track>): Int {
+                val targets = tracks.mapTo(HashSet()) { it.id }
+                var count = 0
+                status.update { current ->
+                    count = current.downloadedIds.count { it in targets }
+                    current.copy(downloadedIds = current.downloadedIds - targets)
+                }
+                return count
+            }
+        }
+
+        val yt1 = Track("yt:track:a1", "A1", listOf("Senada"), source = "ytmusic")
+        val yt2 = Track("yt:track:a2", "A2", listOf("Senada"), source = "ytmusic")
+        val local = Track("local:voice.m4a", "Lokal", listOf("Saya"), source = "local")
+        val mixed = listOf(yt1, yt2, local)
+
+        val dialogState = CollectionDownloadDialogState(gateway)
+        dialogState.latestTracks = mixed
+        dialogState.latestSummary = summarizeCollectionDownloads(mixed, status.value)
+        dialogState.latestDataSaverActive = true
+
+        // Hemat data aktif: harus meminta konfirmasi sebelum mengantrekan.
+        dialogState.requestDownloadAll()
+        val prompt = assertNotNull(dialogState.mobileDataPrompt)
+        assertEquals(2, prompt.tracksToQueue)
+        assertEquals(1, prompt.skippedCount)
+        assertTrue(status.value.queuedIds.isEmpty())
+
+        // Konfirmasi -> mengantrekan 2 lagu YouTube dan menyalakan catatan lagu lokal dilewati.
+        dialogState.confirmMobileDataDownload()
+        assertNull(dialogState.mobileDataPrompt)
+        assertEquals(setOf(yt1.id, yt2.id), status.value.queuedIds)
+        assertTrue(dialogState.skipNoticeRequested)
+
+        // Simulasikan selesai terunduh lalu minta hapus -> harus konfirmasi dulu.
+        status.value = OfflineStatusSnapshot(ready = true, downloadedIds = setOf(yt1.id, yt2.id, "yt:track:other"))
+        dialogState.latestSummary = summarizeCollectionDownloads(mixed, status.value)
+        dialogState.requestRemoveDownloads()
+        assertTrue(dialogState.confirmingRemove)
+        assertEquals(3, status.value.downloadedIds.size)
+
+        dialogState.confirmRemoveDownloads()
+        assertFalse(dialogState.confirmingRemove)
+        assertEquals(setOf("yt:track:other"), status.value.downloadedIds)
+
+        // Koleksi lokal saja: tidak meminta konfirmasi data seluler, langsung tampilkan catatan dilewati.
+        val localOnly = listOf(local)
+        dialogState.latestTracks = localOnly
+        dialogState.latestSummary = summarizeCollectionDownloads(localOnly, status.value)
+        dialogState.requestDownloadAll()
+        assertNull(dialogState.mobileDataPrompt)
+        assertTrue(dialogState.skipNoticeRequested)
     }
 
     @Test

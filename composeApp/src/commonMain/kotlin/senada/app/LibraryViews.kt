@@ -197,6 +197,12 @@ internal class LibraryActions(
     }
     fun localTracks(): Flow<List<Track>> = library.localTracks()
 
+    /** Seluruh lagu favorit untuk status dan aksi unduhan koleksi penuh meski daftar berhalaman. */
+    fun allFavoritesFlow(): Flow<List<Track>> = library.favorites
+
+    /** Seluruh lagu playlist untuk status dan aksi unduhan koleksi penuh meski daftar berhalaman. */
+    fun playlistTracksFlow(playlistId: String): Flow<List<Track>> = library.playlistTracksFlow(playlistId)
+
     suspend fun addImportedTrack(track: Track) {
         try {
             library.recordImported(track)
@@ -599,13 +605,26 @@ internal fun LazyListScope.favoritesTab(
         val totalDurationMs = library.favoriteDurationMs
             ?: sumKnownDurationMs(favorites).takeIf { favorites.size == library.favoriteTotal }
         val language = LocalAppLanguage.current
+        val allFavorites by remember(actions) { actions.allFavoritesFlow() }
+            .collectAsState(initial = favorites.takeIf { it.size >= library.favoriteTotal })
+        val download = rememberCollectionDownloadController(
+            collectionKey = "favorites",
+            tracks = allFavorites,
+            totalTracksHint = library.favoriteTotal,
+            downloads = actions.downloads,
+        )
         val meta = favoritesCollectionMeta(
             trackCount = library.favoriteTotal,
             totalDurationMs = totalDurationMs,
             language = language,
         )
-        val menuItems = remember(library.favoriteTotal, language) {
-            collectionMenuItems(CollectionKind.Favorites, hasTracks = library.favoriteTotal > 0, language = language)
+        val menuItems = remember(library.favoriteTotal, download?.summary, language) {
+            collectionMenuItems(
+                CollectionKind.Favorites,
+                hasTracks = library.favoriteTotal > 0,
+                language = language,
+                download = download?.summary,
+            )
         }
         CollectionHeader(
             title = appString(Res.string.library_shortcut_favorites),
@@ -623,6 +642,7 @@ internal fun LazyListScope.favoritesTab(
             onPlay = { actions.playAllFavorites() },
             onShuffle = { actions.shuffleFavorites() },
             eyebrow = appString(Res.string.library_favorites_eyebrow),
+            download = download,
         )
     }
     if (library.favoriteTotal == 0) {
@@ -1139,11 +1159,24 @@ private fun PlaylistHeader(
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val language = LocalAppLanguage.current
+    val allTracks by remember(actions, playlist.id) { actions.playlistTracksFlow(playlist.id) }
+        .collectAsState(initial = playlist.entries.map { it.track }.takeIf { it.size >= playlist.entryCount })
+    val download = rememberCollectionDownloadController(
+        collectionKey = "playlist:${playlist.id}",
+        tracks = allTracks,
+        totalTracksHint = playlist.entryCount,
+        downloads = actions.downloads,
+    )
     LaunchedEffect(playlist.id, playlist.entryCount <= 1) {
         if (reordering && playlist.entryCount <= 1) onToggleReorder()
     }
-    val menuItems = remember(playlist.entryCount, language) {
-        collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = playlist.entryCount > 0, language = language)
+    val menuItems = remember(playlist.entryCount, download?.summary, language) {
+        collectionMenuItems(
+            CollectionKind.LibraryPlaylist,
+            hasTracks = playlist.entryCount > 0,
+            language = language,
+            download = download?.summary,
+        )
     }
     val coverArtwork = playlist.entries.firstOrNull()?.track?.artworkUrl?.takeIf { it.isNotBlank() }
     val playlistKey = PlaySource.Playlist.fromLibrary(playlist.id, playlist.name).key
@@ -1188,6 +1221,7 @@ private fun PlaylistHeader(
         },
         eyebrow = appString(Res.string.catalog_type_playlist),
         isPlaying = isPlaying,
+        download = download,
     )
     if (renaming) {
         RenamePlaylistDialog(

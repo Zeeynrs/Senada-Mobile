@@ -61,6 +61,8 @@ import senada.catalog.AlbumDetail
 import senada.catalog.PlaylistDetail
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.model.Track
+import senada.offline.CollectionDownloadPhase
+import senada.offline.CollectionDownloadSummary
 import senada.resources.Res
 import senada.resources.a11y_open_menu_named
 import senada.resources.a11y_pause_track
@@ -71,6 +73,10 @@ import senada.resources.action_rename
 import senada.resources.action_saved
 import senada.resources.action_saving
 import senada.resources.catalog_type_album
+import senada.resources.collection_download_all
+import senada.resources.collection_download_cancel
+import senada.resources.collection_download_remove
+import senada.resources.collection_download_retry_failed_count
 import senada.resources.collection_duration_hour_short
 import senada.resources.collection_duration_min_short
 import senada.resources.collection_duration_under_min
@@ -95,6 +101,10 @@ internal enum class CollectionMenuAction {
     EnqueueAll,
     OpenArtist,
     SaveToLibrary,
+    DownloadAll,
+    CancelDownloads,
+    RetryFailedDownloads,
+    RemoveDownloads,
 }
 
 /** Satu item pada menu ⋯ header koleksi beserta status aktifnya. */
@@ -115,37 +125,144 @@ internal sealed interface CollectionKind {
     ) : CollectionKind
 }
 
-/** Menyusun daftar item menu ⋯ sesuai jenis halaman koleksi. */
+/** Menyusun daftar item menu ⋯ sesuai jenis halaman koleksi dan status unduhan offline-nya. */
 internal fun collectionMenuItems(
     kind: CollectionKind,
     hasTracks: Boolean,
     language: AppLanguage = AppStrings.currentLanguage,
-): List<CollectionMenuItem> = when (kind) {
-    CollectionKind.LibraryPlaylist -> listOf(
-        CollectionMenuItem(CollectionMenuAction.RenamePlaylist, AppStrings.get(Res.string.action_rename, language)),
-        CollectionMenuItem(CollectionMenuAction.DeletePlaylist, AppStrings.get(Res.string.playlist_delete_title, language).removeSuffix("?")),
-    )
-    CollectionKind.Favorites -> listOf(
-        CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks),
-    )
-    is CollectionKind.Album -> buildList {
-        add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
-        if (kind.hasArtistId) {
-            add(CollectionMenuItem(CollectionMenuAction.OpenArtist, AppStrings.get(Res.string.collection_open_artist, language)))
+    download: CollectionDownloadSummary? = null,
+): List<CollectionMenuItem> = buildList {
+    when (kind) {
+        CollectionKind.LibraryPlaylist -> {
+            add(CollectionMenuItem(CollectionMenuAction.RenamePlaylist, AppStrings.get(Res.string.action_rename, language)))
+            add(CollectionMenuItem(CollectionMenuAction.DeletePlaylist, AppStrings.get(Res.string.playlist_delete_title, language).removeSuffix("?")))
+        }
+        CollectionKind.Favorites -> {
+            add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
+        }
+        is CollectionKind.Album -> {
+            add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
+            if (kind.hasArtistId) {
+                add(CollectionMenuItem(CollectionMenuAction.OpenArtist, AppStrings.get(Res.string.collection_open_artist, language)))
+            }
+        }
+        is CollectionKind.YouTubePlaylist -> {
+            add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
+            if (!kind.isMix) {
+                val saveLabel = when (kind.saveStatus) {
+                    is PlaylistSaveStatus.Saving -> AppStrings.get(Res.string.action_saving, language)
+                    is PlaylistSaveStatus.Saved -> AppStrings.get(Res.string.action_saved, language)
+                    is PlaylistSaveStatus.Failed, null -> AppStrings.get(Res.string.collection_save_to_library, language)
+                }
+                val canSave = hasTracks &&
+                    kind.saveStatus !is PlaylistSaveStatus.Saving &&
+                    kind.saveStatus !is PlaylistSaveStatus.Saved
+                add(CollectionMenuItem(CollectionMenuAction.SaveToLibrary, saveLabel, enabled = canSave))
+            }
         }
     }
-    is CollectionKind.YouTubePlaylist -> buildList {
-        add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
-        if (!kind.isMix) {
-            val saveLabel = when (kind.saveStatus) {
-                is PlaylistSaveStatus.Saving -> AppStrings.get(Res.string.action_saving, language)
-                is PlaylistSaveStatus.Saved -> AppStrings.get(Res.string.action_saved, language)
-                is PlaylistSaveStatus.Failed, null -> AppStrings.get(Res.string.collection_save_to_library, language)
+    if (download != null) {
+        addAll(collectionDownloadMenuItems(download, hasTracks, language))
+    }
+}
+
+private fun collectionDownloadMenuItems(
+    download: CollectionDownloadSummary,
+    hasTracks: Boolean,
+    language: AppLanguage,
+): List<CollectionMenuItem> = buildList {
+    when (download.phase) {
+        CollectionDownloadPhase.Empty -> {
+            add(
+                CollectionMenuItem(
+                    CollectionMenuAction.DownloadAll,
+                    AppStrings.get(Res.string.collection_download_all, language),
+                    enabled = false,
+                ),
+            )
+        }
+        CollectionDownloadPhase.UnsupportedOnly -> {
+            add(
+                CollectionMenuItem(
+                    CollectionMenuAction.DownloadAll,
+                    AppStrings.get(Res.string.collection_download_all, language),
+                    enabled = download.ready && hasTracks,
+                ),
+            )
+        }
+        CollectionDownloadPhase.Downloading -> {
+            if (download.notDownloadedCount > 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.DownloadAll,
+                        AppStrings.get(Res.string.collection_download_all, language),
+                        enabled = download.ready,
+                    ),
+                )
             }
-            val canSave = hasTracks &&
-                kind.saveStatus !is PlaylistSaveStatus.Saving &&
-                kind.saveStatus !is PlaylistSaveStatus.Saved
-            add(CollectionMenuItem(CollectionMenuAction.SaveToLibrary, saveLabel, enabled = canSave))
+            add(
+                CollectionMenuItem(
+                    CollectionMenuAction.CancelDownloads,
+                    AppStrings.get(Res.string.collection_download_cancel, language),
+                    enabled = download.ready,
+                ),
+            )
+            if (download.failedCount > 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.RetryFailedDownloads,
+                        AppStrings.get(Res.string.collection_download_retry_failed_count, language, download.failedCount),
+                        enabled = download.ready,
+                    ),
+                )
+            }
+            if (download.downloadedCount > 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.RemoveDownloads,
+                        AppStrings.get(Res.string.collection_download_remove, language),
+                        enabled = download.ready,
+                    ),
+                )
+            }
+        }
+        CollectionDownloadPhase.Downloaded -> {
+            add(
+                CollectionMenuItem(
+                    CollectionMenuAction.RemoveDownloads,
+                    AppStrings.get(Res.string.collection_download_remove, language),
+                    enabled = download.ready,
+                ),
+            )
+        }
+        CollectionDownloadPhase.Idle -> {
+            if (download.notDownloadedCount > 0 || download.failedCount == 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.DownloadAll,
+                        AppStrings.get(Res.string.collection_download_all, language),
+                        enabled = download.ready && hasTracks,
+                    ),
+                )
+            }
+            if (download.failedCount > 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.RetryFailedDownloads,
+                        AppStrings.get(Res.string.collection_download_retry_failed_count, language, download.failedCount),
+                        enabled = download.ready,
+                    ),
+                )
+            }
+            if (download.downloadedCount > 0) {
+                add(
+                    CollectionMenuItem(
+                        CollectionMenuAction.RemoveDownloads,
+                        AppStrings.get(Res.string.collection_download_remove, language),
+                        enabled = download.ready,
+                    ),
+                )
+            }
         }
     }
 }
@@ -420,6 +537,7 @@ internal fun CollectionHeader(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     eyebrow: String? = null,
     isPlaying: Boolean = false,
+    download: CollectionDownloadController? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -486,12 +604,22 @@ internal fun CollectionHeader(
                     subtitle = meta?.display,
                     cover = cover,
                     menuItems = menuItems,
-                    onMenuAction = onMenuAction,
+                    onMenuAction = { action ->
+                        when (action) {
+                            CollectionMenuAction.DownloadAll -> download?.requestDownloadAll() ?: onMenuAction(action)
+                            CollectionMenuAction.CancelDownloads -> download?.cancelDownloads() ?: onMenuAction(action)
+                            CollectionMenuAction.RetryFailedDownloads -> download?.requestRetryFailed() ?: onMenuAction(action)
+                            CollectionMenuAction.RemoveDownloads -> download?.requestRemoveDownloads() ?: onMenuAction(action)
+                            else -> onMenuAction(action)
+                        }
+                    },
                     canPlay = canPlay,
                     onPlay = onPlay,
                     onShuffle = onShuffle,
                     isPlaying = isPlaying,
+                    download = download,
                 )
+                download?.let { CollectionDownloadStatusCard(it) }
                 if (chips != null) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -505,6 +633,7 @@ internal fun CollectionHeader(
             }
         }
     }
+    download?.let { CollectionDownloadDialogs(title = title, controller = it) }
 }
 
 @Composable
@@ -605,6 +734,7 @@ private fun CollectionActionRow(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     isPlaying: Boolean,
+    download: CollectionDownloadController? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -616,59 +746,69 @@ private fun CollectionActionRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { menuOpen = true },
-                    )
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = openMenuDesc
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(colors.surfaceContainerHigh)
-                        .indication(interactionSource, LocalIndication.current),
+                        .size(48.dp)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { menuOpen = true },
+                        )
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = openMenuDesc
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = SenadaIcons.More,
-                        contentDescription = null,
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceContainerHigh)
+                            .indication(interactionSource, LocalIndication.current),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = SenadaIcons.More,
+                            contentDescription = null,
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
-            }
-            if (menuOpen) {
-                OverflowActionSheet(
-                    title = title,
-                    subtitle = subtitle,
-                    artwork = { OverflowActionArtwork(cover) },
-                    onDismiss = { menuOpen = false },
-                ) { select ->
-                    menuItems.forEach { item ->
-                        val icon = when (item.action) {
-                            CollectionMenuAction.RenamePlaylist -> SenadaIcons.Edit
-                            CollectionMenuAction.DeletePlaylist -> SenadaIcons.Trash
-                            CollectionMenuAction.EnqueueAll -> SenadaIcons.Queue
-                            CollectionMenuAction.OpenArtist -> SenadaIcons.Person
-                            CollectionMenuAction.SaveToLibrary -> SenadaIcons.Library
-                        }
-                        OverflowActionItem(item.label, icon, enabled = item.enabled) {
-                            select { onMenuAction(item.action) }
+                if (menuOpen) {
+                    OverflowActionSheet(
+                        title = title,
+                        subtitle = subtitle,
+                        artwork = { OverflowActionArtwork(cover) },
+                        onDismiss = { menuOpen = false },
+                    ) { select ->
+                        menuItems.forEach { item ->
+                            val icon = when (item.action) {
+                                CollectionMenuAction.RenamePlaylist -> SenadaIcons.Edit
+                                CollectionMenuAction.DeletePlaylist -> SenadaIcons.Trash
+                                CollectionMenuAction.EnqueueAll -> SenadaIcons.Queue
+                                CollectionMenuAction.OpenArtist -> SenadaIcons.Person
+                                CollectionMenuAction.SaveToLibrary -> SenadaIcons.Library
+                                CollectionMenuAction.DownloadAll -> SenadaIcons.Download
+                                CollectionMenuAction.CancelDownloads -> SenadaIcons.Close
+                                CollectionMenuAction.RetryFailedDownloads -> SenadaIcons.Download
+                                CollectionMenuAction.RemoveDownloads -> SenadaIcons.Trash
+                            }
+                            OverflowActionItem(item.label, icon, enabled = item.enabled) {
+                                select { onMenuAction(item.action) }
+                            }
                         }
                     }
                 }
             }
+            download?.let { CollectionDownloadIconButton(title = title, controller = it) }
         }
         CollectionPlayButtons(
             title = title,

@@ -69,6 +69,7 @@ import senada.app.IncomingMusicLinks
 import senada.app.LibraryState
 import senada.app.LanguageSection
 import senada.app.LocalAppLanguage
+import senada.app.LocalDataSaverActive
 import senada.app.SenadaSources
 import senada.app.UiText
 import senada.app.SharedMusicLinkHandler
@@ -468,7 +469,8 @@ internal fun AppShell(
         catalogId = currentCatalogRoute?.id,
         openedPlaylistId = openedPlaylistId,
     )
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    CompositionLocalProvider(LocalDataSaverActive provides saveData) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -829,6 +831,7 @@ internal fun AppShell(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 )
             }
+        }
         }
     }
 }
