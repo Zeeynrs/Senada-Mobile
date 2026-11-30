@@ -24,10 +24,13 @@ import senada.resources.playlist_link_yt_not_playlist
 /** Tautan playlist atau album yang siap dibaca dari layanan asal. */
 internal sealed interface PlaylistLink {
     data class YouTubeMusic(val playlistId: String) : PlaylistLink
+    data class YouTubeAlbum(val browseId: String) : PlaylistLink
     data class Spotify(val playlistId: String) : PlaylistLink
+    data class SpotifyAlbum(val albumId: String) : PlaylistLink
     data class AppleMusic(val path: String, val id: String, val isAlbum: Boolean) : PlaylistLink
     sealed interface DeezerLink : PlaylistLink
     data class Deezer(val playlistId: String) : DeezerLink
+    data class DeezerAlbum(val albumId: String) : DeezerLink
     data class DeezerShort(val url: String) : DeezerLink
 }
 
@@ -75,7 +78,7 @@ internal fun parsePlaylistLink(input: String): PlaylistLinkParseResult {
     if (spotifyMatch != null) {
         val kind = spotifyMatch.groupValues[1].lowercase()
         val id = spotifyMatch.groupValues[2]
-        if (kind != "playlist") {
+        if (kind != "playlist" && kind != "album") {
             return PlaylistLinkParseResult.Invalid(
                 UiText.Resource(Res.string.playlist_link_spotify_only_playlists),
             )
@@ -85,7 +88,9 @@ internal fun parsePlaylistLink(input: String): PlaylistLinkParseResult {
                 UiText.Resource(Res.string.playlist_link_spotify_invalid_id),
             )
         }
-        return PlaylistLinkParseResult.Valid(PlaylistLink.Spotify(id))
+        return PlaylistLinkParseResult.Valid(
+            if (kind == "album") PlaylistLink.SpotifyAlbum(id) else PlaylistLink.Spotify(id),
+        )
     }
 
     if (SPOTIFY_SHORT_LINK_REGEX.containsMatchIn(trimmed)) {
@@ -111,7 +116,7 @@ internal fun parsePlaylistLink(input: String): PlaylistLinkParseResult {
 
 private fun parsePublicMusicLink(rawUrl: String): PlaylistLinkParseResult {
     val urlText = if (rawUrl.startsWith("https://", true) || rawUrl.startsWith("http://", true)) rawUrl else "https://$rawUrl"
-    val url = runCatching { Url(urlText) }.getOrNull()
+    val url = parseMusicWebUrl(urlText)
     val host = url?.host?.lowercase()
     val invalidResource = if (host == "music.apple.com" || rawUrl.contains("music.apple.com", ignoreCase = true)) {
         Res.string.playlist_link_apple_invalid
@@ -119,9 +124,7 @@ private fun parsePublicMusicLink(rawUrl: String): PlaylistLinkParseResult {
         Res.string.playlist_link_deezer_invalid
     }
     val invalid = PlaylistLinkParseResult.Invalid(UiText.Resource(invalidResource))
-    if (url == null || url.protocol !in setOf(URLProtocol.HTTPS, URLProtocol.HTTP) ||
-        url.port != url.protocol.defaultPort || url.user != null || url.password != null
-    ) return invalid
+    if (url == null) return invalid
 
     val path = url.encodedPath
     val link = when (host) {
@@ -138,7 +141,12 @@ private fun parsePublicMusicLink(rawUrl: String): PlaylistLinkParseResult {
         }
         "deezer.com", "www.deezer.com" -> {
             val match = DEEZER_PATH_REGEX.matchEntire(path) ?: return invalid
-            PlaylistLink.Deezer(match.groupValues[1])
+            val (kind, id) = match.destructured
+            when (kind) {
+                "playlist" -> PlaylistLink.Deezer(id)
+                "album" -> PlaylistLink.DeezerAlbum(id)
+                else -> return invalid
+            }
         }
         "link.deezer.com", "deezer.page.link" -> {
             if (!DEEZER_SHORT_PATH_REGEX.matches(path)) return invalid
@@ -169,6 +177,10 @@ private fun parseYouTubePlaylistUrl(rawUrl: String): PlaylistLinkParseResult {
     val browseMatch = YOUTUBE_BROWSE_PLAYLIST_REGEX.matchEntire(path)
     if (browseMatch != null) {
         return validateYouTubePlaylistId(browseMatch.groupValues[1])
+    }
+    val albumMatch = YOUTUBE_BROWSE_ALBUM_REGEX.matchEntire(path)
+    if (albumMatch != null) {
+        return PlaylistLinkParseResult.Valid(PlaylistLink.YouTubeAlbum(albumMatch.groupValues[1]))
     }
 
     return PlaylistLinkParseResult.Invalid(
@@ -235,6 +247,18 @@ private fun percentDecode(input: String): String {
     return bytes.toByteArray().decodeToString()
 }
 
+internal fun parseMusicWebUrl(input: String): Url? = runCatching { Url(input) }.getOrNull()?.takeIf {
+    (it.protocol == URLProtocol.HTTPS || it.protocol == URLProtocol.HTTP) &&
+        it.port == it.protocol.defaultPort && it.user == null && it.password == null
+}
+
+/** Memastikan satu rujukan Spotify utuh, termasuk jenis dan panjang ID-nya. */
+internal fun matchSpotifyItem(input: String): MatchResult? {
+    val item = input.substringBefore('#').substringBefore('?').removeSuffix("/")
+    val match = SPOTIFY_URI_REGEX.matchEntire(item) ?: SPOTIFY_URL_REGEX.matchEntire(item)
+    return match?.takeIf { it.groupValues[2].length == SPOTIFY_ID_LENGTH }
+}
+
 private const val SPOTIFY_ID_LENGTH = 22
 private val YT_ACCOUNT_LISTS = setOf("LM", "LL", "WL", "SE")
 
@@ -242,10 +266,10 @@ private val PUBLIC_MUSIC_URL_REGEX = Regex(
     """(?:^|\s)((?:https?://)?(?:music\.apple\.com|(?:www\.)?deezer\.com|link\.deezer\.com|deezer\.page\.link)(?=$|[/\s?#])[^\s]*)""",
     RegexOption.IGNORE_CASE,
 )
-private val APPLE_PATH_REGEX = Regex("""/[a-zA-Z]{2}/(playlist|album)/(?:[^/]+/)?([^/]+)/?""")
+internal val APPLE_PATH_REGEX = Regex("""/[a-zA-Z]{2}/(playlist|album)/(?:[^/]+/)?([^/]+)/?""")
 private val APPLE_PLAYLIST_ID_REGEX = Regex("""pl\.[A-Za-z0-9_-]{1,100}""")
-private val PUBLIC_NUMERIC_ID_REGEX = Regex("""[1-9][0-9]{0,18}""")
-private val DEEZER_PATH_REGEX = Regex("""/(?:[A-Za-z]{2}(?:-[A-Za-z]{2})?/)?playlist/([1-9][0-9]{0,18})/?""")
+internal val PUBLIC_NUMERIC_ID_REGEX = Regex("""[1-9][0-9]{0,18}""")
+internal val DEEZER_PATH_REGEX = Regex("""/(?:[A-Za-z]{2}(?:-[A-Za-z]{2})?/)?(playlist|album|track)/([1-9][0-9]{0,18})/?""")
 private val DEEZER_SHORT_PATH_REGEX = Regex("""/(?:s/)?[A-Za-z0-9_-]{1,100}/?""")
 
 private val SPOTIFY_URI_REGEX = Regex(
@@ -257,7 +281,7 @@ private val SPOTIFY_URL_REGEX = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val SPOTIFY_SHORT_LINK_REGEX = Regex(
-    """(?:^|\s)(?:https?://)?(?:spotify\.link|spoti\.fi)/[^\s]+""",
+    """(?:^|\s)(?:https?://)?(?:spotify\.(?:app\.)?link|spoti\.fi)/[^\s]+""",
     RegexOption.IGNORE_CASE,
 )
 private val SPOTIFY_DOMAIN_OR_SCHEME_REGEX = Regex(
@@ -268,5 +292,6 @@ private val YOUTUBE_URL_REGEX = Regex(
     """(?:^|\s)((?:https?://)?(?:music\.youtube\.com|www\.youtube\.com|youtube\.com|m\.youtube\.com|youtu\.be)(?:/[^\s]*|\?[^\s]*))""",
     RegexOption.IGNORE_CASE,
 )
-private val YOUTUBE_BROWSE_PLAYLIST_REGEX = Regex("""^/browse/VL([A-Za-z0-9_-]{2,})/?$""")
+internal val YOUTUBE_BROWSE_PLAYLIST_REGEX = Regex("""^/browse/VL([A-Za-z0-9_-]{2,})/?$""")
+internal val YOUTUBE_BROWSE_ALBUM_REGEX = Regex("""^/browse/(MPRE[A-Za-z0-9_-]+)/?$""")
 private val YOUTUBE_PLAYLIST_ID_REGEX = Regex("""^[A-Za-z0-9_-]{2,}$""")

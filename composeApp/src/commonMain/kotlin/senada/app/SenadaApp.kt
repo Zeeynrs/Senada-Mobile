@@ -27,6 +27,7 @@ internal fun SenadaApp(
     library: LibraryRepository,
     audioEffects: AudioEffectsController? = null,
     fullAudioEffectsAvailable: Boolean = audioEffects != null,
+    incomingMusicLinks: IncomingMusicLinks? = null,
 ) {
     // Sampul diunduh dengan klien HTTP yang sama dengan katalog.
     setSingletonImageLoaderFactory { context ->
@@ -60,6 +61,6 @@ internal fun SenadaApp(
     }
 
     SenadaTheme(artworkUrl, visible = screenVisible) { appearance ->
-        AppShell(playback, library, appearance, screenVisible, audioEffects, fullAudioEffectsAvailable)
+        AppShell(playback, library, appearance, screenVisible, audioEffects, fullAudioEffectsAvailable, incomingMusicLinks)
     }
 }

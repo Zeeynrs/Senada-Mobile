@@ -29,6 +29,7 @@ import senada.catalog.external.parseSongList
 import senada.catalog.matchExternalTrack
 import senada.catalog.spotify.SpotifyPlaylistSource
 import senada.catalog.youtube.CandidateSearcher
+import senada.catalog.youtube.YouTubeMusicPlaylist
 import senada.catalog.youtube.YouTubeMusicPlaylists
 import senada.catalog.youtube.YouTubePlaylistSource
 import senada.model.Track
@@ -157,14 +158,10 @@ internal class PlaylistImporter(
         link: PlaylistLink,
         onProgress: (PlaylistImportProgress) -> Unit = {},
     ): PlaylistImportSummary = when (link) {
-        is PlaylistLink.YouTubeMusic -> importYouTubePlaylist(link.playlistId, onProgress)
-        is PlaylistLink.Spotify -> {
-            onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_spotify)))
-            val playlist = spotifyPlaylists.fetchPlaylist(link.playlistId)
-            val partialNote = if (playlist.complete) null else
-                UiText.Resource(Res.string.playlist_import_partial_spotify, playlist.tracks.size)
-            matchAndSave(playlist, partialNote, onProgress)
-        }
+        is PlaylistLink.YouTubeMusic -> importYouTubePlaylist(onProgress) { youTubePlaylists.fetchPlaylist(link.playlistId) }
+        is PlaylistLink.YouTubeAlbum -> importYouTubePlaylist(onProgress) { youTubePlaylists.fetchAlbum(link.browseId) }
+        is PlaylistLink.Spotify -> importSpotifyPlaylist(onProgress) { spotifyPlaylists.fetchPlaylist(link.playlistId) }
+        is PlaylistLink.SpotifyAlbum -> importSpotifyPlaylist(onProgress) { spotifyPlaylists.fetchAlbum(link.albumId) }
         is PlaylistLink.AppleMusic -> importPublicPlaylist(
             "Apple Music", Res.string.playlist_import_reading_apple, onProgress,
         ) { appleMusicPlaylists.fetchPlaylist(link) }
@@ -192,11 +189,11 @@ internal class PlaylistImporter(
     }
 
     private suspend fun importYouTubePlaylist(
-        playlistId: String,
         onProgress: (PlaylistImportProgress) -> Unit,
+        fetch: suspend () -> YouTubeMusicPlaylist,
     ): PlaylistImportSummary {
         onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_yt)))
-        val playlist = youTubePlaylists.fetchPlaylist(playlistId)
+        val playlist = fetch()
         val skipped = playlist.skippedTitles.map { title ->
             SkippedImportTrack(
                 title = title,
@@ -216,6 +213,17 @@ internal class PlaylistImporter(
             partialNoteText = partialNote,
             onProgress = onProgress,
         )
+    }
+
+    private suspend fun importSpotifyPlaylist(
+        onProgress: (PlaylistImportProgress) -> Unit,
+        fetch: suspend () -> ExternalPlaylist,
+    ): PlaylistImportSummary {
+        onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_spotify)))
+        val playlist = fetch()
+        val partialNote = if (playlist.complete) null else
+            UiText.Resource(Res.string.playlist_import_partial_spotify, playlist.tracks.size)
+        return matchAndSave(playlist, partialNote, onProgress)
     }
 
     private suspend fun importPublicPlaylist(

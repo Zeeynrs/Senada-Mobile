@@ -31,6 +31,19 @@ class PlaylistLinkTest {
     }
 
     @Test
+    fun parsesAlbumsForThePlaylistImportDialog() {
+        val cases = listOf(
+            "https://music.youtube.com/browse/MPREb_album123" to PlaylistLink.YouTubeAlbum("MPREb_album123"),
+            "https://open.spotify.com/album/6dVIqQ8qmQ5GBnJ9shOYGE" to PlaylistLink.SpotifyAlbum("6dVIqQ8qmQ5GBnJ9shOYGE"),
+            "spotify:album:6dVIqQ8qmQ5GBnJ9shOYGE" to PlaylistLink.SpotifyAlbum("6dVIqQ8qmQ5GBnJ9shOYGE"),
+            "https://www.deezer.com/en-us/album/302127" to PlaylistLink.DeezerAlbum("302127"),
+        )
+        for ((url, expected) in cases) {
+            assertEquals(PlaylistLinkParseResult.Valid(expected), parsePlaylistLink(url), url)
+        }
+    }
+
+    @Test
     fun rejectsInvalidAppleAndDeezerLinks() {
         val inputs = listOf(
             "https://music.apple.com/us/playlist/mix/123",
@@ -113,10 +126,7 @@ class PlaylistLinkTest {
             "",
             "   ",
             "https://music.youtube.com/watch?v=dQw4w9WgXcQ",
-            "https://music.youtube.com/browse/MPREb_album123",
             "https://open.spotify.com/track/37i9dQZF1DXcBWIGoYBM5M",
-            "https://open.spotify.com/album/37i9dQZF1DXcBWIGoYBM5M",
-            "spotify:album:37i9dQZF1DXcBWIGoYBM5M",
             "https://open.spotify.com/playlist/terlaluPendek",
             "https://spotify.link/abc123",
             "https://example.com/playlist?list=PLabc123",

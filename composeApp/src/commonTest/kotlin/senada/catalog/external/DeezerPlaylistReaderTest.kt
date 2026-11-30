@@ -17,6 +17,36 @@ import senada.catalog.PlaylistLink
 
 class DeezerPlaylistReaderTest {
     @Test
+    fun readsAStandaloneTrackUsingTheSameMetadataAsPlaylistRows() = runTest {
+        HttpClient(MockEngine { request ->
+            assertEquals("https://api.deezer.com/track/3135553", request.url.toString())
+            respond("""{"id":3135553,"title":"One More Time","duration":320,
+                "artist":{"name":"Daft Punk"},"album":{"title":"Discovery"}}""")
+        }).use { http ->
+            val track = DeezerPlaylistReader(http).fetchTrack("3135553")
+            assertEquals("One More Time", track?.title)
+            assertEquals(listOf("Daft Punk"), track?.artists)
+            assertEquals(320_000L, track?.durationMs)
+        }
+    }
+
+    @Test
+    fun readsTracksFromAnAlbum() = runTest {
+        HttpClient(MockEngine { request ->
+            assertEquals("https://api.deezer.com/album/302127", request.url.toString())
+            respond("""{"id":302127,"title":"Discovery","nb_tracks":1,"tracks":{"data":[
+                {"id":3135553,"title":"One More Time","artist":{"name":"Daft Punk"}}
+            ]}}""")
+        }).use { http ->
+            val album = DeezerPlaylistReader(http).fetchPlaylist(PlaylistLink.DeezerAlbum("302127"))
+            assertEquals("Discovery", album.name)
+            assertEquals("Discovery", album.tracks.single().album)
+            assertEquals("One More Time", album.tracks.single().title)
+            assertTrue(album.complete)
+        }
+    }
+
+    @Test
     fun followsPublicApiPaginationAndPreservesTrackOrder() = runTest {
         val requests = mutableListOf<String>()
         HttpClient(MockEngine { request ->

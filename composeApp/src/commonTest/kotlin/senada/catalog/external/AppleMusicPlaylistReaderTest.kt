@@ -13,8 +13,41 @@ import kotlin.test.assertTrue
 import senada.app.AppLanguage
 import senada.catalog.PlaylistImportException
 import senada.catalog.PlaylistLink
+import senada.catalog.TrackLink
 
 class AppleMusicPlaylistReaderTest {
+    @Test
+    fun readsAnAlbumSongByItsTrackId() = runTest {
+        val path = "/us/album/abbey-road-remastered/1441164426"
+        HttpClient(MockEngine { request ->
+            assertEquals("https://music.apple.com$path", request.url.toString())
+            respond(ALBUM_PAGE)
+        }).use { http ->
+            val album = PlaylistLink.AppleMusic(path, "1441164426", isAlbum = true)
+            val track = AppleMusicPlaylistReader(http).fetchTrack(TrackLink.AppleMusic("us", "1441164430", album))
+            assertEquals("Come Together", track?.title)
+            assertEquals(listOf("The Beatles"), track?.artists)
+        }
+    }
+
+    @Test
+    fun looksUpStandaloneSongInItsStorefront() = runTest {
+        HttpClient(MockEngine { request ->
+            assertEquals("itunes.apple.com", request.url.host)
+            assertEquals("gb", request.url.parameters["country"])
+            assertEquals("1441164430", request.url.parameters["id"])
+            respond("""
+                {"resultCount":1,"results":[{"kind":"song","trackId":1441164430,"trackName":"Come Together",
+                "artistName":"The Beatles","collectionName":"Abbey Road","trackTimeMillis":258947}]}
+            """.trimIndent())
+        }).use { http ->
+            val track = AppleMusicPlaylistReader(http).fetchTrack(TrackLink.AppleMusic("gb", "1441164430"))
+            assertEquals("Come Together", track?.title)
+            assertEquals(listOf("The Beatles"), track?.artists)
+            assertEquals(258_947L, track?.durationMs)
+        }
+    }
+
     @Test
     fun readsPublicPlaylistMetadataAndReportsPartialPages() = runTest {
         HttpClient(MockEngine { request ->

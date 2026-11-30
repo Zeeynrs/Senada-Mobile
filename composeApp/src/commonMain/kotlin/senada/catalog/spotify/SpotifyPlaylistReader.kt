@@ -42,6 +42,8 @@ internal interface SpotifyPlaylistSource {
         playlistId: String,
         limit: Int = SpotifyPlaylistReader.DEFAULT_LIMIT,
     ): ExternalPlaylist
+
+    suspend fun fetchAlbum(albumId: String, limit: Int = SpotifyPlaylistReader.DEFAULT_LIMIT): ExternalPlaylist
 }
 
 /**
@@ -56,7 +58,7 @@ internal class SpotifyPlaylistReader(
     private var cachedPlaylistHash: String = DEFAULT_PLAYLIST_HASH
 
     override suspend fun fetchPlaylist(playlistId: String, limit: Int): ExternalPlaylist {
-        val embed = fetchEmbed(playlistId)
+        val embed = parseEmbedHtml(fetchEmbedHtml("playlist", playlistId))
         val firstTracks = embed.tracks.distinctBy { it.id }
 
         if (embed.rawTrackCount < PAGE_SIZE || firstTracks.size >= limit || embed.accessToken.isBlank()) {
@@ -91,9 +93,27 @@ internal class SpotifyPlaylistReader(
         )
     }
 
-    private suspend fun fetchEmbed(playlistId: String): EmbedPage {
-        val html = try {
-            val response = http.get("$EMBED_BASE_URL/$playlistId") {
+    override suspend fun fetchAlbum(albumId: String, limit: Int): ExternalPlaylist {
+        val embed = parseEmbedHtml(fetchEmbedHtml("album", albumId))
+        val tracks = embed.tracks.take(limit).map { it.copy(album = embed.name) }
+        if (tracks.isEmpty()) throw PlaylistImportException(UiText.Resource(Res.string.spotify_empty_or_private))
+        return ExternalPlaylist(
+            id = albumId,
+            name = embed.name,
+            tracks = tracks,
+            complete = tracks.size == embed.rawTrackCount && embed.rawTrackCount < PAGE_SIZE,
+        )
+    }
+
+    /** Membaca entitas lagu tunggal dari struktur embed yang sama dengan playlist. */
+    suspend fun fetchTrack(trackId: String): ExternalTrack? {
+        val state = parseEmbedState(fetchEmbedHtml("track", trackId))
+        return state.at("data", "entity")?.let(::parseEmbedTrack)?.takeIf { it.id == trackId }
+    }
+
+    private suspend fun fetchEmbedHtml(kind: String, id: String): String =
+        try {
+            val response = http.get("$EMBED_BASE_URL/$kind/$id") {
                 header(HttpHeaders.UserAgent, USER_AGENT)
                 header(HttpHeaders.Accept, "text/html,application/xhtml+xml")
             }
@@ -112,8 +132,6 @@ internal class SpotifyPlaylistReader(
         } catch (e: Exception) {
             throw PlaylistImportException(UiText.Resource(Res.string.spotify_network_error), e)
         }
-        return parseEmbedHtml(html)
-    }
 
     private suspend fun loadRemainingTracks(
         playlistId: String,
@@ -292,7 +310,7 @@ internal class SpotifyPlaylistReader(
         const val DEFAULT_LIMIT = 500
         private const val MAX_SCRAPED_SCRIPTS = 5
 
-        private const val EMBED_BASE_URL = "https://open.spotify.com/embed/playlist"
+        private const val EMBED_BASE_URL = "https://open.spotify.com/embed"
         private const val OPEN_SPOTIFY_HOME = "https://open.spotify.com/"
         private const val PARTNER_URL = "https://api-partner.spotify.com/pathfinder/v2/query"
         private const val WEB_API_BASE = "https://api.spotify.com/v1/playlists"
@@ -323,7 +341,7 @@ internal class SpotifyPlaylistReader(
         internal const val RATE_LIMITED =
             "Spotify sedang membatasi permintaan. Coba lagi nanti."
 
-        internal fun parseEmbedHtml(html: String): EmbedPage {
+        private fun parseEmbedState(html: String): JsonElement? {
             val jsonText = NEXT_DATA_REGEX.find(html)?.groupValues?.getOrNull(1)
                 ?: throw PlaylistImportException(UiText.Resource(Res.string.spotify_format_changed))
             val root = try {
@@ -332,7 +350,11 @@ internal class SpotifyPlaylistReader(
                 throw PlaylistImportException(UiText.Resource(Res.string.spotify_unreadable_data), e)
             }
 
-            val state = root.at("props", "pageProps", "state")
+            return root.at("props", "pageProps", "state")
+        }
+
+        internal fun parseEmbedHtml(html: String): EmbedPage {
+            val state = parseEmbedState(html)
             val entity = state.at("data", "entity")
             val name = entity.str("name")?.trim()?.takeIf { it.isNotEmpty() }
                 ?: entity.str("title")?.trim()?.takeIf { it.isNotEmpty() }
