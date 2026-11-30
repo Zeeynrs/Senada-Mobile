@@ -24,6 +24,22 @@ class AppearanceTest {
     }
 
     @Test
+    fun crossfadeIsOffForOldSettingsAndStaysWithinItsRange() {
+        var saved: String? = """{"version":3,"mode":"Dark","accent":"mint"}"""
+        fun open() = AppearanceStore({ saved }, { saved = it })
+        assertEquals(0, open().load().crossfadeSeconds)
+
+        open().save(open().load().copy(crossfadeSeconds = 8))
+        assertEquals(8, open().load().crossfadeSeconds)
+
+        open().save(open().load().copy(crossfadeSeconds = 40))
+        assertEquals(MAX_CROSSFADE_SECONDS, open().load().crossfadeSeconds)
+
+        saved = saved?.replace("\"crossfadeSeconds\":12", "\"crossfadeSeconds\":-3")
+        assertEquals(0, open().load().crossfadeSeconds)
+    }
+
+    @Test
     fun settings_survive_reopening_the_store() {
         var saved: String? = null
         fun open() = AppearanceStore({ saved }, { saved = it })

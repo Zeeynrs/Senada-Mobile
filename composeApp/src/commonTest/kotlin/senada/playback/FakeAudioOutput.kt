@@ -35,6 +35,18 @@ internal class FakeAudioOutput : SampleAudioOutput {
         if (emitEventOnPlay) emitEvent()
     }
 
+    override var supportsCrossfade = false
+    /** Lagu dan lama fade setiap kali crossfade diminta, beserta volume saat itu. */
+    val crossfades = mutableListOf<Pair<SampleAudioSelection, Long>>()
+    val volumesAtCrossfade = mutableListOf<Float>()
+
+    override fun crossfade(selection: SampleAudioSelection, fadeMs: Long) {
+        crossfades += selection to fadeMs
+        volumesAtCrossfade += volume
+        status = SampleAudioStatus.Playing
+        positionMs = 0
+    }
+
     val preloads = mutableListOf<SampleAudioSelection>()
 
     override fun preload(selection: SampleAudioSelection) {

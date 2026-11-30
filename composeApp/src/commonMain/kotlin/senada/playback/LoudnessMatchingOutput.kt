@@ -30,12 +30,24 @@ internal class LoudnessMatchingOutput(
     }
 
     override fun play(selection: SampleAudioSelection, startAtMs: Long) {
-        loudnessDb = selection.loudnessDb?.takeIf {
-            selection.source == SampleAudioSource.YouTubeMusic || selection.source == SampleAudioSource.Offline
-        }
-        updateGain()
+        select(selection)
         output.play(selection, startAtMs)
     }
+
+    // Gain baru diterapkan setelah pertukaran agar lagu yang memudar tetap memakai volumenya sendiri.
+    override fun crossfade(selection: SampleAudioSelection, fadeMs: Long) {
+        loudnessDb = selection.loudnessOffsetDb()
+        output.crossfade(selection, fadeMs)
+        updateGain()
+    }
+
+    private fun select(selection: SampleAudioSelection) {
+        loudnessDb = selection.loudnessOffsetDb()
+        updateGain()
+    }
+
+    private fun SampleAudioSelection.loudnessOffsetDb(): Float? =
+        loudnessDb?.takeIf { source == SampleAudioSource.YouTubeMusic || source == SampleAudioSource.Offline }
 
     override fun clearSelection() {
         loudnessDb = null

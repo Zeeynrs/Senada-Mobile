@@ -56,6 +56,7 @@ import senada.app.AboutSection
 import senada.app.AppearanceSection
 import senada.app.BackupSection
 import senada.app.AutoplaySection
+import senada.app.CrossfadeSection
 import senada.app.DataSection
 import senada.app.DeveloperSection
 import senada.app.StorageSection
@@ -573,6 +574,7 @@ internal fun AppShell(
                         ProfileRoute.Language -> item { LanguageSection(appearance) }
                         ProfileRoute.Playback -> {
                             item { AutoplaySection(appearance) }
+                            item { CrossfadeSection(appearance) }
                             item { DataSection(appearance) }
                         }
                         ProfileRoute.Backup -> item { BackupSection(library) }
