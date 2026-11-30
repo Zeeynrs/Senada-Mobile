@@ -38,6 +38,7 @@ import senada.app.appPlural
 import senada.app.appString
 import senada.app.collectionMenuItems
 import senada.app.minTouchTarget
+import senada.app.rememberCollectionDownloadController
 import senada.app.nowplaying.PlaySource
 import senada.app.shell.CatalogRoute
 import senada.app.shell.SenadaIcons
@@ -205,14 +206,21 @@ internal fun LazyListScope.playlistDetailScreen(
     item(key = "playlist-header-${route.id}") {
         val language = LocalAppLanguage.current
         val isPlaying by remember(actions, playlistKey) { actions.playlistPlaying(playlistKey) }.collectAsState(false)
+        val download = rememberCollectionDownloadController(
+            collectionKey = "ytplaylist:${route.id}",
+            tracks = tracks,
+            totalTracksHint = tracks.size,
+            downloads = actions.downloads,
+        )
         val meta = remember(detail, isMix, route.subtitle, language) {
             youTubePlaylistCollectionMeta(detail, isMix = isMix, fallbackSubtitle = route.subtitle)
         }
-        val menuItems = remember(isMix, saveStatus, tracks.isNotEmpty(), language) {
+        val menuItems = remember(isMix, saveStatus, tracks.isNotEmpty(), download?.summary, language) {
             collectionMenuItems(
                 kind = CollectionKind.YouTubePlaylist(isMix = isMix, saveStatus = saveStatus),
                 hasTracks = tracks.isNotEmpty(),
                 language = language,
+                download = download?.summary,
             )
         }
         CollectionHeader(
@@ -234,6 +242,7 @@ internal fun LazyListScope.playlistDetailScreen(
             onBack = onBack,
             eyebrow = appString(if (isMix) Res.string.collection_mix_radio else Res.string.catalog_type_playlist),
             isPlaying = isPlaying,
+            download = download,
             footer = {
                 if (isMix) {
                     Text(

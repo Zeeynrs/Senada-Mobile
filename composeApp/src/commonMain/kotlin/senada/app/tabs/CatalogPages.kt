@@ -93,6 +93,7 @@ import senada.app.browseRowSubtitleStyle
 import senada.app.browseRowTitleStyle
 import senada.app.collectionMenuItems
 import senada.app.minTouchTarget
+import senada.app.rememberCollectionDownloadController
 import senada.app.nowplaying.PlaySource
 import senada.app.shell.CatalogRoute
 import senada.app.shell.SenadaIcons
@@ -1260,14 +1261,21 @@ private fun LazyListScope.albumDetailScreen(
 
     item(key = "album-header-${route.id}") {
         val language = LocalAppLanguage.current
+        val download = rememberCollectionDownloadController(
+            collectionKey = "album:${route.id}",
+            tracks = tracks,
+            totalTracksHint = tracks.size,
+            downloads = actions.downloads,
+        )
         val meta = remember(detail, route.subtitle, language) {
             albumCollectionMeta(detail, route.subtitle, language)
         }
-        val menuItems = remember(artistId != null, tracks.isNotEmpty(), language) {
+        val menuItems = remember(artistId != null, tracks.isNotEmpty(), download?.summary, language) {
             collectionMenuItems(
                 kind = CollectionKind.Album(hasArtistId = artistId != null),
                 hasTracks = tracks.isNotEmpty(),
                 language = language,
+                download = download?.summary,
             )
         }
         CollectionHeader(
@@ -1288,6 +1296,7 @@ private fun LazyListScope.albumDetailScreen(
             backLabel = previousLabel,
             onBack = onBack,
             eyebrow = detail?.typeLabel?.takeIf { it.isNotBlank() } ?: appString(Res.string.catalog_type_album),
+            download = download,
             chips = if (artistId != null && primaryArtist.isNotBlank()) {
                 {
                     AlbumArtistChip(

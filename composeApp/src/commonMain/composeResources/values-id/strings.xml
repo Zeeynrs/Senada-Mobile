@@ -575,6 +575,30 @@
     <string name="offline_status_downloaded">Terunduh</string>
     <string name="offline_status_failed">Unduhan gagal</string>
     <string name="offline_delete_all">Hapus semua unduhan</string>
+    <string name="collection_download_all">Unduh semua</string>
+    <string name="collection_download_cancel">Batalkan unduhan</string>
+    <string name="collection_download_remove">Hapus unduhan</string>
+    <string name="collection_download_remove_action">Hapus</string>
+    <string name="collection_download_retry_failed">Coba lagi yang gagal</string>
+    <string name="collection_download_retry_failed_count">Coba lagi yang gagal (%1$d)</string>
+    <string name="collection_download_progress">%1$d dari %2$d terunduh</string>
+    <plurals name="collection_download_failed_count">
+        <item quantity="other">%1$d lagu gagal diunduh</item>
+    </plurals>
+    <plurals name="collection_download_skipped">
+        <item quantity="other">%1$d lagu tidak dapat diunduh dan dilewati.</item>
+    </plurals>
+    <plurals name="collection_download_none_supported">
+        <item quantity="other">Tidak ada lagu di koleksi ini yang dapat diunduh (%1$d dilewati).</item>
+    </plurals>
+    <string name="collection_download_remove_title">Hapus unduhan?</string>
+    <string name="collection_download_remove_confirm">Hapus %1$s yang diunduh dari "%2$s"? Lagu terunduh lainnya tetap disimpan.</string>
+    <string name="collection_download_datasaver_title">Unduh lewat data seluler?</string>
+    <string name="collection_download_datasaver_message">Hemat data aktif di jaringan ini. Tetap unduh %1$s lewat data seluler?</string>
+    <string name="collection_download_datasaver_confirm">Tetap unduh</string>
+    <string name="a11y_collection_download_named">Unduh semua lagu di %1$s</string>
+    <string name="a11y_collection_cancel_downloads_named">Batalkan unduhan untuk %1$s</string>
+    <string name="a11y_collection_remove_downloads_named">Terunduh. Hapus unduhan untuk %1$s</string>
 
     <!-- Import Audio & Playlist Link Import -->
     <string name="import_audio_picking">Pilih file audio…</string>

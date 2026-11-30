@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,6 +35,9 @@ import senada.resources.state_on
 internal expect fun meteredNetwork(context: PlatformContext): StateFlow<Boolean>
 
 internal fun dataSaverActive(enabled: Boolean, metered: Boolean) = enabled && metered
+
+/** Menandakan mode Hemat data sedang aktif pada jaringan berbayar saat ini. */
+internal val LocalDataSaverActive = compositionLocalOf { false }
 
 @Composable
 internal fun DataSection(preferences: AppearancePreferences) {

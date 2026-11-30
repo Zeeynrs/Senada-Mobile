@@ -597,6 +597,33 @@
     <string name="offline_status_downloaded">Downloaded</string>
     <string name="offline_status_failed">Download failed</string>
     <string name="offline_delete_all">Remove all downloads</string>
+    <string name="collection_download_all">Download all</string>
+    <string name="collection_download_cancel">Cancel downloads</string>
+    <string name="collection_download_remove">Remove downloads</string>
+    <string name="collection_download_remove_action">Remove</string>
+    <string name="collection_download_retry_failed">Retry failed</string>
+    <string name="collection_download_retry_failed_count">Retry failed (%1$d)</string>
+    <string name="collection_download_progress">%1$d of %2$d downloaded</string>
+    <plurals name="collection_download_failed_count">
+        <item quantity="one">%1$d song failed to download</item>
+        <item quantity="other">%1$d songs failed to download</item>
+    </plurals>
+    <plurals name="collection_download_skipped">
+        <item quantity="one">%1$d song can’t be downloaded and was skipped.</item>
+        <item quantity="other">%1$d songs can’t be downloaded and were skipped.</item>
+    </plurals>
+    <plurals name="collection_download_none_supported">
+        <item quantity="one">No songs in this collection can be downloaded (%1$d skipped).</item>
+        <item quantity="other">No songs in this collection can be downloaded (%1$d skipped).</item>
+    </plurals>
+    <string name="collection_download_remove_title">Remove downloads?</string>
+    <string name="collection_download_remove_confirm">Remove %1$s downloaded from "%2$s"? Other downloaded songs will stay.</string>
+    <string name="collection_download_datasaver_title">Download over mobile data?</string>
+    <string name="collection_download_datasaver_message">Data saver is active on this network. Download %1$s over mobile data anyway?</string>
+    <string name="collection_download_datasaver_confirm">Download anyway</string>
+    <string name="a11y_collection_download_named">Download all songs in %1$s</string>
+    <string name="a11y_collection_cancel_downloads_named">Cancel downloads for %1$s</string>
+    <string name="a11y_collection_remove_downloads_named">Downloaded. Remove downloads for %1$s</string>
 
     <!-- Import Audio & Playlist Link Import -->
     <string name="import_audio_picking">Select audio files…</string>

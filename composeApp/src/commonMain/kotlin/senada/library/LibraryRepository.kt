@@ -315,6 +315,12 @@ class LibraryRepository internal constructor(
         }.executeAsList()
     }
 
+    /** Aliran seluruh lagu playlist sesuai urutan untuk status unduhan koleksi berhalaman. */
+    fun playlistTracksFlow(id: String): Flow<List<Track>> =
+        queries.playlistItems(id) { _, trackId, title, artists, durationMs, artworkUrl, source ->
+            trackOf(trackId, title, artists, durationMs, artworkUrl, source)
+        }.asFlow().mapToList(dispatcher)
+
     /** Membuat playlist baru dan mengembalikan ID-nya (`local-<hex>`, format desktop). */
     suspend fun createPlaylist(name: String, tracks: List<Track> = emptyList(), description: String = ""): String {
         val id = newPlaylistId()

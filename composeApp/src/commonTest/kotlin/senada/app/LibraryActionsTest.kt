@@ -261,4 +261,19 @@ class LibraryActionsTest {
         assertEquals(PlaySource.Imported, PlaySourceState.current.value)
         assertTrue(shuffled.currentEntry?.track in imported)
     }
+
+    @Test
+    fun collectionTrackFlowsExposeAllTracksBeyondPageSize() = runTest {
+        val (library, _, actions) = harness()
+        val songs = (1..(LIBRARY_PAGE_SIZE + 12)).map(::track)
+        val playlistId = library.createPlaylist("Panjang", songs)
+        songs.forEach { library.setFavorite(it, true) }
+
+        val fullPlaylistTracks = actions.playlistTracksFlow(playlistId).first()
+        val fullFavorites = actions.allFavoritesFlow().first()
+
+        assertEquals(songs.size, fullPlaylistTracks.size)
+        assertEquals(songs, fullPlaylistTracks)
+        assertEquals(songs.size, fullFavorites.size)
+    }
 }
