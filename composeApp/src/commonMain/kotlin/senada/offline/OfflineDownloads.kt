@@ -57,7 +57,10 @@ internal data class OfflineState(
     fun song(id: String): OfflineSong? = songsById[id]
 }
 
-/** One process-wide queue, independent of the open screen. Only the active transfer writes files. */
+/**
+ * One process-wide queue, independent of the open screen. Up to [maxParallel] songs transfer at
+ * once, each writing only its own folder; most of a song's time is spent waiting for lyric sources.
+ */
 internal class OfflineDownloads(
     private val store: OfflineStore,
     private val resolver: StreamResolver,
@@ -65,14 +68,16 @@ internal class OfflineDownloads(
     private val readLyrics: suspend (Track) -> LyricsDocument?,
     private val scope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val maxParallel: Int = MAX_PARALLEL_TRANSFERS,
 ) : OfflineDownloadGateway {
     private val mutableState = MutableStateFlow(OfflineState())
     val state = mutableState.asStateFlow()
     private val mutableStatus = MutableStateFlow(OfflineStatusSnapshot())
     override val status = mutableStatus.asStateFlow()
     private val pending = ArrayDeque<Track>()
-    private var worker: Job? = null
-    private var active: Pair<String, Job>? = null
+    private val workers = mutableListOf<Job>()
+    /** Transfer berjalan per ID lagu; semua akses terjadi di [scope] yang berutas tunggal. */
+    private val active = mutableMapOf<String, Job>()
     private val removing = mutableSetOf<String>()
     private val loading = scope.launch {
         val songs = withContext(ioDispatcher) { store.list() }
@@ -145,7 +150,7 @@ internal class OfflineDownloads(
     }
 
     fun cancel(track: Track) {
-        val job = active?.takeIf { it.first == track.id }?.second
+        val job = active[track.id]
         if (job != null) {
             job.cancel()
             updateTask(track, null)
@@ -160,7 +165,7 @@ internal class OfflineDownloads(
         if (trackIds.isEmpty()) return 0
         val targets = if (trackIds is Set<String>) trackIds else trackIds.toSet()
         pending.removeAll { it.id in targets }
-        active?.takeIf { it.first in targets }?.second?.cancel()
+        active.filterKeys { it in targets }.values.forEach(Job::cancel)
         var cancelled = 0
         mutableState.update { snapshot ->
             cancelled = 0
@@ -261,15 +266,18 @@ internal class OfflineDownloads(
     }
 
     private fun ensureWorkerRunning() {
-        if (worker?.isActive != true) {
-            worker = scope.launch { processQueue() }
+        workers.removeAll { !it.isActive }
+        repeat(minOf(maxParallel - workers.size, pending.size)) {
+            workers += scope.launch { processQueue() }
         }
     }
 
     private suspend fun processQueue() = coroutineScope {
         loading.join()
-        while (pending.isNotEmpty()) {
-            val track = pending.removeFirst()
+        while (true) {
+            // Lagu yang sama tidak pernah ditransfer dua kali bersamaan, misalnya setelah batal lalu unduh lagi.
+            val track = pending.firstOrNull { it.id !in active } ?: break
+            pending.remove(track)
             if (state.value.song(track.id) != null) {
                 if (state.value.tasks[track.id]?.transfer !is OfflineTransfer.Failed && pending.none { it.id == track.id }) {
                     updateTask(track, null)
@@ -277,10 +285,13 @@ internal class OfflineDownloads(
                 continue
             }
             val job = launch { transfer(track) }
-            active = track.id to job
-            job.join()
-            finishTransfer(track)
-            active = null
+            active[track.id] = job
+            try {
+                job.join()
+                finishTransfer(track)
+            } finally {
+                active.remove(track.id)
+            }
         }
     }
 
@@ -402,3 +413,6 @@ internal class OfflineDownloads(
         null
     }
 }
+
+/** Cukup untuk menutupi waktu tunggu lirik tanpa membebani jaringan seluler. */
+private const val MAX_PARALLEL_TRANSFERS = 3

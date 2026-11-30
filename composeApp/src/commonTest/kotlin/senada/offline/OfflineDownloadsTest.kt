@@ -18,6 +18,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -67,7 +68,7 @@ class OfflineDownloadsTest {
     )
 
     @Test
-    fun queuing200TracksRunsStrictlySequentiallyWithAtMostOneConcurrentRequest() = runTest {
+    fun queuing200TracksNeverRunsMoreThanThreeTransfersAtOnce() = runTest {
         val root = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "senada-batch-200-${Random.nextLong()}"
         val dispatcher = StandardTestDispatcher(testScheduler)
         var inFlight = 0
@@ -79,6 +80,8 @@ class OfflineDownloadsTest {
                 if (inFlight > maxInFlight) maxInFlight = inFlight
                 resolvedCount++
                 try {
+                    // Menahan sebentar agar transfer yang berjalan bersamaan benar-benar tumpang tindih.
+                    delay(10)
                     return ResolvedAudio("https://example.invalid/${track.id}.m4a", durationMs = 180_000L)
                 } finally {
                     inFlight--
@@ -108,7 +111,7 @@ class OfflineDownloadsTest {
 
             advanceUntilIdle()
 
-            assertEquals(1, maxInFlight)
+            assertEquals(3, maxInFlight)
             assertEquals(200, resolvedCount)
             assertEquals(200, downloads.status.value.downloadedIds.size)
             assertTrue(downloads.status.value.queuedIds.isEmpty())
@@ -198,6 +201,7 @@ class OfflineDownloadsTest {
                 readLyrics = { null },
                 scope = this,
                 ioDispatcher = dispatcher,
+                maxParallel = 1,
             )
             advanceUntilIdle()
 
