@@ -16,10 +16,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import senada.app.audiolab.AudioLabHorizontalSlider
 import senada.resources.Res
 import senada.resources.autoplay_desc
 import senada.resources.autoplay_label
 import senada.resources.autoplay_title
+import senada.resources.crossfade_desc
+import senada.resources.crossfade_label
+import senada.resources.crossfade_seconds
+import senada.resources.crossfade_title
 import senada.resources.state_off
 import senada.resources.state_on
 
@@ -57,5 +63,43 @@ internal fun AutoplaySection(preferences: AppearancePreferences) {
             }
             SenadaSwitch(enabled, onCheckedChange = null, enabled = settings != null)
         }
+    }
+}
+
+/** Lama crossfade antarlagu: 0 (mati) sampai [MAX_CROSSFADE_SECONDS] detik. */
+@Composable
+internal fun CrossfadeSection(preferences: AppearancePreferences) {
+    val settings = preferences.settings
+    val seconds = settings?.crossfadeSeconds ?: 0
+    val valueLabel = if (seconds == 0) appString(Res.string.state_off) else appString(Res.string.crossfade_seconds, seconds)
+    val label = appString(Res.string.crossfade_label)
+    SettingsCard(appString(Res.string.crossfade_title)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    appString(Res.string.crossfade_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(valueLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        }
+        AudioLabHorizontalSlider(
+            value = seconds.toFloat(),
+            valueRange = 0f..MAX_CROSSFADE_SECONDS.toFloat(),
+            step = 1f,
+            enabled = settings != null,
+            contentDescription = label,
+            stateDescription = valueLabel,
+            onValueChange = { value ->
+                val next = value.roundToInt()
+                if (next != seconds) preferences.setCrossfadeSeconds(next)
+            },
+        )
     }
 }

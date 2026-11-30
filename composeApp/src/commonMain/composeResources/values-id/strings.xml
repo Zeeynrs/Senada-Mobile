@@ -393,6 +393,10 @@
     <string name="autoplay_title">Putar otomatis</string>
     <string name="autoplay_label">Lanjutkan dengan lagu serupa</string>
     <string name="autoplay_desc">Saat antrean habis, Senada menambahkan lagu dari radio lagu terakhir</string>
+    <string name="crossfade_title">Transisi lagu</string>
+    <string name="crossfade_label">Padukan lagu ke lagu berikutnya</string>
+    <string name="crossfade_desc">Lagu berikutnya mulai terdengar pelan-pelan sebelum lagu sekarang selesai</string>
+    <string name="crossfade_seconds">%1$d detik</string>
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Hemat data seluler</string>
     <string name="playback_mobile_data_save_desc">Turunkan bitrate audio dan hindari unduhan besar di jaringan seluler</string>

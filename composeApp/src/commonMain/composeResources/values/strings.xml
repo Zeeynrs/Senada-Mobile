@@ -415,6 +415,10 @@
     <string name="autoplay_title">Autoplay</string>
     <string name="autoplay_label">Keep playing similar songs</string>
     <string name="autoplay_desc">When the queue ends, Senada adds songs from the last song&apos;s radio</string>
+    <string name="crossfade_title">Crossfade</string>
+    <string name="crossfade_label">Blend one song into the next</string>
+    <string name="crossfade_desc">The next song fades in before the current one ends</string>
+    <string name="crossfade_seconds">%1$d s</string>
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Save mobile data</string>
     <string name="playback_mobile_data_save_desc">Lower audio bitrate and avoid heavy downloads on cellular networks</string>

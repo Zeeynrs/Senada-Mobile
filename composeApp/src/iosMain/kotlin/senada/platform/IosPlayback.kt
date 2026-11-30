@@ -4,8 +4,14 @@ package senada.platform
 
 import coil3.PlatformContext
 import kotlin.math.roundToLong
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
@@ -86,10 +92,12 @@ import senada.audio.IosAudioEffectsHub
 import senada.audio.audioEffectsStore
 import senada.audio.audioTimePitchAlgorithm
 import senada.audio.nowPlayingPlaybackRate
+import senada.monotonicMillis
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.QueueStore
 import senada.playback.SampleAudioOutput
+import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioStatus
 
 /** Pemutar dan controller hidup selama proses aplikasi, terpisah dari layar Compose. */
@@ -277,7 +285,13 @@ private class IosQueueStore : QueueStore {
 }
 
 private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
-    private val player = AVPlayer()
+    /**
+     * Dua pemutar bergantian: yang aktif dilaporkan ke controller, yang lain hanya memudarkan
+     * akhir lagu sebelumnya saat crossfade. Tap efek tiap item tetap bekerja sampai itemnya dilepas.
+     */
+    private val players = listOf(AVPlayer(), AVPlayer())
+    private var activeIndex = 0
+    private val player get() = players[activeIndex]
     private val effectsHub = IosAudioEffectsHub(initialEffects)
     private var currentEffects = initialEffects.bounded()
     private var pendingSeek: PendingSeek? = null
@@ -286,6 +300,11 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
     private var knownEndMs: Long? = null
     private var discontinuityPending = false
     private val observers = mutableListOf<Any>()
+
+    /** Volume yang diminta controller (normalisasi dan timer tidur), sebelum kurva fade. */
+    private var requestedVolume = 1f
+    private var fade: Fade? = null
+    private val fadeScope = MainScope()
 
     override var onEvent: (() -> Unit)? = null
 
@@ -303,7 +322,6 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
     }
 
     init {
-        player.setDefaultRate(currentEffects.speed)
         val center = NSNotificationCenter.defaultCenter
         for (name in listOf(AVPlayerItemDidPlayToEndTimeNotification, AVPlayerItemFailedToPlayToEndTimeNotification)) {
             observers += center.addObserverForName(name, null, NSOperationQueue.mainQueue) { notification ->
@@ -319,12 +337,16 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
                 onEvent?.invoke()
             }
         }
-        observers += center.addObserverForName(AVPlayerRateDidChangeNotification, player, NSOperationQueue.mainQueue) { _ ->
-            onEvent?.invoke()
-        }
-        // AVPlayer juga memanggil blok ini saat audio mulai atau berhenti, misalnya saat headset dilepas.
-        observers += player.addPeriodicTimeObserverForInterval(CMTimeMake(1, 2), dispatch_get_main_queue()) { _ ->
-            onEvent?.invoke()
+        for (candidate in players) {
+            candidate.setDefaultRate(currentEffects.speed)
+            // Pemutar yang sedang memudar tidak lagi mewakili lagu terpilih.
+            observers += center.addObserverForName(AVPlayerRateDidChangeNotification, candidate, NSOperationQueue.mainQueue) { _ ->
+                if (candidate === player) onEvent?.invoke()
+            }
+            // AVPlayer juga memanggil blok ini saat audio mulai atau berhenti, misalnya saat headset dilepas.
+            observers += candidate.addPeriodicTimeObserverForInterval(CMTimeMake(1, 2), dispatch_get_main_queue()) { _ ->
+                if (candidate === player) onEvent?.invoke()
+            }
         }
     }
 
@@ -334,9 +356,11 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
         val pitchChanged = bounded.pitchLock != currentEffects.pitchLock
         currentEffects = bounded
         effectsHub.update(bounded)
-        player.setDefaultRate(bounded.speed)
-        if (speedChanged && player.rate() != 0f) {
-            player.setRate(bounded.speed)
+        for (candidate in players) {
+            candidate.setDefaultRate(bounded.speed)
+            if (speedChanged && candidate.rate() != 0f) {
+                candidate.setRate(bounded.speed)
+            }
         }
         if (pitchChanged) {
             player.currentItem()?.let { applyPitchAlgorithm(it, bounded.pitchLock) }
@@ -382,44 +406,107 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
         }
 
     override var volume: Float
-        get() = player.volume()
-        set(value) { player.setVolume(value) }
+        get() = requestedVolume
+        set(value) {
+            requestedVolume = value
+            // Selama crossfade, langkah fade berikutnya memakai volume baru ini.
+            if (fade == null) player.setVolume(value)
+        }
+
+    override val supportsCrossfade: Boolean get() = true
 
     override fun play(uri: String, restart: Boolean, startAtMs: Long, endAtMs: Long?) {
         if (restart) {
-            pendingSeek = null
-            reachedEnd = false
-            player.pause()
-            player.currentItem()?.setAudioMix(null)
-            effectsHub.clearActiveTap()
-            knownEndMs = endAtMs?.takeIf { it > 0 }
-            val item = NSURL.URLWithString(uri)?.let { AVPlayerItem.playerItemWithURL(it) }
-            if (item != null) {
-                // AVPlayer mengirim DidPlayToEndTime saat mencapai akhir audio dari sumber.
-                knownEndMs?.let { item.setForwardPlaybackEndTime(CMTimeMake(it, 1_000)) }
-                applyPitchAlgorithm(item, currentEffects.pitchLock)
-            }
-            player.replaceCurrentItemWithPlayerItem(item)
-            if (item != null) {
-                attachAudioTap(item)
-                // AVPlayer menahan permintaan seek sampai item baru siap diputar.
-                if (startAtMs > 0) seekTo(startAtMs)
-            }
+            finishFade()
+            replaceItem(uri, startAtMs, endAtMs)
         }
-        if (player.currentItem() != null) {
-            // Sesi aktif menjadikan Senada aplikasi "Now Playing", sehingga kontrol layar kunci muncul.
-            AVAudioSession.sharedInstance().setActive(true, null)
-            player.setDefaultRate(currentEffects.speed)
-            player.play()
-            if (player.rate() != currentEffects.speed) {
-                player.setRate(currentEffects.speed)
-            }
+        startActivePlayer()
+    }
+
+    /** Lagu baru dimuat di pemutar cadangan, lalu kedua pemutar bertukar peran dan volumenya bersilang. */
+    override fun crossfade(selection: SampleAudioSelection, fadeMs: Long) {
+        finishFade()
+        val outgoing = player
+        val step = Fade(outgoing, outgoing.volume(), fadeMs)
+        activeIndex = 1 - activeIndex
+        fade = step
+        player.setVolume(0f)
+        replaceItem(selection.uri, startAtMs = 0, endAtMs = selection.durationMs?.takeIf { it > 0 })
+        startActivePlayer()
+        discontinuityPending = true
+        val incoming = player
+        step.job = fadeScope.launch { runFade(step, incoming) }
+    }
+
+    private suspend fun runFade(step: Fade, incoming: AVPlayer) {
+        // Kurva dimulai saat lagu baru benar-benar berbunyi, agar tidak ada jeda senyap saat memuat.
+        var waitedMs = 0L
+        while (incoming.timeControlStatus() != AVPlayerTimeControlStatusPlaying && waitedMs < MAX_LOAD_WAIT_MS) {
+            delay(FADE_STEP_MS)
+            waitedMs += FADE_STEP_MS
+        }
+        val startedAt = monotonicMillis()
+        while (true) {
+            val progress = ((monotonicMillis() - startedAt).toFloat() / step.durationMs).coerceIn(0f, 1f)
+            // Kurva daya setara: kerasnya gabungan dua lagu tetap, tanpa lubang di tengah transisi.
+            step.outgoing.setVolume(step.outgoingVolume * cos(progress * HALF_PI))
+            incoming.setVolume(requestedVolume * sin(progress * HALF_PI))
+            if (progress >= 1f) break
+            delay(FADE_STEP_MS)
+        }
+        finishFade()
+    }
+
+    /** Menghentikan lagu yang memudar segera dan mengembalikan volume penuh ke pemutar aktif. */
+    private fun finishFade() {
+        val current = fade ?: return
+        fade = null
+        current.job?.cancel()
+        current.outgoing.pause()
+        current.outgoing.currentItem()?.setAudioMix(null)
+        current.outgoing.replaceCurrentItemWithPlayerItem(null)
+        player.setVolume(requestedVolume)
+    }
+
+    private fun replaceItem(uri: String, startAtMs: Long, endAtMs: Long?) {
+        pendingSeek = null
+        reachedEnd = false
+        player.pause()
+        player.currentItem()?.setAudioMix(null)
+        effectsHub.clearActiveTap()
+        knownEndMs = endAtMs?.takeIf { it > 0 }
+        val item = NSURL.URLWithString(uri)?.let { AVPlayerItem.playerItemWithURL(it) }
+        if (item != null) {
+            // AVPlayer mengirim DidPlayToEndTime saat mencapai akhir audio dari sumber.
+            knownEndMs?.let { item.setForwardPlaybackEndTime(CMTimeMake(it, 1_000)) }
+            applyPitchAlgorithm(item, currentEffects.pitchLock)
+        }
+        player.replaceCurrentItemWithPlayerItem(item)
+        if (item != null) {
+            attachAudioTap(player, item)
+            // AVPlayer menahan permintaan seek sampai item baru siap diputar.
+            if (startAtMs > 0) seekTo(startAtMs)
         }
     }
 
-    override fun pause() = player.pause()
+    private fun startActivePlayer() {
+        if (player.currentItem() == null) return
+        // Sesi aktif menjadikan Senada aplikasi "Now Playing", sehingga kontrol layar kunci muncul.
+        AVAudioSession.sharedInstance().setActive(true, null)
+        player.setDefaultRate(currentEffects.speed)
+        player.play()
+        if (player.rate() != currentEffects.speed) {
+            player.setRate(currentEffects.speed)
+        }
+    }
+
+    override fun pause() {
+        finishFade()
+        player.pause()
+    }
 
     override fun seekTo(positionMs: Long) {
+        finishFade()
         reachedEnd = false
         effectsHub.requestReset()
         val request = PendingSeek(positionMs)
@@ -437,6 +524,8 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
     }
 
     override fun release() {
+        finishFade()
+        fadeScope.cancel()
         pendingSeek = null
         player.pause()
         player.currentItem()?.setAudioMix(null)
@@ -448,14 +537,14 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
         audioTimePitchAlgorithm(pitchLock)?.let { item.setAudioTimePitchAlgorithm(it) }
     }
 
-    private fun attachAudioTap(item: AVPlayerItem) {
+    private fun attachAudioTap(owner: AVPlayer, item: AVPlayerItem) {
         val mediaType = AVMediaTypeAudio ?: run {
             println("[SenadaFX] AVMediaTypeAudio tidak tersedia; putar tanpa efek")
             return
         }
         item.asset().loadTracksWithMediaType(mediaType) { tracks, error ->
             dispatch_async(dispatch_get_main_queue()) {
-                if (player.currentItem() !== item) return@dispatch_async
+                if (owner !== player || owner.currentItem() !== item) return@dispatch_async
                 if (error != null) {
                     println("[SenadaFX] Gagal memuat track audio: ${error.localizedDescription}")
                     return@dispatch_async
@@ -473,4 +562,14 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
     }
 
     private class PendingSeek(val positionMs: Long)
+
+    private class Fade(val outgoing: AVPlayer, val outgoingVolume: Float, val durationMs: Long) {
+        var job: Job? = null
+    }
+
+    private companion object {
+        const val FADE_STEP_MS = 40L
+        const val MAX_LOAD_WAIT_MS = 4_000L
+        const val HALF_PI = (PI / 2).toFloat()
+    }
 }

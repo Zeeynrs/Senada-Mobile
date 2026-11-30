@@ -3,6 +3,7 @@ package senada.platform
 import android.content.Context
 import android.net.Uri
 import android.os.Looper
+import android.os.SystemClock
 import android.util.AtomicFile
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -22,7 +23,13 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import senada.app.createPlayback
 import senada.audio.AudioEffects
@@ -98,44 +105,25 @@ private class AndroidQueueStore(context: Context) : QueueStore {
 private class ExoAudioOutput(private val context: Context, initialEffects: AudioEffects) : SampleAudioOutput {
     private val cachedSources by lazy { ProgressiveMediaSource.Factory(AudioCache.dataSourceFactory(context)) }
 
-    private val effectsProcessor = SenadaEffectsAudioProcessor()
-    private val renderersFactory = object : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(
-            context: Context,
-            enableFloatOutput: Boolean,
-            enableAudioTrackPlaybackParams: Boolean,
-        ): AudioSink = DefaultAudioSink.Builder(context)
-            // The float output path in Media3 1.7.1 skips the custom processor chain.
-            .setEnableFloatOutput(false)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(effectsProcessor))
-            .build()
-    }
-    private val player = ExoPlayer.Builder(context, renderersFactory)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build(),
-            /* handleAudioFocus = */ true,
-        )
-        .setHandleAudioBecomingNoisy(true)
-        .setWakeMode(C.WAKE_MODE_NETWORK)
-        .build()
+    /**
+     * Dua pemutar bergantian: yang aktif dilaporkan ke controller, yang lain hanya memudarkan
+     * akhir lagu sebelumnya saat crossfade. Masing-masing punya prosesor efeknya sendiri.
+     */
+    private val decks = listOf(Deck(handleAudioFocus = true), Deck(handleAudioFocus = false))
+    private var activeIndex = 0
+    private val active get() = decks[activeIndex]
+    private val player get() = active.player
+
+    /** Volume yang diminta controller (normalisasi dan timer tidur), sebelum kurva fade. */
+    private var requestedVolume = 1f
+    private var fade: Fade? = null
+    private val fadeScope = MainScope()
 
     override var onEvent: (() -> Unit)? = null
     private var discontinuityPending = false
 
     init {
         updateEffects(initialEffects)
-        player.addListener(object : Player.Listener {
-            override fun onEvents(player: Player, events: Player.Events) {
-                if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
-                    discontinuityPending = true
-                }
-                onEvent?.invoke()
-            }
-        })
     }
 
     val playbackParameters: PlaybackParameters get() = player.playbackParameters
@@ -148,10 +136,10 @@ private class ExoAudioOutput(private val context: Context, initialEffects: Audio
     }
 
     fun updateEffects(effects: AudioEffects): Boolean {
-        effectsProcessor.update(effects)
+        decks.forEach { it.effects.update(effects) }
         val parameters = PlaybackParameters(effects.speed, if (effects.pitchLock) 1f else effects.speed)
         if (parameters == playbackParameters) return false
-        player.playbackParameters = parameters
+        decks.forEach { it.player.playbackParameters = parameters }
         return true
     }
 
@@ -170,34 +158,156 @@ private class ExoAudioOutput(private val context: Context, initialEffects: Audio
     override val durationMs get() = player.duration.takeIf { it > 0 }
 
     override var volume: Float
-        get() = player.volume
-        set(value) { player.volume = value }
+        get() = requestedVolume
+        set(value) {
+            requestedVolume = value
+            // Selama crossfade, langkah fade berikutnya memakai volume baru ini.
+            if (fade == null) player.volume = value
+        }
+
+    override val supportsCrossfade get() = true
 
     // ExoPlayer membaca durasi MP4 YouTube dengan tepat, jadi endAtMs tidak diperlukan di sini.
     override fun play(uri: String, restart: Boolean, startAtMs: Long, endAtMs: Long?) {
         if (restart) {
+            finishFade()
             player.setMediaItem(MediaItem.fromUri(uri), startAtMs)
             player.prepare()
         }
         player.play()
     }
 
-    /** Stream dengan kunci cache dibaca lewat [AudioCache]; file lokal dan unduhan tetap langsung. */
     override fun play(selection: SampleAudioSelection, startAtMs: Long) {
-        val key = selection.cacheKey ?: return play(selection.uri, restart = true, startAtMs = startAtMs)
-        val item = MediaItem.Builder().setUri(selection.uri).setCustomCacheKey(key).build()
-        player.setMediaSource(cachedSources.createMediaSource(item), startAtMs)
-        player.prepare()
-        player.play()
+        finishFade()
+        load(player, selection, startAtMs)
+    }
+
+    /** Lagu baru dimuat di pemutar cadangan, lalu kedua pemutar bertukar peran dan volumenya bersilang. */
+    override fun crossfade(selection: SampleAudioSelection, fadeMs: Long) {
+        finishFade()
+        val outgoing = active
+        activeIndex = 1 - activeIndex
+        val incoming = active
+        // Hanya satu pemutar yang memegang fokus audio; permintaan dari pemutar baru tidak menjeda yang lama.
+        outgoing.setHandlesAudioFocus(false)
+        incoming.setHandlesAudioFocus(true)
+        incoming.player.volume = 0f
+        load(incoming.player, selection, startAtMs = 0)
+        discontinuityPending = true
+        val step = Fade(outgoing, outgoing.player.volume, fadeMs)
+        fade = step
+        step.job = fadeScope.launch { runFade(step, incoming) }
+    }
+
+    private suspend fun runFade(step: Fade, incoming: Deck) {
+        // Kurva dimulai saat lagu baru benar-benar berbunyi, agar tidak ada jeda senyap saat memuat.
+        var waitedMs = 0L
+        while (!incoming.player.isPlaying && waitedMs < MAX_LOAD_WAIT_MS) {
+            delay(FADE_STEP_MS)
+            waitedMs += FADE_STEP_MS
+        }
+        val startedAt = SystemClock.elapsedRealtime()
+        while (true) {
+            val progress = ((SystemClock.elapsedRealtime() - startedAt).toFloat() / step.durationMs).coerceIn(0f, 1f)
+            // Kurva daya setara: kerasnya gabungan dua lagu tetap, tanpa lubang di tengah transisi.
+            step.outgoing.player.volume = step.outgoingVolume * cos(progress * HALF_PI)
+            incoming.player.volume = requestedVolume * sin(progress * HALF_PI)
+            if (progress >= 1f) break
+            delay(FADE_STEP_MS)
+        }
+        finishFade()
+    }
+
+    /** Menghentikan lagu yang memudar segera dan mengembalikan volume penuh ke pemutar aktif. */
+    private fun finishFade() {
+        val current = fade ?: return
+        fade = null
+        current.job?.cancel()
+        current.outgoing.player.stop()
+        current.outgoing.player.clearMediaItems()
+        player.volume = requestedVolume
+    }
+
+    /** Stream dengan kunci cache dibaca lewat [AudioCache]; file lokal dan unduhan tetap langsung. */
+    private fun load(target: ExoPlayer, selection: SampleAudioSelection, startAtMs: Long) {
+        val key = selection.cacheKey
+        if (key == null) {
+            target.setMediaItem(MediaItem.fromUri(selection.uri), startAtMs)
+        } else {
+            val item = MediaItem.Builder().setUri(selection.uri).setCustomCacheKey(key).build()
+            target.setMediaSource(cachedSources.createMediaSource(item), startAtMs)
+        }
+        target.prepare()
+        target.play()
     }
 
     override fun preload(selection: SampleAudioSelection) = AudioCache.preload(context, selection)
 
-    override fun pause() = player.pause()
+    override fun pause() {
+        finishFade()
+        player.pause()
+    }
 
-    override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+    override fun seekTo(positionMs: Long) {
+        finishFade()
+        player.seekTo(positionMs)
+    }
 
-    override fun release() = player.release()
+    override fun release() {
+        finishFade()
+        fadeScope.cancel()
+        decks.forEach { it.player.release() }
+    }
+
+    private inner class Deck(handleAudioFocus: Boolean) {
+        val effects = SenadaEffectsAudioProcessor()
+        private val renderersFactory = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                // The float output path in Media3 1.7.1 skips the custom processor chain.
+                .setEnableFloatOutput(false)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(effects))
+                .build()
+        }
+        val player: ExoPlayer = ExoPlayer.Builder(context, renderersFactory)
+            .setAudioAttributes(MUSIC_ATTRIBUTES, handleAudioFocus)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+
+        init {
+            player.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) {
+                    // Pemutar yang sedang memudar tidak lagi mewakili lagu terpilih.
+                    if (this@Deck !== active) return
+                    if (events.containsAny(Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION)) {
+                        discontinuityPending = true
+                    }
+                    onEvent?.invoke()
+                }
+            })
+        }
+
+        fun setHandlesAudioFocus(handle: Boolean) = player.setAudioAttributes(MUSIC_ATTRIBUTES, handle)
+    }
+
+    private class Fade(val outgoing: Deck, val outgoingVolume: Float, val durationMs: Long) {
+        var job: Job? = null
+    }
+
+    private companion object {
+        val MUSIC_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+        const val FADE_STEP_MS = 40L
+        const val MAX_LOAD_WAIT_MS = 4_000L
+        const val HALF_PI = (PI / 2).toFloat()
+    }
 }
 
 /**

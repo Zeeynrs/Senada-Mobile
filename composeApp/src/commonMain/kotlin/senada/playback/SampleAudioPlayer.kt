@@ -105,6 +105,15 @@ internal interface SampleAudioOutput {
     fun play(selection: SampleAudioSelection, startAtMs: Long) {
         play(selection.uri, restart = true, startAtMs = startAtMs, endAtMs = selection.knownDurationMs)
     }
+    /** Pemutar native dapat memutar lagu berikutnya sambil memudarkan lagu yang sedang berjalan. */
+    val supportsCrossfade: Boolean get() = false
+
+    /**
+     * Memulai [selection] dari awal sambil memudarkan audio yang sedang diputar selama [fadeMs].
+     * Setelah dipanggil, status dan posisi mengikuti [selection]; audio lama tidak lagi dilaporkan.
+     */
+    fun crossfade(selection: SampleAudioSelection, fadeMs: Long) = play(selection, startAtMs = 0)
+
     /** Mulai mengisi cache untuk awal [selection] yang mungkin diputar berikutnya; boleh diabaikan. */
     fun preload(selection: SampleAudioSelection) {}
     /** Pilihan lama sudah tidak menjadi lagu aktif, walaupun item native masih dijeda. */
@@ -200,6 +209,23 @@ internal class SampleAudioPlayer(
                 discontinuityVersion = state.discontinuityVersion + 1L,
             )
         }
+        refresh()
+    }
+
+    /** Lagu berikutnya mulai dari awal sambil lagu yang sedang berjalan memudar selama [fadeMs]. */
+    fun crossfadeTo(selection: SampleAudioSelection, fadeMs: Long) {
+        awaitingSource = false
+        playRequested = true
+        output.consumeDiscontinuity()
+        output.crossfade(selection, fadeMs)
+        state = SampleAudioState(
+            selection = selection,
+            status = SampleAudioStatus.Loading,
+            positionMs = 0,
+            playbackSpeed = output.playbackRate.sanitizedPlaybackRate(),
+            sampledAtMs = monotonicNow(),
+            discontinuityVersion = state.discontinuityVersion + 1L,
+        )
         refresh()
     }
 

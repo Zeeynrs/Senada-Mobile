@@ -85,6 +85,8 @@ internal data class Appearance(
     val saveMobileData: Boolean = false,
     /** Saat antrean habis, lanjutkan dengan lagu dari radio lagu terakhir. */
     val autoplay: Boolean = true,
+    /** Lama lagu berikutnya mulai memudar masuk sebelum lagu sekarang selesai; 0 berarti mati. */
+    val crossfadeSeconds: Int = 0,
     val coverRadius: Int = DEFAULT_COVER_RADIUS_DP,
     val playerBackdropFromCover: Boolean = true,
     val glass: Boolean = true,
@@ -128,6 +130,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
                     accent = accent,
                     saveMobileData = saveData,
                     autoplay = value.optionalBoolean("autoplay", default = true),
+                    crossfadeSeconds = clampCrossfadeSeconds(value.optionalInt("crossfadeSeconds", 0)),
                     coverRadius = coverRadius,
                     playerBackdropFromCover = playerBackdrop,
                     glass = glass,
@@ -150,6 +153,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
         put("accent", settings.accent.key)
         put("saveMobileData", settings.saveMobileData)
         put("autoplay", settings.autoplay)
+        put("crossfadeSeconds", clampCrossfadeSeconds(settings.crossfadeSeconds))
         put("coverRadius", clampCoverRadius(settings.coverRadius))
         put("playerBackdropFromCover", settings.playerBackdropFromCover)
         put("glass", settings.glass)
@@ -159,6 +163,10 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
         put("language", settings.language.tag)
     }.toString())
 }
+
+internal const val MAX_CROSSFADE_SECONDS = 12
+
+internal fun clampCrossfadeSeconds(seconds: Int): Int = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS)
 
 private fun JsonObject.optionalBoolean(key: String, default: Boolean): Boolean =
     (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: default
