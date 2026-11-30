@@ -194,12 +194,13 @@ internal fun LazyListScope.playlistDetailScreen(
     actions: LibraryActions,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    isDailyMix: Boolean = false,
 ) {
     val detail = state.data
     val displayTitle = detail?.title?.takeIf { it.isNotBlank() } ?: route.label
     val artworkUrl = detail?.artworkUrl ?: route.artworkUrl
     val tracks = detail?.tracks.orEmpty()
-    val isMix = isYouTubeMixPlaylist(route.id)
+    val isMix = !isDailyMix && isYouTubeMixPlaylist(route.id)
     val source = PlaySource.Playlist.fromCatalog(route.id, displayTitle)
     val playlistKey = source.key
 
@@ -207,7 +208,7 @@ internal fun LazyListScope.playlistDetailScreen(
         val language = LocalAppLanguage.current
         val isPlaying by remember(actions, playlistKey) { actions.playlistPlaying(playlistKey) }.collectAsState(false)
         val download = rememberCollectionDownloadController(
-            collectionKey = "ytplaylist:${route.id}",
+            collectionKey = if (isDailyMix) route.id else "ytplaylist:${route.id}",
             tracks = tracks,
             totalTracksHint = tracks.size,
             downloads = actions.downloads,
@@ -215,9 +216,10 @@ internal fun LazyListScope.playlistDetailScreen(
         val meta = remember(detail, isMix, route.subtitle, language) {
             youTubePlaylistCollectionMeta(detail, isMix = isMix, fallbackSubtitle = route.subtitle)
         }
-        val menuItems = remember(isMix, saveStatus, tracks.isNotEmpty(), download?.summary, language) {
+        val menuItems = remember(isDailyMix, isMix, saveStatus, tracks.isNotEmpty(), download?.summary, language) {
             collectionMenuItems(
-                kind = CollectionKind.YouTubePlaylist(isMix = isMix, saveStatus = saveStatus),
+                kind = if (isDailyMix) CollectionKind.DailyMix(saveStatus)
+                    else CollectionKind.YouTubePlaylist(isMix = isMix, saveStatus = saveStatus),
                 hasTracks = tracks.isNotEmpty(),
                 language = language,
                 download = download?.summary,
@@ -240,7 +242,8 @@ internal fun LazyListScope.playlistDetailScreen(
             onShuffle = { actions.playShuffled(tracks, source) },
             backLabel = previousLabel,
             onBack = onBack,
-            eyebrow = appString(if (isMix) Res.string.collection_mix_radio else Res.string.catalog_type_playlist),
+            eyebrow = if (isDailyMix) null
+                else appString(if (isMix) Res.string.collection_mix_radio else Res.string.catalog_type_playlist),
             isPlaying = isPlaying,
             download = download,
             footer = {

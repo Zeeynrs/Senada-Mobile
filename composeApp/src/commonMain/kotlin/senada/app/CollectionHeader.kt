@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import org.jetbrains.compose.resources.StringResource
 import senada.app.shell.SenadaIcons
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.theme.LocalSenadaLook
@@ -85,6 +86,7 @@ import senada.resources.collection_enqueue_all
 import senada.resources.collection_mix_radio
 import senada.resources.collection_open_artist
 import senada.resources.collection_save_to_library
+import senada.resources.daily_mix_save_as_playlist
 import senada.resources.playlist_count
 import senada.resources.playlist_delete_title
 import senada.resources.profile_back_to
@@ -123,6 +125,7 @@ internal sealed interface CollectionKind {
         val isMix: Boolean,
         val saveStatus: PlaylistSaveStatus? = null,
     ) : CollectionKind
+    data class DailyMix(val saveStatus: PlaylistSaveStatus? = null) : CollectionKind
 }
 
 /** Menyusun daftar item menu ⋯ sesuai jenis halaman koleksi dan status unduhan offline-nya. */
@@ -149,21 +152,32 @@ internal fun collectionMenuItems(
         is CollectionKind.YouTubePlaylist -> {
             add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
             if (!kind.isMix) {
-                val saveLabel = when (kind.saveStatus) {
-                    is PlaylistSaveStatus.Saving -> AppStrings.get(Res.string.action_saving, language)
-                    is PlaylistSaveStatus.Saved -> AppStrings.get(Res.string.action_saved, language)
-                    is PlaylistSaveStatus.Failed, null -> AppStrings.get(Res.string.collection_save_to_library, language)
-                }
-                val canSave = hasTracks &&
-                    kind.saveStatus !is PlaylistSaveStatus.Saving &&
-                    kind.saveStatus !is PlaylistSaveStatus.Saved
-                add(CollectionMenuItem(CollectionMenuAction.SaveToLibrary, saveLabel, enabled = canSave))
+                add(savePlaylistMenuItem(kind.saveStatus, Res.string.collection_save_to_library, hasTracks, language))
             }
+        }
+        is CollectionKind.DailyMix -> {
+            add(CollectionMenuItem(CollectionMenuAction.EnqueueAll, AppStrings.get(Res.string.collection_enqueue_all, language), enabled = hasTracks))
+            add(savePlaylistMenuItem(kind.saveStatus, Res.string.daily_mix_save_as_playlist, hasTracks, language))
         }
     }
     if (download != null) {
         addAll(collectionDownloadMenuItems(download, hasTracks, language))
     }
+}
+
+private fun savePlaylistMenuItem(
+    status: PlaylistSaveStatus?,
+    defaultLabel: StringResource,
+    hasTracks: Boolean,
+    language: AppLanguage,
+): CollectionMenuItem {
+    val label = when (status) {
+        is PlaylistSaveStatus.Saving -> Res.string.action_saving
+        is PlaylistSaveStatus.Saved -> Res.string.action_saved
+        is PlaylistSaveStatus.Failed, null -> defaultLabel
+    }
+    val canSave = hasTracks && status !is PlaylistSaveStatus.Saving && status !is PlaylistSaveStatus.Saved
+    return CollectionMenuItem(CollectionMenuAction.SaveToLibrary, AppStrings.get(label, language), enabled = canSave)
 }
 
 private fun collectionDownloadMenuItems(

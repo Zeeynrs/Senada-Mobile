@@ -35,6 +35,22 @@ class CollectionHeaderTest {
     )
 
     @Test
+    fun dailyMixCanBeSavedAsAPlaylistInBothLanguages() {
+        fun saveAction(language: AppLanguage) = collectionMenuItems(
+            CollectionKind.DailyMix(),
+            hasTracks = true,
+            language = language,
+        ).single { it.action == CollectionMenuAction.SaveToLibrary }
+
+        assertEquals("Save as playlist", saveAction(AppLanguage.English).label)
+        assertEquals("Simpan sebagai playlist", saveAction(AppLanguage.Indonesian).label)
+        assertTrue(saveAction(AppLanguage.English).enabled)
+
+        val saving = collectionMenuItems(CollectionKind.DailyMix(PlaylistSaveStatus.Saving), hasTracks = true)
+        assertFalse(saving.single { it.action == CollectionMenuAction.SaveToLibrary }.enabled)
+    }
+
+    @Test
     fun formatsDurationsForHoursMinutesAndShortCollections() {
         val sevenHoursFiftyMinutes = (7 * 60L + 50L) * 60_000L
         assertEquals("7 h 50 m", formatCollectionDuration(sevenHoursFiftyMinutes))

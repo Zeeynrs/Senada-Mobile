@@ -603,6 +603,7 @@ internal fun rememberCatalogPageState(route: CatalogRoute?, store: CatalogDetail
                 state.mood = CatalogLoadState()
                 state.playlistSaves = emptyMap()
             }
+            is CatalogRoute.DailyMix -> Unit
             is CatalogRoute.Artist -> {
                 state.album = CatalogLoadState()
                 state.playlist = CatalogLoadState()
@@ -671,6 +672,7 @@ internal fun LazyListScope.catalogDetailScreen(
     onOpenArtist: (id: String, name: String) -> Unit = { _, _ -> },
     onSavePlaylist: (routeId: String, title: String, tracks: List<Track>) -> Unit = { _, _, _ -> },
     onOpenSavedPlaylist: (String) -> Unit = {},
+    language: AppLanguage = AppStrings.currentLanguage,
 ) {
     when (route) {
         is CatalogRoute.Artist -> {
@@ -730,6 +732,17 @@ internal fun LazyListScope.catalogDetailScreen(
                 onRetry = state::retry,
             )
         }
+        is CatalogRoute.DailyMix -> dailyMixDetailScreen(
+            route = route,
+            saveStatus = state.playlistSaves[route.id],
+            previousLabel = previousLabel,
+            language = language,
+            library = library,
+            actions = actions,
+            onBack = onBack,
+            onSave = { title, tracks -> onSavePlaylist(route.id, title, tracks) },
+            onOpenSavedPlaylist = onOpenSavedPlaylist,
+        )
         is CatalogRoute.Mood -> {
             val key = route.cacheKey()
             val current = if (state.mood.routeId == key) {

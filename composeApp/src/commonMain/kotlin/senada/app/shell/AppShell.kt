@@ -107,6 +107,7 @@ import senada.app.tabs.libraryTab
 import senada.app.tabs.listeningStatsScreen
 import senada.app.tabs.mostPlayedScreen
 import senada.app.tabs.rememberCatalogPageState
+import senada.app.tabs.rememberDailyMixes
 import senada.app.tabs.rememberSearchTabState
 import senada.app.tabs.searchTab
 import senada.app.tabs.ProfileTab
@@ -123,6 +124,7 @@ import senada.library.HomeHero
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
 import senada.library.Playlist
+import senada.library.RecentHomeItem
 import senada.library.discoverSeeds
 import senada.library.homeHero
 import senada.library.listeningStats
@@ -403,6 +405,12 @@ internal fun AppShell(
     var shellWidthPx by remember { mutableStateOf(0) }
     var shellHeightPx by remember { mutableStateOf(0) }
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
+    val dailyMixes = rememberDailyMixes(
+        library = library,
+        homeVisible = homePage && screenVisible,
+        saveData = saveData || appearance.settings == null,
+        hasListeningSignal = recentHome.any { it is RecentHomeItem.Song },
+    )
     val profilePage = navigator.destination == AppDestination.Profile && currentCatalogRoute == null
     val profileDetail = profilePage && profileRoute != null
     val audioLabRoute = profileRoute == ProfileRoute.AudioLab ||
@@ -557,6 +565,7 @@ internal fun AppShell(
                             navigator.select(AppDestination.Library)
                             navigator.openPlaylist(id)
                         },
+                        language = appLanguage,
                     )
                     return@LazyColumn
                 }
@@ -633,6 +642,7 @@ internal fun AppShell(
                         recentItems = recentHome,
                         discover = discoverController.state,
                         homeShelves = homeShelvesController.state,
+                        dailyMixes = dailyMixes,
                         screenVisible = screenVisible,
                         screenWidthDp = shellWidthDp,
                         screenHeightDp = shellHeightDp,
@@ -654,6 +664,7 @@ internal fun AppShell(
                             navigator.openPlaylist(id)
                         },
                         onOpenMostPlayed = { navigator.openProfileRoute(ProfileRoute.MostPlayed) },
+                        onOpenDailyMix = navigator::openDailyMix,
                         onRefreshDiscover = refreshDiscover,
                         onRefreshHomeShelves = refreshHomeShelves,
                         onOpenArtist = { artist ->
