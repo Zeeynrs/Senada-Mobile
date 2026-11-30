@@ -427,6 +427,7 @@ internal fun ShelfSquareCard(
     accessibilityLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitleMaxLines: Int? = null,
     badge: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val largeFont = LocalDensity.current.fontScale >= 1.5f
@@ -467,7 +468,7 @@ internal fun ShelfSquareCard(
                     text = detail,
                     style = homeTileSubtitleStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (largeFont) 2 else 1,
+                    maxLines = subtitleMaxLines ?: if (largeFont) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

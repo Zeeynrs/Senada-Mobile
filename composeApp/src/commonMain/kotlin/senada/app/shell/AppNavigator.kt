@@ -9,7 +9,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import senada.app.AppLanguage
 import senada.app.AppStrings
+import senada.app.tabs.displayTitle
 import senada.catalog.MoodChip
+import senada.catalog.dailymix.DailyMix as DailyMixContent
+import senada.catalog.dailymix.decodeDailyMix
+import senada.catalog.dailymix.encode
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
 import senada.resources.Res
 import senada.resources.catalog_type_album
@@ -82,7 +86,7 @@ internal enum class ProfileRoute {
     val label: String get() = label()
 }
 
-/** Rute halaman katalog di atas tab (artis, album, playlist, atau mood), disusun sebagai tumpukan kembali. */
+/** Rute halaman koleksi di atas tab, disusun sebagai tumpukan kembali. */
 internal sealed interface CatalogRoute {
     val id: String
     val label: String
@@ -123,6 +127,14 @@ internal sealed interface CatalogRoute {
             title.ifBlank { AppStrings.get(Res.string.catalog_type_playlist, language) }
 
         override val label: String get() = label()
+    }
+
+    data class DailyMix(val mix: DailyMixContent) : CatalogRoute {
+        override val id: String get() = mix.id
+        override val artworkUrl: String? get() = mix.artworkUrl
+        override val label: String get() = label()
+
+        override fun label(language: AppLanguage): String = mix.displayTitle(language)
     }
 
     data class Mood(
@@ -239,6 +251,12 @@ internal class AppNavigator(
         catalogStack = catalogStack + CatalogRoute.Playlist(cleanId, title, subtitle, artworkUrl)
     }
 
+    fun openDailyMix(mix: DailyMixContent) {
+        nowPlayingOpen = false
+        if (currentCatalogRoute?.id == mix.id) return
+        catalogStack = catalogStack + CatalogRoute.DailyMix(mix)
+    }
+
     fun openMood(chip: MoodChip) = openMood(browseId = chip.browseId, title = chip.title, params = chip.params)
 
     fun openMood(browseId: String, title: String, params: String? = null) {
@@ -298,6 +316,13 @@ internal class AppNavigator(
                                 add(route.subtitle)
                                 add(route.artworkUrl)
                             }
+                            is CatalogRoute.DailyMix -> {
+                                add("daily-mix")
+                                add(route.id)
+                                add(route.mix.encode())
+                                add(null)
+                                add(null)
+                            }
                             is CatalogRoute.Mood -> {
                                 add("mood")
                                 add(route.id)
@@ -330,6 +355,7 @@ internal class AppNavigator(
                                 )
                                 "album" -> add(CatalogRoute.Album(id, label, subtitle, artwork))
                                 "playlist" -> add(CatalogRoute.Playlist(id, label, subtitle, artwork))
+                                "daily-mix" -> decodeDailyMix(label)?.let { add(CatalogRoute.DailyMix(it)) }
                                 "mood" -> add(CatalogRoute.Mood(id, label, params = subtitle, artworkUrl = artwork))
                             }
                         }

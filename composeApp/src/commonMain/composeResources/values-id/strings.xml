@@ -400,6 +400,12 @@
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Hemat data seluler</string>
     <string name="playback_mobile_data_save_desc">Turunkan bitrate audio dan hindari unduhan besar di jaringan seluler</string>
+    <string name="daily_mix_shelf_title">Mix harian</string>
+    <string name="daily_mix_title">Mix Harian %1$d</string>
+    <string name="daily_mix_artists_more">%1$s dan lainnya</string>
+    <string name="daily_mix_loading">Memuat mix harian</string>
+    <string name="daily_mix_save_as_playlist">Simpan sebagai playlist</string>
+    <string name="daily_mix_cover_number">%1$d</string>
     <string name="datasaver_active_note">Hemat data aktif di jaringan ini.</string>
     <string name="playback_status_metered">Jaringan seluler terukur aktif</string>
     <string name="playback_status_unmetered">Terhubung via Wi-Fi atau jaringan tanpa kuota</string>

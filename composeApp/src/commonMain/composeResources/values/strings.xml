@@ -422,6 +422,12 @@
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Save mobile data</string>
     <string name="playback_mobile_data_save_desc">Lower audio bitrate and avoid heavy downloads on cellular networks</string>
+    <string name="daily_mix_shelf_title">Your daily mixes</string>
+    <string name="daily_mix_title">Daily Mix %1$d</string>
+    <string name="daily_mix_artists_more">%1$s and more</string>
+    <string name="daily_mix_loading">Loading your daily mixes</string>
+    <string name="daily_mix_save_as_playlist">Save as playlist</string>
+    <string name="daily_mix_cover_number">%1$d</string>
     <string name="datasaver_active_note">Data saver is active on this network.</string>
     <string name="playback_status_metered">Metered cellular network active</string>
     <string name="playback_status_unmetered">Wi-Fi or unmetered connection</string>

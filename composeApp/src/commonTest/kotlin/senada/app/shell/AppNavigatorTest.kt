@@ -4,12 +4,42 @@ import androidx.compose.runtime.saveable.SaverScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
+import senada.app.AppLanguage
 import senada.catalog.MoodChip
+import senada.catalog.dailymix.DailyMix
+import senada.model.Track
 
 class AppNavigatorTest {
+    @Test
+    fun restoresTheOpenedDailyMixSnapshotAndReturnsHome() {
+        val mix = DailyMix(
+            date = LocalDate(2026, 11, 30),
+            titleNumber = 1,
+            artists = listOf("Alpha", "Beta", "Gamma", "Delta"),
+            artworkUrl = "cover",
+            tracks = listOf(
+                Track("yt:track:known", "Known", listOf("Alpha"), source = "ytmusic"),
+                Track("yt:track:new", "New", listOf("Beta"), source = "ytmusic"),
+            ),
+        )
+        val navigator = AppNavigator()
+        navigator.openDailyMix(mix)
+        val saved = with(AppNavigator.Saver) { SaverScope { true }.save(navigator) }
+        val restored = assertNotNull(AppNavigator.Saver.restore(assertNotNull(saved)))
+        val route = assertIs<CatalogRoute.DailyMix>(restored.currentCatalogRoute)
+        assertEquals(mix, route.mix)
+        assertEquals("Daily Mix 1", route.label(AppLanguage.English))
+        assertEquals("Mix Harian 1", route.label(AppLanguage.Indonesian))
+        assertTrue(restored.back())
+        assertNull(restored.currentCatalogRoute)
+        assertEquals(AppDestination.Home, restored.destination)
+    }
+
     @Test
     fun restoresLegacySettingsTabAndStatsFlag() {
         val legacy = assertNotNull(AppNavigator.Saver.restore(listOf("Settings", false, null, false)))

@@ -62,6 +62,8 @@ import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.HomeItem
 import senada.catalog.MoodChip
+import senada.catalog.dailymix.DailyMix
+import senada.catalog.dailymix.DailyMixState
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.library.HomeHero
 import senada.library.RecentHomeItem
@@ -101,7 +103,7 @@ private val HomeFavoritesHeartIcon: ImageVector =
 
 /**
  * Tab Beranda v2: hero penuh lebar sampai tepi atas, "Baru diputar ›" dengan kartu Favorit
- * di depan, rekomendasi pribadi "Untuk kamu", chip mood & genre, lalu rak YouTube Music.
+ * di depan, mix harian, rekomendasi pribadi "Untuk kamu", chip mood & genre, lalu rak YouTube Music.
  */
 internal fun LazyListScope.homeTab(
     library: LibraryState,
@@ -110,6 +112,7 @@ internal fun LazyListScope.homeTab(
     recentItems: List<RecentHomeItem>,
     discover: DiscoverUiState,
     homeShelves: HomeShelvesUiState,
+    dailyMixes: DailyMixState,
     screenVisible: Boolean,
     screenWidthDp: Float,
     screenHeightDp: Float,
@@ -119,6 +122,7 @@ internal fun LazyListScope.homeTab(
     onSearch: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
     onOpenMostPlayed: () -> Unit,
+    onOpenDailyMix: (DailyMix) -> Unit,
     onRefreshDiscover: () -> Unit,
     onRefreshHomeShelves: () -> Unit,
     onOpenArtist: (ArtistSummary) -> Unit,
@@ -223,6 +227,7 @@ internal fun LazyListScope.homeTab(
                         }
                     }
                 }
+                dailyMixShelf(dailyMixes, horizontalPadding = HomeContentPadding, onOpen = onOpenDailyMix)
             }
             is HomeSection.Personal -> {
                 discoverSection(
