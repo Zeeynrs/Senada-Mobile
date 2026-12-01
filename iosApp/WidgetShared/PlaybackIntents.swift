@@ -13,7 +13,7 @@ enum WidgetCommandBridge {
 // AudioPlaybackIntent dijalankan di proses aplikasi, tempat handler didaftarkan.
 @available(iOS 17.0, *)
 struct TogglePlaybackIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Putar atau jeda"
+    static let title: LocalizedStringResource = "Play or pause"
 
     func perform() async throws -> some IntentResult {
         await WidgetCommandBridge.perform("toggle")
@@ -23,7 +23,7 @@ struct TogglePlaybackIntent: AudioPlaybackIntent {
 
 @available(iOS 17.0, *)
 struct NextTrackIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Lagu berikutnya"
+    static let title: LocalizedStringResource = "Next song"
 
     func perform() async throws -> some IntentResult {
         await WidgetCommandBridge.perform("next")
@@ -33,7 +33,7 @@ struct NextTrackIntent: AudioPlaybackIntent {
 
 @available(iOS 17.0, *)
 struct PreviousTrackIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Lagu sebelumnya"
+    static let title: LocalizedStringResource = "Previous song"
 
     func perform() async throws -> some IntentResult {
         await WidgetCommandBridge.perform("previous")
