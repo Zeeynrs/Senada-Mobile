@@ -222,7 +222,7 @@ class WordLyricsSourcesTest {
             dispatcher = StandardTestDispatcher(testScheduler)
             addHandler { request ->
                 assertEquals(
-                    "Senada Mobile/1.1.0 (https://github.com/Zeeynrs/Senada-Mobile)",
+                    "Senada Mobile/1.1.1 (https://github.com/Zeeynrs/Senada-Mobile)",
                     request.headers[HttpHeaders.UserAgent],
                 )
                 reply(request)
