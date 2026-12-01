@@ -2,6 +2,10 @@ name: Senada
 options:
   deploymentTarget:
     iOS: "16.0"
+settings:
+  base:
+    CURRENT_PROJECT_VERSION: 5
+    MARKETING_VERSION: 1.1.0
 targets:
   Senada:
     type: application
@@ -13,8 +17,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.zeeynrs.senada
-        CURRENT_PROJECT_VERSION: 5
-        MARKETING_VERSION: 1.1.0
         SWIFT_VERSION: "5.0"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
@@ -46,8 +48,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.zeeynrs.senada.widget
-        CURRENT_PROJECT_VERSION: 5
-        MARKETING_VERSION: 1.1.0
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Widget/Info.plist
