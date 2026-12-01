@@ -10,8 +10,8 @@ struct SenadaNowPlayingWidget: Widget {
         ) { entry in
             NowPlayingView(entry: entry)
         }
-        .configurationDisplayName("Sedang diputar")
-        .description("Lihat lagu dan kontrol pemutaran Senada.")
+        .configurationDisplayName("Now playing")
+        .description("The current song with playback controls")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

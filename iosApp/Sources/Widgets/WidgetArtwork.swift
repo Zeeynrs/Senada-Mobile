@@ -51,26 +51,23 @@ struct WidgetArtwork: Sendable {
     private static func load(_ source: String, cachedTints: [String: UInt32], in container: WidgetContainer)
         async -> Self?
     {
-        guard !Task.isCancelled, let url = URL(string: source) else { return nil }
+        guard !Task.isCancelled, let url = URL(string: source),
+              url.isFileURL || url.scheme?.lowercased() == "https" else { return nil }
         let hash = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
         let filename = "\(hash).jpg"
         if let tint = cachedTints[filename], let file = container.coverFile(named: filename),
            FileManager.default.fileExists(atPath: file.path) {
             return Self(filename: filename, tint: tint, jpeg: nil)
         }
-        switch url.scheme?.lowercased() {
-        case "file":
+        if url.isFileURL {
             return thumbnail(url, filename: filename)
-        case "http", "https":
-            // Unduh ke file sementara agar foto besar tidak memenuhi memori.
-            guard let (file, response) = try? await session.download(from: url) else { return nil }
-            defer { try? FileManager.default.removeItem(at: file) }
-            guard !Task.isCancelled, let response = response as? HTTPURLResponse,
-                  (200..<300).contains(response.statusCode) else { return nil }
-            return thumbnail(file, filename: filename)
-        default:
-            return nil
         }
+        // Unduh ke file sementara agar foto besar tidak memenuhi memori.
+        guard let (file, response) = try? await session.download(from: url) else { return nil }
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard !Task.isCancelled, let response = response as? HTTPURLResponse,
+              (200..<300).contains(response.statusCode) else { return nil }
+        return thumbnail(file, filename: filename)
     }
 
     private static func thumbnail(_ url: URL, filename: String) -> Self? {
