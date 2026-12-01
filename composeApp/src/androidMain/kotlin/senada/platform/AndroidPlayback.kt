@@ -44,6 +44,7 @@ import senada.playback.SampleAudioOutput
 import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioStatus
 import senada.app.AppStrings
+import senada.platform.widget.HomeWidgets
 import senada.resources.Res
 import senada.resources.playback_audio_failed
 
@@ -80,6 +81,7 @@ internal object AndroidPlayback {
                 sessionPlayer.refresh()
             }
         }
+        HomeWidgets.start(context, controller)
         return Components(controller, sessionPlayer, position, audioEffects)
     }
 }

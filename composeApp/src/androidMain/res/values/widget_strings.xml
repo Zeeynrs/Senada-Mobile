@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hanya untuk daftar widget sistem dan keadaan sebelum snapshot pertama; isi widget memakai bahasa aplikasi. -->
+<resources>
+    <string name="widget_app_name" translatable="false">Senada</string>
+    <string name="widget_open_app">Open Senada</string>
+    <string name="widget_now_playing_label">Now playing</string>
+    <string name="widget_now_playing_description">The current song with playback controls</string>
+    <string name="widget_daily_mix_label">Daily mixes</string>
+    <string name="widget_daily_mix_description">Your daily mixes, one tap to play</string>
+</resources>
