@@ -9,8 +9,8 @@ struct SenadaDailyMixWidget: Widget {
         ) { entry in
             DailyMixView(entry: entry)
         }
-        .configurationDisplayName("Mix harian")
-        .description("Buka mix harian dari Senada.")
+        .configurationDisplayName("Daily mixes")
+        .description("Your daily mixes, one tap to play")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
