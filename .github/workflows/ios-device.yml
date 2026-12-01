@@ -5,7 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/ios-device.yml'
-      - 'iosApp/project.yml'
+      - 'iosApp/**'
 
 permissions:
   contents: read
@@ -31,10 +31,12 @@ jobs:
           -archivePath "$RUNNER_TEMP/Senada.xcarchive"
           CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           CODE_SIGNING_ALLOWED=NO archive
-      - name: Verify and package unsigned IPA
+      - name: Verify and package IPA for AltStore
         shell: bash
         run: |
           app="$RUNNER_TEMP/Senada.xcarchive/Products/Applications/Senada.app"
+          widget="$app/PlugIns/SenadaWidget.appex"
+          test -d "$widget"
           plist="$app/Info.plist"
           platform=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist")
           if [[ "$platform" != iPhoneOS ]]; then
@@ -43,13 +45,29 @@ jobs:
           fi
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
           xcrun lipo "$app/$executable" -verify_arch arm64
+          widget_executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$widget/Info.plist")
+          xcrun lipo "$widget/$widget_executable" -verify_arch arm64
+
+          # AltStore membaca App Group dari entitlements yang tertanam di executable.
+          codesign --force --sign - --entitlements iosApp/Widget/SenadaWidget.entitlements "$widget"
+          codesign --force --sign - --entitlements iosApp/Senada.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          for bundle in "$app" "$widget"; do
+            entitlements="$RUNNER_TEMP/$(basename "$bundle").entitlements"
+            codesign --display --entitlements - --xml "$bundle" > "$entitlements"
+            group=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$entitlements")
+            test "$group" = 'group.io.github.zeeynrs.senada'
+          done
 
           package="$RUNNER_TEMP/ipa"
           mkdir -p "$package/Payload"
           ditto "$app" "$package/Payload/Senada.app"
           ditto -c -k --keepParent "$package/Payload" "$package/Senada-unsigned.ipa"
           unzip -tq "$package/Senada-unsigned.ipa"
+          unzip -Z1 "$package/Senada-unsigned.ipa" |
+            grep -Fx "Payload/Senada.app/PlugIns/SenadaWidget.appex/$widget_executable"
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Senada-iPhone-unsigned-${{ github.run_number }}.${{ github.run_attempt }}
           path: ${{ runner.temp }}/ipa/Senada-unsigned.ipa
