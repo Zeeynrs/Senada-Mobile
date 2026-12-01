@@ -18,7 +18,6 @@ struct SenadaApp: App {
         }
         SenadaWidgets.shared.setPublisher(publisher: { json in
             WidgetStore.publish(json)
-            return KotlinUnit()
         })
     }
 
