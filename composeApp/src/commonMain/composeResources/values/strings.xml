@@ -1037,4 +1037,7 @@
     <string name="updater_status_unknown_installed">The installed app version (%1$s) could not be identified.</string>
     <string name="updater_title">App updates</string>
     <string name="updater_verifying">Verifying SHA-256, package ID, and signing certificate…</string>
+    <string name="widget_no_daily_mixes">Play a few songs to get your daily mixes</string>
+    <string name="widget_nothing_playing">Nothing playing yet</string>
+    <string name="widget_open_app">Open Senada</string>
 </resources>

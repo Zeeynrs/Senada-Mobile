@@ -1010,4 +1010,7 @@
     <string name="updater_status_unknown_installed">Versi aplikasi terpasang (%1$s) tidak dikenali.</string>
     <string name="updater_title">Pembaruan aplikasi</string>
     <string name="updater_verifying">Memverifikasi SHA-256, identitas paket, dan sertifikat penandatanganan…</string>
+    <string name="widget_no_daily_mixes">Putar beberapa lagu untuk mendapatkan mix harian</string>
+    <string name="widget_nothing_playing">Belum ada lagu diputar</string>
+    <string name="widget_open_app">Buka Senada</string>
 </resources>

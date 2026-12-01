@@ -46,7 +46,7 @@ import senada.resources.daily_mix_title
 internal fun DailyMix.displayTitle(language: AppLanguage): String =
     AppStrings.get(Res.string.daily_mix_title, language, titleNumber)
 
-private fun DailyMix.subtitle(language: AppLanguage): String {
+internal fun DailyMix.subtitle(language: AppLanguage): String {
     val names = artists.take(3).joinToString()
     return if (artists.size > 3) AppStrings.get(Res.string.daily_mix_artists_more, language, names) else names
 }

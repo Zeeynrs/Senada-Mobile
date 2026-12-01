@@ -13,6 +13,7 @@ import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
@@ -25,6 +26,7 @@ import senada.catalog.dailymix.DailyMixState
 import senada.catalog.dailymix.dailyMixStore
 import senada.library.LibraryRepository
 import senada.library.dailyMixLibrary
+import senada.widget.DailyMixFeed
 
 /** Memuat di latar saat Beranda terlihat dan menyegarkan saat tanggal lokal berganti. */
 @OptIn(ExperimentalTime::class)
@@ -40,6 +42,11 @@ internal fun rememberDailyMixes(
     val latestSaveData by rememberUpdatedState(saveData)
     val repository = remember(library, context) {
         DailyMixRepository(dailyMixStore(context), SenadaSources.discover, library::dailyMixLibrary)
+    }
+
+    // Widget mengikuti mix yang dimuat atau dibuat Beranda; nilai awal kosong bukan hasil muat.
+    LaunchedEffect(repository) {
+        repository.state.drop(1).collect { DailyMixFeed.update(it.mixes) }
     }
 
     LaunchedEffect(repository, homeVisible, saveData, hasListeningSignal) {
