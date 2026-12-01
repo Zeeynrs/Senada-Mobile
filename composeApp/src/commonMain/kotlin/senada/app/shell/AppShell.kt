@@ -206,6 +206,7 @@ internal fun AppShell(
             navigator.openPlaylist(playlistId)
         }
     }
+    WidgetLinkHandler(navigator, actions, playback)
     val profileController = remember(platformContext) { UserProfileController(userProfileStore(platformContext)) }
     val lyricsOffsets = remember(platformContext) { LyricsOffsetController(lyricsOffsetStore(platformContext)) }
     LaunchedEffect(lyricsOffsets) { lyricsOffsets.restore() }
