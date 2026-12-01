@@ -13,6 +13,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import senada.app.SenadaApp
 import senada.app.IncomingMusicLinks
+import senada.widget.WidgetLinkInbox
 
 class MainActivity : ComponentActivity() {
     private var sessionConnection: ListenableFuture<MediaController>? = null
@@ -23,7 +24,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val playback = AndroidPlayback.get(this)
         val library = AndroidLibrary.get(this)
-        if (savedInstanceState == null) receiveSharedText(intent)
+        if (savedInstanceState == null) receiveIntent(intent)
         setContent {
             SenadaApp(playback.controller, library, playback.audioEffects, incomingMusicLinks = sharedLinks.links)
         }
@@ -32,6 +33,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        receiveIntent(intent)
+    }
+
+    private fun receiveIntent(intent: Intent) {
+        // Tautan widget hanya datang lewat intent eksplisit dari widget Senada sendiri.
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(WidgetLinkInbox::offer)
         receiveSharedText(intent)
     }
 

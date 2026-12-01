@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_open_app">Buka Senada</string>
+    <string name="widget_now_playing_label">Sedang diputar</string>
+    <string name="widget_now_playing_description">Lagu yang sedang diputar beserta tombol kontrolnya</string>
+    <string name="widget_daily_mix_label">Mix harian</string>
+    <string name="widget_daily_mix_description">Mix harianmu, sekali ketuk langsung diputar</string>
+</resources>
