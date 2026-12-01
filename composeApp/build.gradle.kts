@@ -76,9 +76,9 @@ android {
         applicationId = "io.github.zeeynrs.senada"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        versionCode = 6
         // Tanpa akhiran -beta, build rilis memakai kanal Stabil. Tambahkan -beta lagi untuk rilis pre-release.
-        versionName = "1.1.0"
+        versionName = "1.1.1"
         ndk.abiFilters += listOf("arm64-v8a", "x86_64")
     }
 
