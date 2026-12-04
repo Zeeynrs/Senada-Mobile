@@ -28,6 +28,7 @@ internal class AudioEffectsStore(private val read: () -> String?, private val wr
                 speed = json.number("speed", defaults.speed).bounded(0.5f, 2f, defaults.speed),
                 pitchLock = json.flag("pitchLock", defaults.pitchLock),
                 loudnessMatch = json.flag("loudnessMatch", defaults.loudnessMatch),
+                skipSilence = json.flag("skipSilence", defaults.skipSilence),
                 customPresets = json["customPresets"]?.jsonArray?.map { it.jsonObject.readPreset() } ?: emptyList(),
             )
         } catch (_: Exception) {
@@ -61,6 +62,7 @@ internal class AudioEffectsStore(private val read: () -> String?, private val wr
             put("speed", settings.speed)
             put("pitchLock", settings.pitchLock)
             put("loudnessMatch", settings.loudnessMatch)
+            put("skipSilence", settings.skipSilence)
             put("customPresets", buildJsonArray {
                 for (preset in settings.customPresets) {
                     add(buildJsonObject {

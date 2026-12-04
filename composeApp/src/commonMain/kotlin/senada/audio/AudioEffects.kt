@@ -22,6 +22,8 @@ internal data class AudioEffects(
     val speed: Float = 1f,
     val pitchLock: Boolean = true,
     val loudnessMatch: Boolean = false,
+    /** Melompati bagian hening; hanya dijalankan pemutar dengan [supportsSkipSilence]. */
+    val skipSilence: Boolean = false,
     val customPresets: List<EqPreset> = emptyList(),
 ) {
     internal fun bounded() = copy(
@@ -111,3 +113,6 @@ internal fun List<Float>.boundedGains(): List<Float> = List(EqPreset.Frequencies
 
 internal fun Float.bounded(min: Float, max: Float, fallback: Float): Float =
     if (isNaN()) fallback else coerceIn(min, max)
+
+/** Media3 di Android bisa melewati bagian hening; AVPlayer di iOS tidak. */
+internal expect val supportsSkipSilence: Boolean

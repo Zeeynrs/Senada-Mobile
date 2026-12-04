@@ -415,6 +415,9 @@
     <string name="autoplay_title">Autoplay</string>
     <string name="autoplay_label">Keep playing similar songs</string>
     <string name="autoplay_desc">When the queue ends, Senada adds songs from the last song&apos;s radio</string>
+    <string name="player_skipped_unavailable">Skipped “%1$s” because it is unavailable.</string>
+    <string name="skip_unavailable_label">Skip unavailable songs</string>
+    <string name="skip_unavailable_desc">Up to 3 in a row. Songs are not skipped when the connection fails.</string>
     <string name="crossfade_title">Crossfade</string>
     <string name="crossfade_label">Blend one song into the next</string>
     <string name="crossfade_desc">The next song fades in before the current one ends</string>
@@ -463,6 +466,8 @@
     <string name="fx_effect_off">Effect off</string>
     <string name="fx_loudness">Match volume</string>
     <string name="fx_loudness_desc">Reduces tracks that are louder on YouTube Music</string>
+    <string name="fx_skip_silence">Skip silence</string>
+    <string name="fx_skip_silence_desc">Jumps over quiet stretches at the start, middle or end of a song</string>
     <string name="fx_reverb">Reverb</string>
     <string name="fx_reverb_desc">Adds room ambience to the track</string>
     <string name="fx_reverb_mix">Mix</string>

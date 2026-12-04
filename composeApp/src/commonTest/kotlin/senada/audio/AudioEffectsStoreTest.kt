@@ -16,6 +16,7 @@ class AudioEffectsStoreTest {
         assertEquals(1f, defaults.speed)
         assertEquals(true, defaults.pitchLock)
         assertEquals(false, defaults.loudnessMatch)
+        assertEquals(false, defaults.skipSilence)
         assertEquals(emptyList(), defaults.customPresets)
         val expected = mapOf(
             "Flat" to listOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -45,6 +46,7 @@ class AudioEffectsStoreTest {
             speed = 1.25f,
             pitchLock = false,
             loudnessMatch = true,
+            skipSilence = true,
             customPresets = listOf(custom),
         )
         assertEquals(AudioEffects(), open().load())
