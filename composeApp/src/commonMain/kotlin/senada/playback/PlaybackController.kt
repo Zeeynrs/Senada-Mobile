@@ -24,6 +24,8 @@ internal data class PlaybackState(
     val problem: String? = null,
     /** Kabar singkat yang bukan kegagalan, misalnya lagu yang dilewati otomatis. */
     val notice: String? = null,
+    /** Lagu serupa sedang dicari untuk melanjutkan antrean yang hampir habis. */
+    val extendingQueue: Boolean = false,
 ) {
     val currentEntry: QueueItem?
         get() = audio.selection?.queueEntryId?.let { id -> queue.entries.firstOrNull { it.id == id } }
@@ -44,9 +46,9 @@ internal data class PlaybackState(
  * kegagalan stream yang sedang diputar dicoba ulang sekali; keduanya melanjutkan dari posisi terakhir.
  *
  * Lagu yang tidak tersedia dilewati otomatis paling banyak [MAX_AUTO_SKIPS] kali berturut-turut; masalah
- * jaringan tidak memajukan antrean, sehingga pengguna bisa mencoba lagi lagu yang sama. Bila [output]
- * adalah [HandoffOutput], lagu berikutnya dimuat lebih awal agar pergantian tanpa jeda, atau memudar
- * silang sesuai pengaturan.
+ * jaringan tidak memajukan antrean, sehingga pengguna bisa mencoba lagi lagu yang sama. Saat lagu terakhir
+ * diputar, [radioFor] boleh menambahkan lagu serupa. Bila [output] adalah [HandoffOutput], lagu berikutnya
+ * dimuat lebih awal agar pergantian tanpa jeda, atau memudar silang sesuai pengaturan.
  */
 internal class PlaybackController(
     private val output: SampleAudioOutput,
@@ -54,6 +56,7 @@ internal class PlaybackController(
     private val tickMs: Long = 250,
     private val now: () -> Long = ::epochMillis,
     initialSettings: PlaybackSettings = PlaybackSettings(),
+    private val radioFor: (suspend (Track) -> List<Track>)? = null,
     private val selectionFor: suspend (QueueItem) -> SampleAudioSelection,
 ) {
     private val mutableSettings = MutableStateFlow(initialSettings)
@@ -90,6 +93,11 @@ internal class PlaybackController(
     /** Jumlah lagu tidak tersedia yang dilewati berturut-turut tanpa pemutaran sehat di antaranya. */
     private var autoSkips = 0
 
+    private var radio: Job? = null
+
+    /** Lagu terakhir yang dipakai sebagai benih radio, supaya radio yang kosong tidak diminta berulang. */
+    private var radioSeedId: String? = null
+
     private var transitionWatch: Job? = null
     private var watchedSelection: SampleAudioSelection? = null
     private var preloadedEntryId: Long? = null
@@ -111,6 +119,7 @@ internal class PlaybackController(
         if (next.normalizeVolume != previous.normalizeVolume) {
             player.state.selection?.let { (output as? HandoffOutput)?.setGain(gainOf(it)) }
         }
+        if (next.autoplay && !previous.autoplay) radioSeedId = null
         onSettingsChanged?.invoke(next)
         restartTransitionWatch()
         publish()
@@ -292,6 +301,22 @@ internal class PlaybackController(
         if (audio.status == SampleAudioStatus.Failed) start(entry, resumeAtMs = audio.positionMs)
     }
 
+    /**
+     * Radio dari [track]: lagu itu ditambahkan ke antrean dan diputar segera, lalu lagu serupa dari radio
+     * YouTube Music menyusul di belakangnya. Gagal mencari radio tidak menghentikan lagu.
+     */
+    fun startRadio(track: Track) {
+        val radioSource = radioFor ?: return
+        clearSkipState()
+        // Radio diputar berurutan; mode acak akan menyebar lagu serupa di antara antrean lama.
+        queue = queue.withShuffle(false, player.state.selection?.queueEntryId)
+            .append(track, player.state.selection?.queueEntryId)
+        val seedEntry = queue.entries.last()
+        radioSeedId = track.id
+        extendWith(seedEntry.id) { radioSource(track) }
+        start(seedEntry)
+    }
+
     /** Seperti pemutar musik umumnya: setelah 3 detik, kembali ke awal lagu yang sama. */
     fun previous() {
         clearSkipState()
@@ -395,6 +420,51 @@ internal class PlaybackController(
         // Pesan kegagalan milik entri yang dilewati, bukan entri berikutnya.
         start(next, keepNotice = true)
         return true
+    }
+
+    /** Saat entri terakhir dipilih, tambahkan lagu serupa sekali per lagu benih. */
+    private fun maybeExtendQueue() {
+        val radioSource = radioFor ?: return
+        if (!mutableSettings.value.autoplay || radio?.isActive == true) return
+        if (queue.repeatMode != RepeatMode.Off) return
+        val currentId = player.state.selection?.queueEntryId ?: return
+        if (queue.adjacentTo(currentId, 1) != null) return
+        val seed = entry(currentId)?.track ?: return
+        if (seed.id == radioSeedId) return
+        radioSeedId = seed.id
+        extendWith(currentId) { radioSource(seed) }
+    }
+
+    private fun extendWith(anchorEntryId: Long, tracks: suspend () -> List<Track>) {
+        radio?.cancel()
+        radio = scope.launch {
+            publish()
+            val found = try {
+                tracks()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+            radio = null
+            val known = queue.entries.mapTo(mutableSetOf()) { it.track.id }
+            val fresh = found.filter { known.add(it.id) }.take(RADIO_BATCH)
+            if (fresh.isEmpty() || entry(anchorEntryId) == null) {
+                publish()
+                return@launch
+            }
+            val wasAtEnd = player.state.status == SampleAudioStatus.Ended && preparing?.isActive != true
+            fresh.forEach { queue = queue.append(it, player.state.selection?.queueEntryId) }
+            // Antrean sudah habis sebelum radio tiba: lanjutkan ke lagu radio pertama.
+            if (wasAtEnd && !resumeAfterTrackEnd) {
+                queue.afterEnd(player.state.selection?.queueEntryId)?.let {
+                    start(it)
+                    return@launch
+                }
+            }
+            prefetchNext()
+            publish()
+        }
     }
 
     /** Menyiapkan alamat entri setelah lagu yang dipilih, sekali per entri. */
@@ -547,6 +617,7 @@ internal class PlaybackController(
             audio,
             problem?.takeIf { audio.status == SampleAudioStatus.Failed },
             notice,
+            extendingQueue = radio?.isActive == true,
         )
         mutableState.value = current
 
@@ -558,6 +629,7 @@ internal class PlaybackController(
         }
         updateTicker(current.audio)
         updateTransitionWatch(current.audio)
+        maybeExtendQueue()
     }
 
     /** Posisi hanya dibaca berkala saat layar terlihat atau audio sedang dimuat. */
@@ -592,5 +664,6 @@ internal class PlaybackController(
         /** Lagu berikutnya dimuat diam-diam sejak sisa waktu lagu ini sebanyak ini. */
         const val PRELOAD_LEAD_MS = 20_000L
         const val WATCH_STEP_MS = 1_000L
+        const val RADIO_BATCH = 25
     }
 }

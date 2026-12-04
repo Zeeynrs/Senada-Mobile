@@ -10,6 +10,7 @@ internal sealed interface PlaySource {
     data object MostPlayed : PlaySource
     data class Artist(val name: String) : PlaySource
     data class Album(val title: String) : PlaySource
+    data class Radio(val title: String) : PlaySource
 }
 
 internal fun PlaySource?.label(): String? = when (this) {
@@ -20,6 +21,7 @@ internal fun PlaySource?.label(): String? = when (this) {
     PlaySource.MostPlayed -> "Dari Paling sering diputar"
     is PlaySource.Artist -> "Dari artis $name"
     is PlaySource.Album -> "Dari album $title"
+    is PlaySource.Radio -> "Radio $title"
     null -> null
 }
 

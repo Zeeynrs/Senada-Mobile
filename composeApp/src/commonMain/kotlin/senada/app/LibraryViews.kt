@@ -66,6 +66,7 @@ import senada.app.tabs.saveCatalogPlaylist
 import senada.app.theme.SenadaPalette
 import senada.catalog.artistChoicesFor
 import senada.catalog.canOpenArtist
+import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.library.LibraryRepository
 import senada.library.Playlist
@@ -248,6 +249,14 @@ internal class LibraryActions(
         playShuffled(tracks, PlaySource.Imported)
     }
 
+    fun canStartRadio(track: Track) = track.source == YOUTUBE_MUSIC_SOURCE
+
+    /** Memutar [track] lalu lagu serupa dari radio YouTube Music. */
+    fun startRadio(track: Track) {
+        PlaySourceState.current.value = PlaySource.Radio(track.title)
+        playback.startRadio(track)
+    }
+
     /** Menambahkan semua lagu ke akhir antrean lalu memutar mulai dari indeks [startIndex]. */
     fun playAll(
         tracks: List<Track>,
@@ -354,6 +363,16 @@ internal fun TrackMenu(
                 },
                 modifier = Modifier.minTouchTarget(),
             )
+            if (actions.canStartRadio(track)) {
+                DropdownMenuItem(
+                    text = { Text("Putar radio lagu ini") },
+                    onClick = {
+                        open = false
+                        actions.startRadio(track)
+                    },
+                    modifier = Modifier.minTouchTarget(),
+                )
+            }
             DropdownMenuItem(text = { Text(if (favorite) "Hapus dari favorit" else "Tambah ke favorit") }, onClick = {
                 open = false
                 actions.toggleFavorite(track)

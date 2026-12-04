@@ -96,6 +96,87 @@ class PlaybackPolicyTest {
     }
 
     @Test
+    fun theLastSongPullsInSimilarSongsFromRadio() = runTest {
+        val seeds = mutableListOf<String>()
+        val playback = PlaybackController(
+            output,
+            backgroundScope,
+            radioFor = { seed ->
+                seeds += seed.title
+                listOf(seed, track("r1"), track("r2"))
+            },
+        ) { entry -> selection(entry) }
+        listOf("a", "b").forEach { playback.add(track(it)) }
+        playback.resume()
+        runCurrent()
+        assertTrue(seeds.isEmpty())
+
+        playback.next()
+        runCurrent()
+        assertEquals(listOf("b"), seeds)
+        assertEquals(listOf("a", "b", "r1", "r2"), playback.state.value.queue.entries.map { it.track.title })
+
+        // Lagu benih yang sama tidak meminta radio lagi.
+        playback.previous()
+        playback.next()
+        runCurrent()
+        assertEquals(listOf("b"), seeds)
+    }
+
+    @Test
+    fun radioThatArrivesAfterTheQueueEndedContinuesPlaying() = runTest {
+        val radio = CompletableDeferred<List<Track>>()
+        val playback = PlaybackController(output, backgroundScope, radioFor = { radio.await() }) { entry -> selection(entry) }
+        playback.add(track("a"))
+        playback.resume()
+        runCurrent()
+        assertTrue(playback.state.value.extendingQueue)
+
+        output.status = SampleAudioStatus.Ended
+        output.emitEvent()
+        runCurrent()
+        radio.complete(listOf(track("r1")))
+        runCurrent()
+
+        assertEquals("r1", playback.selectedTitle)
+        assertEquals(SampleAudioStatus.Playing, playback.state.value.audio.status)
+    }
+
+    @Test
+    fun autoplayCanBeTurnedOff() = runTest {
+        var asked = false
+        val playback = PlaybackController(
+            output,
+            backgroundScope,
+            initialSettings = PlaybackSettings(autoplay = false),
+            radioFor = { asked = true; emptyList() },
+        ) { entry -> selection(entry) }
+        playback.add(track("a"))
+        playback.resume()
+        runCurrent()
+
+        assertEquals(false, asked)
+    }
+
+    @Test
+    fun startRadioPlaysTheSeedThenAppendsSimilarSongsInOrder() = runTest {
+        val playback = PlaybackController(
+            output,
+            backgroundScope,
+            radioFor = { seed -> listOf(seed, track("r1"), track("r2")) },
+        ) { entry -> selection(entry) }
+        playback.add(track("lama"))
+        playback.setShuffleEnabled(true)
+
+        playback.startRadio(track("benih"))
+        runCurrent()
+
+        assertEquals("benih", playback.selectedTitle)
+        assertEquals(false, playback.state.value.queue.shuffleEnabled)
+        assertEquals(listOf("lama", "benih", "r1", "r2"), playback.state.value.queue.playOrder.map { it.track.title })
+    }
+
+    @Test
     fun loudnessGainFollowsTheSetting() = runTest {
         val playback = PlaybackController(output, backgroundScope) { entry -> selection(entry, gain = 0.5f) }
         listOf("a", "b").forEach { playback.add(track(it)) }

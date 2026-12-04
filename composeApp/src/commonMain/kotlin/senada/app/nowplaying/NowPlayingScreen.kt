@@ -43,10 +43,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -242,6 +244,17 @@ internal fun NowPlayingScreen(
                                             onRemoveFromQueue = { playback.remove(entry.id) },
                                         )
                                     }
+                                }
+                            }
+                            if (state.extendingQueue) {
+                                item("queue-radio") {
+                                    Text(
+                                        "Mencari lagu serupa…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            .semantics { liveRegion = LiveRegionMode.Polite },
+                                    )
                                 }
                             }
                         }

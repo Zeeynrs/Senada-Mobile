@@ -28,11 +28,16 @@ import senada.playback.PlaybackController
 import senada.playback.crossfadeChoices
 import senada.playback.playbackSpeeds
 
-/** Kartu Pemutaran di tab Pengaturan: lompatan, kenyaringan, crossfade, dan kecepatan. */
+/** Kartu Pemutaran di tab Pengaturan: radio otomatis, lompatan, kenyaringan, crossfade, dan kecepatan. */
 @Composable
 internal fun PlaybackSection(playback: PlaybackController) {
     val settings by playback.settings.collectAsState()
     SettingsCard("Pemutaran") {
+        SettingSwitch(
+            title = "Putar otomatis lagu serupa",
+            description = "Saat antrean habis, lanjutkan dengan radio dari lagu terakhir.",
+            checked = settings.autoplay,
+        ) { enabled -> playback.updateSettings { it.copy(autoplay = enabled) } }
         SettingSwitch(
             title = "Lewati lagu yang tidak tersedia",
             description = "Paling banyak 3 lagu berturut-turut. Saat koneksi bermasalah, lagu tidak dilewati.",

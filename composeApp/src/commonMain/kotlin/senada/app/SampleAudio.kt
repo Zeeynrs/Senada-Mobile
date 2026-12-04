@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import senada.catalog.DemoCatalog
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
+import senada.catalog.youtube.videoIdOf
 import senada.local.LOCAL_FILE_SOURCE
 import senada.local.LocalAudioException
 import senada.local.LocalAudioFiles
@@ -108,11 +109,19 @@ internal fun createPlaybackController(
         output,
         MainScope(),
         initialSettings = settingsStore.load(),
+        radioFor = ::radioTracks,
     ) { entry -> queueAudioSelection(entry, saveData, localFiles) }
         .apply {
             onSettingsChanged = settingsStore::save
             persistQueue(queueStore)
         }
+}
+
+/** Lagu serupa dari radio YouTube Music; lagu dari sumber lain tidak punya radio. */
+private suspend fun radioTracks(seed: Track): List<Track> {
+    if (seed.source != YOUTUBE_MUSIC_SOURCE) return emptyList()
+    val videoId = videoIdOf(seed) ?: return emptyList()
+    return SenadaSources.discover.radio(videoId).map { it.track }
 }
 
 internal expect fun playbackSettingsStore(context: PlatformContext): PlaybackSettingsStore

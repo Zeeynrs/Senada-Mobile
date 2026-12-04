@@ -10,7 +10,7 @@ class PlaybackSettingsTest {
         var saved: String? = null
         val store = PlaybackSettingsStore({ saved }, { saved = it })
         val settings = PlaybackSettings(
-            skipUnavailable = false, normalizeVolume = false,
+            autoplay = false, skipUnavailable = false, normalizeVolume = false,
             crossfadeSeconds = 6, speed = 1.25f, skipSilence = true,
         )
 
