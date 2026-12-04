@@ -11,3 +11,6 @@ internal actual fun artworkCacheDirectory(context: PlatformContext): Path {
     val cacheDir = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String
     return cacheDir.toPath() / ARTWORK_CACHE_DIRECTORY
 }
+
+/** AVPlayer tidak menyimpan cache audio yang bisa dipakai ulang; lagu offline memakai Unduh. */
+internal actual fun audioCacheControl(context: PlatformContext): AudioCacheControl? = null

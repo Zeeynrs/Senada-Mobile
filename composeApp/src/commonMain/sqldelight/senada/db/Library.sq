@@ -84,14 +84,15 @@ upsertTrack:
 INSERT OR REPLACE INTO track(id, title, artists, duration_ms, artwork_url, source)
 VALUES (?, ?, ?, ?, ?, ?);
 
--- Lagu yang tidak lagi dirujuk favorit, playlist, riwayat, hitungan putar, atau file impor.
+-- Lagu yang tidak lagi dirujuk favorit, playlist, riwayat, hitungan putar, file impor, atau unduhan.
 deleteUnusedTracks:
 DELETE FROM track
 WHERE id NOT IN (SELECT track_id FROM favorite)
   AND id NOT IN (SELECT track_id FROM playlist_item)
   AND id NOT IN (SELECT track_id FROM history)
   AND id NOT IN (SELECT track_id FROM play_event)
-  AND id NOT IN (SELECT track_id FROM imported_track);
+  AND id NOT IN (SELECT track_id FROM imported_track)
+  AND id NOT IN (SELECT track_id FROM download);
 
 -- ID lagu lokal yang masih dirujuk favorit, playlist, riwayat, atau hitungan putar.
 localTrackIds:

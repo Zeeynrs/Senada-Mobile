@@ -51,9 +51,11 @@ internal fun TrackRow(
         track.artists.joinToString().takeIf { it.isNotEmpty() },
         track.durationMs?.let(::playbackTime),
     ).joinToString(" · ")
+    val downloadLabel = downloadAccessibilityLabel(track)
     val accessibilityLabel = buildString {
         if (trackNumber != null) append("$trackNumber. ")
         append(trackAccessibilityLabel(track, favorite))
+        if (downloadLabel != null) append(", $downloadLabel")
         if (playing) append(", Sedang diputar")
     }
     AdaptiveRow(
@@ -128,11 +130,12 @@ internal fun TrackRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (favorite || metadata.isNotEmpty()) {
+                    if (favorite || metadata.isNotEmpty() || downloadLabel != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
+                            DownloadBadge(track)
                             if (favorite) {
                                 Icon(
                                     imageVector = SenadaIcons.HeartFilled,

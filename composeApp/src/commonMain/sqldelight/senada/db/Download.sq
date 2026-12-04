@@ -1,0 +1,39 @@
+-- Lagu YouTube Music yang diunduh ke penyimpanan aplikasi. Hanya nama file yang disimpan, karena folder
+-- aplikasi iOS bisa berpindah saat aplikasi diperbarui. Tidak ikut backup library.
+CREATE TABLE download (
+    track_id TEXT NOT NULL PRIMARY KEY,
+    file_name TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    -- Kenyaringan relatif terhadap -14 LUFS, untuk normalisasi volume saat offline.
+    loudness_db REAL,
+    downloaded_at INTEGER NOT NULL
+);
+
+CREATE INDEX download_downloaded_at ON download(downloaded_at);
+
+recordDownload:
+INSERT OR REPLACE INTO download(track_id, file_name, size_bytes, loudness_db, downloaded_at)
+VALUES (?, ?, ?, ?, ?);
+
+removeDownload:
+DELETE FROM download WHERE track_id = ?;
+
+removeAllDownloads:
+DELETE FROM download;
+
+downloadOf:
+SELECT file_name, loudness_db FROM download WHERE track_id = ?;
+
+downloadedIds:
+SELECT track_id FROM download;
+
+downloadFileNames:
+SELECT file_name FROM download;
+
+downloadedTracks:
+SELECT track.*
+FROM download JOIN track ON track.id = download.track_id
+ORDER BY download.downloaded_at DESC, download.rowid DESC;
+
+downloadSummary:
+SELECT count(*) AS count, coalesce(sum(size_bytes), 0) AS size FROM download;

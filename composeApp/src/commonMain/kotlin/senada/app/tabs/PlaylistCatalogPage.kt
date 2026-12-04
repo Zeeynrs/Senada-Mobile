@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import senada.app.AdaptiveRow
 import senada.app.CollectionCover
 import senada.app.CollectionHeader
+import senada.app.DownloadAllButton
 import senada.app.CollectionKind
 import senada.app.CollectionMenuAction
 import senada.app.LibraryActions
@@ -191,6 +192,7 @@ internal fun LazyListScope.playlistDetailScreen(
             onShuffle = { actions.playShuffled(tracks, PlaySource.Playlist(displayTitle)) },
             backLabel = previousLabel,
             onBack = onBack,
+            download = { DownloadAllButton(tracks, actions) },
             footer = {
                 if (isMix) {
                     Text(

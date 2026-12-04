@@ -15,6 +15,8 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val builder = MediaSession.Builder(this, AndroidPlayback.get(this).sessionPlayer)
+        // Tombol media bisa memulai lagu tanpa membuka layar; library menyiapkan unduhan untuk diputar offline.
+        AndroidLibrary.get(this)
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             builder.setSessionActivity(
                 PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),

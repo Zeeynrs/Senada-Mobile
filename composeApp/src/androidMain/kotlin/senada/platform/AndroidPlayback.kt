@@ -17,7 +17,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
@@ -121,6 +128,29 @@ private class AndroidAudioFocus(context: Context, private val controller: Playba
     }
 }
 
+/** Cache audio stream bersama kedua pemutar; hanya satu SimpleCache boleh membuka foldernya. */
+@OptIn(UnstableApi::class)
+internal object AndroidAudioCache {
+    private const val MAX_BYTES = 512L * 1024 * 1024
+    private var cache: SimpleCache? = null
+
+    fun get(context: Context): SimpleCache = cache ?: SimpleCache(
+        File(context.applicationContext.cacheDir, "audio-cache"),
+        LeastRecentlyUsedCacheEvictor(MAX_BYTES),
+        StandaloneDatabaseProvider(context.applicationContext),
+    ).also { cache = it }
+
+    fun size(context: Context): Long = get(context).cacheSpace
+
+    fun clear(context: Context) {
+        val cache = get(context)
+        for (key in cache.keys.toList()) {
+            // Bagian yang sedang dibaca pemutar tetap ada sampai dilepas.
+            runCatching { cache.removeResource(key) }
+        }
+    }
+}
+
 private class AndroidQueueStore(context: Context) : QueueStore {
     private val file = AtomicFile(File(context.filesDir, "playback-queue.json"))
 
@@ -140,7 +170,17 @@ private class AndroidQueueStore(context: Context) : QueueStore {
 
 @OptIn(UnstableApi::class)
 private class ExoAudioOutput(context: Context) : SampleAudioOutput {
+    // Stream HTTPS lewat cache; file lokal dibaca langsung tanpa disalin ke cache.
+    private val dataSource = DefaultDataSource.Factory(
+        context,
+        CacheDataSource.Factory()
+            .setCache(AndroidAudioCache.get(context))
+            .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory())
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
+    )
+
     private val player = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

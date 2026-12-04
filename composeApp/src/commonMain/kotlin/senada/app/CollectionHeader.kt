@@ -293,6 +293,7 @@ internal fun CollectionHeader(
     onBack: (() -> Unit)? = null,
     chips: (@Composable () -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    download: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -341,6 +342,7 @@ internal fun CollectionHeader(
             onPlay = onPlay,
             onShuffle = onShuffle,
         )
+        download?.invoke()
         if (chips != null) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

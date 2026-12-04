@@ -68,6 +68,9 @@ import senada.catalog.artistChoicesFor
 import senada.catalog.canOpenArtist
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
 import senada.catalog.youtube.resizeGoogleArtwork
+import senada.download.DownloadManager
+import senada.download.SenadaDownloads
+import senada.library.downloadedTracks
 import senada.library.LibraryRepository
 import senada.library.Playlist
 import senada.library.PlaylistImporter
@@ -257,6 +260,38 @@ internal class LibraryActions(
         playback.startRadio(track)
     }
 
+    val downloads: DownloadManager? get() = SenadaDownloads.manager
+
+    fun download(tracks: List<Track>) {
+        downloads?.download(tracks)
+    }
+
+    fun downloadAllFavorites() {
+        scope.launch { download(library.allFavorites()) }
+    }
+
+    fun downloadPlaylist(playlistId: String) {
+        scope.launch {
+            val playlist = library.playlist(playlistId).first() ?: return@launch
+            download(playlist.entries.map { it.track })
+        }
+    }
+
+    fun deleteDownload(track: Track) {
+        val manager = downloads ?: return
+        scope.launch { runCatching { manager.delete(listOf(track.id)) } }
+    }
+
+    fun downloadedTracks(): Flow<List<Track>> = library.downloadedTracks()
+
+    fun playDownloads(tracks: List<Track>, startIndex: Int? = null) {
+        playAll(tracks, PlaySource.Downloads, startIndex = startIndex ?: 0, resetShuffle = startIndex == null)
+    }
+
+    fun shuffleDownloads(tracks: List<Track>) {
+        playShuffled(tracks, PlaySource.Downloads)
+    }
+
     /** Menambahkan semua lagu ke akhir antrean lalu memutar mulai dari indeks [startIndex]. */
     fun playAll(
         tracks: List<Track>,
@@ -373,6 +408,7 @@ internal fun TrackMenu(
                     modifier = Modifier.minTouchTarget(),
                 )
             }
+            DownloadMenuItem(track, actions) { open = false }
             DropdownMenuItem(text = { Text(if (favorite) "Hapus dari favorit" else "Tambah ke favorit") }, onClick = {
                 open = false
                 actions.toggleFavorite(track)
@@ -538,6 +574,14 @@ internal fun LazyListScope.favoritesTab(
             canPlay = library.favoriteTotal > 0,
             onPlay = { actions.playAllFavorites() },
             onShuffle = { actions.shuffleFavorites() },
+            download = {
+                DownloadAllButton(
+                    favorites,
+                    actions,
+                    complete = favorites.size == library.favoriteTotal,
+                    onDownloadAll = actions::downloadAllFavorites,
+                )
+            },
         )
     }
     if (library.favoriteTotal == 0) {
@@ -1030,6 +1074,14 @@ private fun PlaylistHeader(
         onShuffle = { actions.shufflePlaylist(playlist.id) },
         backLabel = "semua playlist",
         onBack = onClose,
+        download = {
+            DownloadAllButton(
+                playlist.entries.map { it.track },
+                actions,
+                complete = playlist.entries.size == playlist.entryCount,
+                onDownloadAll = { actions.downloadPlaylist(playlist.id) },
+            )
+        },
         chips = {
             FilterChip(
                 selected = reordering,

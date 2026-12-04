@@ -70,11 +70,13 @@ class YouTubeMusicParsingTest {
     }
 
     @Test
-    fun playerResponseCarriesLoudness() {
+    fun playerResponseCarriesLoudnessCacheKeyAndSize() {
         val audio = parsePlayer(json(PLAYER_OK), 0)
 
         // -8,48 LKFS terhadap acuan -14 LUFS: 5,52 dB lebih keras.
         assertEquals(5.52, audio.loudnessDb!!, 0.001)
+        assertEquals("140", audio.cacheKey)
+        assertEquals(3_447_410L, audio.contentLength)
     }
 
     @Test

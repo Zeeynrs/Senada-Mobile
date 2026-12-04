@@ -42,6 +42,8 @@ internal object SenadaIcons {
     val ChevronDown = stroke("ChevronDown", "M6 9l6 6 6-6")
     val ChevronLeft = stroke("ChevronLeft", "M15 6l-6 6 6 6")
     val ChevronRight = stroke("ChevronRight", "M9 6l6 6-6 6")
+    val Download = stroke("Download", "M12 4v11", "M7 10l5 5 5-5", "M5 20h14")
+    val Downloaded = stroke("Downloaded", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z", "M8 12.5l2.7 2.7L16 9.8")
     val Clock = stroke("Clock", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z", "M12 7v5l3.5 2")
     val Import = stroke(
         "Import",

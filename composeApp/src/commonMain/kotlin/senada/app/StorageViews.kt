@@ -49,6 +49,48 @@ internal const val ARTWORK_CACHE_DIRECTORY = "coil3_disk_cache"
 
 internal expect fun artworkCacheDirectory(context: PlatformContext): Path
 
+/** Cache audio stream; null bila pemutar platform tidak menyimpan cache sendiri. */
+internal interface AudioCacheControl {
+    fun sizeBytes(): Long
+    fun clear()
+}
+
+internal expect fun audioCacheControl(context: PlatformContext): AudioCacheControl?
+
+@Composable
+private fun AudioCacheControls(cache: AudioCacheControl) {
+    val scope = rememberCoroutineScope()
+    var size by remember(cache) { mutableStateOf<Long?>(null) }
+    var clearing by remember(cache) { mutableStateOf(false) }
+    LaunchedEffect(cache) { size = withContext(Dispatchers.IO) { runCatching { cache.sizeBytes() }.getOrNull() } }
+    Text(
+        size?.let { "Cache audio: ${formatSize(it)} dari maksimal 512 MB" } ?: "Menghitung ukuran cache audio…",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        "Lagu yang baru diputar disimpan sementara agar diputar ulang tanpa mengunduh lagi. Yang paling lama " +
+            "tidak diputar dihapus otomatis. Untuk didengar offline, pakai Unduh.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(
+        enabled = !clearing && (size ?: 0) > 0,
+        shape = CircleShape,
+        modifier = Modifier.minTouchTarget(),
+        onClick = {
+            clearing = true
+            scope.launch {
+                size = withContext(Dispatchers.IO + NonCancellable) {
+                    runCatching { cache.clear() }
+                    runCatching { cache.sizeBytes() }.getOrNull()
+                }
+                clearing = false
+            }
+        },
+    ) { Text(if (clearing) "Menghapus…" else "Hapus cache audio") }
+}
+
 private val storageCacheLock = Mutex()
 
 @Composable
@@ -115,6 +157,12 @@ internal fun StorageSection(playback: PlaybackController, library: LibraryReposi
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
+        remember(context) { audioCacheControl(context) }?.let { cache ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            AudioCacheControls(cache)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        DownloadStorageControls(library)
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         val importedAudio = remember(context) { importedAudioStorage(context) }
         ImportedAudioStorageControls(importedAudio, playback, library)

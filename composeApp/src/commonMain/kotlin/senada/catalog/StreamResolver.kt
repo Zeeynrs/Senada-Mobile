@@ -9,6 +9,10 @@ data class ResolvedAudio(
     val mimeType: String? = null,
     /** Kenyaringan relatif terhadap acuan -14 LUFS; positif berarti lebih keras. */
     val loudnessDb: Double? = null,
+    /** Kunci tetap untuk cache audio: alamat stream berganti, isi formatnya tidak. */
+    val cacheKey: String? = null,
+    /** Ukuran file audio dalam byte, bila diketahui. */
+    val contentLength: Long? = null,
 )
 
 interface StreamResolver {

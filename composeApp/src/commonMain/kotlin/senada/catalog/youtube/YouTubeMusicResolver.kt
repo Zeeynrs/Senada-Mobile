@@ -18,7 +18,8 @@ internal class YouTubeMusicResolver(
 ) : StreamResolver {
     override suspend fun resolve(track: Track, saveData: Boolean): ResolvedAudio {
         val videoId = videoIdOf(track) ?: throw CatalogException(Kind.Unavailable, "Not a YouTube track: ${track.id}")
-        return parsePlayer(innertube.player(videoId), now(), saveData)
+        val audio = parsePlayer(innertube.player(videoId), now(), saveData)
+        return audio.copy(cacheKey = audio.cacheKey?.let { "yt:$videoId:$it" })
     }
 }
 
@@ -46,6 +47,8 @@ internal fun parsePlayer(response: JsonObject, nowMs: Long, saveData: Boolean = 
         mimeType = "audio/mp4",
         expiresAtEpochMs = expiresInSeconds?.let { nowMs + it * 1_000 },
         loudnessDb = loudnessOf(response, format),
+        cacheKey = format.at("itag")?.let { (it as? JsonPrimitive)?.content },
+        contentLength = format.string("contentLength")?.toLongOrNull(),
     )
 }
 

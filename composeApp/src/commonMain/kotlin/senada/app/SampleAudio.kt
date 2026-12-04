@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import senada.catalog.DemoCatalog
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
 import senada.catalog.youtube.videoIdOf
+import senada.download.SenadaDownloads
 import senada.local.LOCAL_FILE_SOURCE
 import senada.local.LocalAudioException
 import senada.local.LocalAudioFiles
@@ -67,7 +68,16 @@ internal suspend fun queueAudioSelection(
     saveData: suspend () -> Boolean = { false },
     localFiles: LocalAudioFiles,
 ): SampleAudioSelection = when (entry.track.source) {
-    YOUTUBE_MUSIC_SOURCE -> {
+    YOUTUBE_MUSIC_SOURCE -> SenadaDownloads.manager?.playable(entry.track)?.let { downloaded ->
+        // Unduhan diputar langsung dari ponsel, juga saat offline.
+        SampleAudioSelection(
+            entry.track.title,
+            SampleAudioSource.Local,
+            downloaded.uri,
+            entry.id,
+            gain = gainForLoudness(downloaded.loudnessDb),
+        )
+    } ?: run {
         val audio = SenadaSources.streams.resolve(entry.track, saveData())
         SampleAudioSelection(
             entry.track.title,
@@ -76,6 +86,7 @@ internal suspend fun queueAudioSelection(
             entry.id,
             expiresAtEpochMs = audio.expiresAtEpochMs,
             gain = gainForLoudness(audio.loudnessDb),
+            cacheKey = audio.cacheKey,
         )
     }
     LOCAL_FILE_SOURCE -> {

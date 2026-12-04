@@ -1,0 +1,10 @@
+-- Versi 6 → 7: lagu YouTube Music yang diunduh untuk didengar offline.
+CREATE TABLE download (
+    track_id TEXT NOT NULL PRIMARY KEY,
+    file_name TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    loudness_db REAL,
+    downloaded_at INTEGER NOT NULL
+);
+
+CREATE INDEX download_downloaded_at ON download(downloaded_at);

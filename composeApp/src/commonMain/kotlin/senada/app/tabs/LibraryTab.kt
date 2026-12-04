@@ -38,6 +38,7 @@ import senada.app.LibraryState
 import senada.app.TrackMenu
 import senada.app.TrackRow
 import senada.app.collectionMeta
+import senada.app.downloadsTab
 import senada.app.favoritesTab
 import senada.app.historyTab
 import senada.app.minTouchTarget
@@ -54,9 +55,10 @@ internal enum class LibraryFilter(val label: String) {
     Playlists("Playlist"),
     History("Riwayat"),
     Imported("File impor"),
+    Downloads("Unduhan"),
 }
 
-/** Tab Library: satu halaman dengan chip filter Favorit, Playlist, Riwayat, dan File impor. */
+/** Tab Library: satu halaman dengan chip filter Favorit, Playlist, Riwayat, File impor, dan Unduhan. */
 internal fun LazyListScope.libraryTab(
     section: LibraryFilter,
     onSection: (LibraryFilter) -> Unit,
@@ -94,6 +96,7 @@ internal fun LazyListScope.libraryTab(
         )
         LibraryFilter.History -> historyTab(library, actions, onOpenSearch)
         LibraryFilter.Imported -> importedTracksTab(library, actions)
+        LibraryFilter.Downloads -> downloadsTab(library, actions)
     }
 }
 

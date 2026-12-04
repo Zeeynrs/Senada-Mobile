@@ -60,6 +60,7 @@ import kotlinx.coroutines.CancellationException
 import senada.app.AdaptiveRow
 import senada.app.CollectionCover
 import senada.app.CollectionHeader
+import senada.app.DownloadAllButton
 import senada.app.CollectionKind
 import senada.app.CollectionMenuAction
 import senada.app.LibraryActions
@@ -942,6 +943,7 @@ private fun LazyListScope.albumDetailScreen(
             onShuffle = { actions.playShuffled(tracks, PlaySource.Album(displayTitle)) },
             backLabel = previousLabel,
             onBack = onBack,
+            download = { DownloadAllButton(tracks, actions) },
         )
     }
 
