@@ -812,10 +812,16 @@ def check_large_font_accessibility() -> None:
         ("Impor backup", "text"),
         ("Putar lokal", "text"),
         ("Putar HTTPS", "text"),
+        # Kartu Pemutaran; Lewati bagian senyap hanya ada di Android.
+        ("Putar otomatis lagu serupa", "text"),
+        ("Samakan volume lagu", "text"),
+        ("Lewati bagian senyap", "text"),
+        ("Hapus semua unduhan", "text"),
     ]
     accent_targets = [(label, "content-desc") for label in accent_labels]
+    # Kartu Pemutaran dan Penyimpanan memanjangkan halaman pada skala font 200%.
     settings_found = collect_while_scrolling(
-        settings_targets + accent_targets, scrolls=7, save_first="07-settings-ui.xml",
+        settings_targets + accent_targets, scrolls=16, save_first="07-settings-ui.xml",
     )
     settings_missing = [label for label, _ in settings_targets if label not in settings_found]
     radio_node = settings_found["Ikuti sistem"][1] if "Ikuti sistem" in settings_found else None
