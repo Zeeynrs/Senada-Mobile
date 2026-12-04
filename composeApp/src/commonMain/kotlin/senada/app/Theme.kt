@@ -1,5 +1,7 @@
 package senada.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -15,11 +17,13 @@ import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import senada.app.theme.AccentChoice
+import senada.app.theme.SenadaPalette
 import senada.app.theme.SenadaShapes
 import senada.app.theme.senadaColorScheme
 import senada.app.theme.senadaTypography
 
 private val artworkColors = ArtworkAccentCache()
+private const val ACCENT_FADE_MS = 700
 
 /** Aksen sampul asli untuk Sedang diputar, terlepas dari pilihan aksen aplikasi. */
 internal val LocalArtworkAccent = compositionLocalOf<Color?> { null }
@@ -62,7 +66,10 @@ internal fun SenadaTheme(artworkUrl: String?, visible: Boolean, content: @Compos
         if (url != null && visible) cover = artworkColors.get(url) { loadArtworkAccent(context, url) }
     }
     val source = settings.accent.source(cover)
-    val colors = remember(dark, source) { senadaColorScheme(dark, source) }
+    // Warna berpindah halus saat lagu berganti, alih-alih melompat ke sampul baru.
+    val fallback = if (dark) SenadaPalette.AccentDark else SenadaPalette.AccentLight
+    val accent by animateColorAsState(source ?: fallback, animationSpec = tween(ACCENT_FADE_MS), label = "accent")
+    val colors = remember(dark, accent) { senadaColorScheme(dark, accent) }
     CompositionLocalProvider(LocalArtworkAccent provides cover) {
         MaterialTheme(colorScheme = colors, typography = senadaTypography(), shapes = SenadaShapes) { content(preferences) }
     }
