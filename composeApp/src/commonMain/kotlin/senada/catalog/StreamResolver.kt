@@ -7,6 +7,8 @@ data class ResolvedAudio(
     val headers: Map<String, String> = emptyMap(),
     val expiresAtEpochMs: Long? = null,
     val mimeType: String? = null,
+    /** Kenyaringan relatif terhadap acuan -14 LUFS; positif berarti lebih keras. */
+    val loudnessDb: Double? = null,
 )
 
 interface StreamResolver {

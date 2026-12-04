@@ -1,7 +1,10 @@
 package senada.platform
 
 import android.content.Context
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
 import androidx.annotation.OptIn
@@ -10,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -17,7 +21,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import senada.app.createPlaybackController
+import senada.playback.MixingAudioOutput
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.QueueStore
@@ -38,12 +45,79 @@ internal object AndroidPlayback {
     fun get(context: Context): Components = components ?: create(context.applicationContext).also { components = it }
 
     private fun create(context: Context): Components {
-        val output = ExoAudioOutput(context)
+        // Dua pemutar: lagu berikutnya dimuat lebih awal agar berganti tanpa jeda atau memudar silang.
+        val output = MixingAudioOutput(ExoAudioOutput(context), ExoAudioOutput(context), MainScope())
         val controller = createPlaybackController(output, AndroidQueueStore(context), AndroidLocalAudioFiles(context), context)
         val position = { output.positionMs }
         val sessionPlayer = SessionPlayer(controller, position)
-        controller.addListener { sessionPlayer.refresh() }
+        val focus = AndroidAudioFocus(context, controller)
+        controller.addListener {
+            sessionPlayer.refresh()
+            focus.onPlaybackChanged(it)
+        }
+        // Kecepatan putar ikut dilaporkan ke notifikasi dan layar kunci.
+        MainScope().launch { controller.settings.collect { sessionPlayer.refresh() } }
         return Components(controller, sessionPlayer, position)
+    }
+}
+
+/**
+ * Audio focus diatur di sini, bukan oleh ExoPlayer: dengan dua pemutar, masing-masing akan merebut
+ * focus dari yang lain saat crossfade. Kehilangan sementara (panggilan, navigasi) menjeda lalu
+ * melanjutkan; kehilangan permanen (aplikasi musik lain) hanya menjeda. Peredaman suara diserahkan
+ * ke sistem.
+ */
+private class AndroidAudioFocus(context: Context, private val controller: PlaybackController) {
+    private val audioManager = context.getSystemService(AudioManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
+    private var held = false
+    private var pausedTransiently = false
+
+    private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build(),
+        )
+        .setWillPauseWhenDucked(false)
+        .setOnAudioFocusChangeListener(::onFocusChange, handler)
+        .build()
+
+    fun onPlaybackChanged(state: PlaybackState) {
+        if (state.audio.isActive) {
+            pausedTransiently = false
+            if (!held) {
+                held = audioManager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                // Misalnya saat telepon berlangsung; jeda setelah listener selesai.
+                if (!held) handler.post { controller.pause() }
+            }
+        } else if (held && !pausedTransiently && state.audio.status != SampleAudioStatus.Loading) {
+            audioManager.abandonAudioFocusRequest(request)
+            held = false
+        }
+    }
+
+    private fun onFocusChange(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                held = true
+                if (pausedTransiently) {
+                    pausedTransiently = false
+                    controller.onInterruptionEnded(shouldResume = true)
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                pausedTransiently = controller.state.value.audio.isActive
+                controller.pauseForInterruption()
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                held = false
+                pausedTransiently = false
+                audioManager.abandonAudioFocusRequest(request)
+                controller.pause()
+            }
+        }
     }
 }
 
@@ -64,6 +138,7 @@ private class AndroidQueueStore(context: Context) : QueueStore {
     }
 }
 
+@OptIn(UnstableApi::class)
 private class ExoAudioOutput(context: Context) : SampleAudioOutput {
     private val player = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -71,7 +146,7 @@ private class ExoAudioOutput(context: Context) : SampleAudioOutput {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                 .build(),
-            /* handleAudioFocus = */ true,
+            /* handleAudioFocus = */ false,
         )
         .setHandleAudioBecomingNoisy(true)
         .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -104,9 +179,10 @@ private class ExoAudioOutput(context: Context) : SampleAudioOutput {
         get() = player.volume
         set(value) { player.volume = value }
 
-    override fun play(uri: String, restart: Boolean, startAtMs: Long) {
+    override fun play(uri: String, restart: Boolean, startAtMs: Long, cacheKey: String?, gain: Float) {
         if (restart) {
-            player.setMediaItem(MediaItem.fromUri(uri), startAtMs)
+            val item = MediaItem.Builder().setUri(uri).setCustomCacheKey(cacheKey).build()
+            player.setMediaItem(item, startAtMs)
             player.prepare()
         }
         player.play()
@@ -117,6 +193,14 @@ private class ExoAudioOutput(context: Context) : SampleAudioOutput {
     override fun seekTo(positionMs: Long) = player.seekTo(positionMs)
 
     override fun release() = player.release()
+
+    override fun setSpeed(speed: Float) = player.setPlaybackSpeed(speed)
+
+    override fun setSkipSilence(enabled: Boolean) {
+        player.skipSilenceEnabled = enabled
+    }
+
+    override val supportsSkipSilence get() = true
 }
 
 /**
@@ -142,6 +226,7 @@ internal class SessionPlayer(
                 QueueRepeatMode.One -> Player.REPEAT_MODE_ONE
             })
             .setShuffleModeEnabled(state.queue.shuffleEnabled)
+            .setPlaybackParameters(PlaybackParameters(playback.settings.value.speed))
             .setPlaylist(items.map { it.toMediaItemData() })
         if (items.isNotEmpty()) {
             builder.setCurrentMediaItemIndex(currentIndex(state, items))

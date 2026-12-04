@@ -11,7 +11,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +39,7 @@ import senada.playback.PlaybackState
 import senada.playback.RepeatMode
 import senada.playback.SampleAudioSource
 import senada.playback.SampleAudioStatus
+import senada.playback.playbackSpeeds
 
 @Composable
 internal fun NowPlayingControls(state: PlaybackState, playback: PlaybackController) {
@@ -115,4 +125,45 @@ internal fun PlaybackStatus(state: PlaybackState) {
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
+}
+
+/** Tombol kecepatan putar di kepala layar pemutar, misalnya "1,25×". */
+@Composable
+internal fun SpeedButton(playback: PlaybackController) {
+    val settings by playback.settings.collectAsState()
+    var expanded by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Box {
+        TextButton(
+            onClick = { expanded = true },
+            modifier = Modifier.minTouchTarget().semantics {
+                contentDescription = "Kecepatan putar ${speedLabel(settings.speed)}"
+            },
+        ) {
+            Text(
+                speedLabel(settings.speed),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (settings.speed == 1f) colors.onSurfaceVariant else colors.primary,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            playbackSpeeds.forEach { speed ->
+                DropdownMenuItem(
+                    text = { Text(if (speed == 1f) "Normal (1×)" else speedLabel(speed)) },
+                    onClick = {
+                        playback.updateSettings { it.copy(speed = speed) }
+                        expanded = false
+                    },
+                    modifier = Modifier.minTouchTarget(),
+                )
+            }
+        }
+    }
+}
+
+internal fun speedLabel(speed: Float): String {
+    val hundredths = (speed * 100).roundToInt()
+    val whole = hundredths / 100
+    val fraction = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
+    return if (fraction.isEmpty()) "$whole×" else "$whole,$fraction×"
 }

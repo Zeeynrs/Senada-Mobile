@@ -32,6 +32,7 @@ import senada.local.LocalAudioFiles
 import senada.local.localFileNameOf
 import senada.model.Track
 import senada.playback.PlaybackController
+import senada.playback.PlaybackSettingsStore
 import senada.playback.QueueItem
 import senada.playback.QueueStore
 import senada.playback.SampleAudioOutput
@@ -39,6 +40,7 @@ import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioSource
 import senada.playback.SampleAudioState
 import senada.playback.SampleAudioStatus
+import senada.playback.gainForLoudness
 import senada.resources.Res
 
 private const val HTTPS_SAMPLE = "https://raw.githubusercontent.com/Zeeynrs/Senada-Mobile/" +
@@ -72,6 +74,7 @@ internal suspend fun queueAudioSelection(
             audio.location,
             entry.id,
             expiresAtEpochMs = audio.expiresAtEpochMs,
+            gain = gainForLoudness(audio.loudnessDb),
         )
     }
     LOCAL_FILE_SOURCE -> {
@@ -100,9 +103,19 @@ internal fun createPlaybackController(
     val saveData: suspend () -> Boolean = {
         withContext(Dispatchers.Default) { dataSaverActive(store.load().saveMobileData, metered.value) }
     }
-    return PlaybackController(output, MainScope()) { entry -> queueAudioSelection(entry, saveData, localFiles) }
-        .apply { persistQueue(queueStore) }
+    val settingsStore = playbackSettingsStore(context)
+    return PlaybackController(
+        output,
+        MainScope(),
+        initialSettings = settingsStore.load(),
+    ) { entry -> queueAudioSelection(entry, saveData, localFiles) }
+        .apply {
+            onSettingsChanged = settingsStore::save
+            persistQueue(queueStore)
+        }
 }
+
+internal expect fun playbackSettingsStore(context: PlatformContext): PlaybackSettingsStore
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

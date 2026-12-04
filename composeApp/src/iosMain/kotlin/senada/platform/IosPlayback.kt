@@ -11,6 +11,10 @@ import platform.AVFAudio.AVAudioSessionInterruptionNotification
 import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.AVAudioSessionModeDefault
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import platform.AVFoundation.AVAudioTimePitchAlgorithmSpectral
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItem
 import platform.AVFoundation.AVPlayerItemDidPlayToEndTimeNotification
@@ -26,6 +30,9 @@ import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
+import platform.AVFoundation.setAudioTimePitchAlgorithm
+import platform.AVFoundation.setDefaultRate
+import platform.AVFoundation.setRate
 import platform.AVFoundation.setVolume
 import platform.AVFoundation.timeControlStatus
 import platform.AVFoundation.volume
@@ -63,6 +70,7 @@ import platform.UIKit.UIImage
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import senada.app.createPlaybackController
+import senada.playback.MixingAudioOutput
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.QueueStore
@@ -72,7 +80,9 @@ import senada.playback.SampleAudioStatus
 /** Pemutar dan controller hidup selama proses aplikasi, terpisah dari layar Compose. */
 internal object IosPlayback {
     val controller: PlaybackController by lazy(::create)
-    private val output by lazy { AvAudioOutput() }
+
+    // Dua pemutar: lagu berikutnya dimuat lebih awal agar berganti tanpa jeda atau memudar silang.
+    private val output by lazy { MixingAudioOutput(AvAudioOutput(), AvAudioOutput(), MainScope()) }
 
     fun position(): Long = output.positionMs
 
@@ -86,6 +96,9 @@ internal object IosPlayback {
     private var artwork: Pair<String, MPMediaItemArtwork>? = null
     private var artworkLoading: String? = null
     private var refreshNowPlaying: () -> Unit = {}
+
+    /** Dibaca lewat fungsi karena [controller] masih dibuat saat listener pertama dipanggil. */
+    private var playbackSpeed: () -> Float = { 1f }
 
     private fun create(): PlaybackController {
         // Kategori playback membuat audio tetap berjalan saat layar terkunci (bersama UIBackgroundModes audio).
@@ -103,6 +116,7 @@ internal object IosPlayback {
         }
         observeInterruptions(controller)
         registerRemoteCommands(controller)
+        playbackSpeed = { controller.settings.value.speed }
         controller.addListener(::updateNowPlaying)
         // Sampul tiba belakangan; posisi diambil langsung dari pemutar karena status bisa sudah lama.
         refreshNowPlaying = {
@@ -114,6 +128,8 @@ internal object IosPlayback {
             }
             updateNowPlaying(state.copy(audio = state.audio.copy(positionMs = position)))
         }
+        // Kecepatan putar ikut dilaporkan ke layar kunci.
+        MainScope().launch { controller.settings.drop(1).collect { refreshNowPlaying() } }
         return controller
     }
 
@@ -181,8 +197,9 @@ internal object IosPlayback {
         val info = linkedMapOf<String, Any>(
             MPMediaItemPropertyTitle to (track?.title ?: selection.title),
             MPNowPlayingInfoPropertyElapsedPlaybackTime to NSNumber(double = state.audio.positionMs / 1_000.0),
-            MPNowPlayingInfoPropertyPlaybackRate to
-                NSNumber(double = if (state.audio.status == SampleAudioStatus.Playing) 1.0 else 0.0),
+            MPNowPlayingInfoPropertyPlaybackRate to NSNumber(
+                double = if (state.audio.status == SampleAudioStatus.Playing) playbackSpeed().toDouble() else 0.0,
+            ),
         )
         track?.artists?.joinToString()?.takeIf { it.isNotEmpty() }?.let { info[MPMediaItemPropertyArtist] = it }
         state.audio.durationMs?.let { info[MPMediaItemPropertyPlaybackDuration] = NSNumber(double = it / 1_000.0) }
@@ -241,6 +258,7 @@ private class AvAudioOutput : SampleAudioOutput {
     private val player = AVPlayer()
     private var pendingSeek: PendingSeek? = null
     private var reachedEnd = false
+    private var speed = 1f
     private val observers = mutableListOf<Any>()
 
     override var onEvent: (() -> Unit)? = null
@@ -295,17 +313,30 @@ private class AvAudioOutput : SampleAudioOutput {
         get() = player.volume()
         set(value) { player.setVolume(value) }
 
-    override fun play(uri: String, restart: Boolean, startAtMs: Long) {
+    override fun play(uri: String, restart: Boolean, startAtMs: Long, cacheKey: String?, gain: Float) {
         if (restart) {
             pendingSeek = null
             reachedEnd = false
             player.pause()
             val url = NSURL.URLWithString(uri)
-            player.replaceCurrentItemWithPlayerItem(url?.let { AVPlayerItem.playerItemWithURL(it) })
+            val item = url?.let { AVPlayerItem.playerItemWithURL(it) }
+            // Algoritme spektral menjaga nada musik tetap jernih saat kecepatan diubah.
+            item?.setAudioTimePitchAlgorithm(AVAudioTimePitchAlgorithmSpectral)
+            player.replaceCurrentItemWithPlayerItem(item)
             // AVPlayer menahan permintaan seek sampai item baru siap diputar.
             if (startAtMs > 0 && player.currentItem() != null) seekTo(startAtMs)
         }
-        if (player.currentItem() != null) player.play()
+        if (player.currentItem() != null) {
+            player.play()
+            if (speed != 1f) player.setRate(speed)
+        }
+    }
+
+    /** `play()` memakai `defaultRate`, sehingga kecepatan bertahan setelah jeda. */
+    override fun setSpeed(speed: Float) {
+        this.speed = speed
+        player.setDefaultRate(speed)
+        if (player.timeControlStatus() != AVPlayerTimeControlStatusPaused) player.setRate(speed)
     }
 
     override fun pause() = player.pause()

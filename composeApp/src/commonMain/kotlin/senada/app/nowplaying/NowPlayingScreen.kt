@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -112,7 +113,10 @@ internal fun NowPlayingScreen(
                         timerStatus = timer.statusText("mnt"),
                         onClose = onClose,
                         modifier = headerSwipe,
-                        timerButton = { SleepTimerButton(timer, state.audio.canStopAfterTrack, playback) },
+                        timerButton = {
+                            SpeedButton(playback)
+                            SleepTimerButton(timer, state.audio.canStopAfterTrack, playback)
+                        },
                         menu = {
                             if (track != null) TrackMenu(track, library, actions)
                             else PlayerIcon(SenadaIcons.More, "Menu lagu", enabled = false) {}
@@ -275,7 +279,7 @@ private fun PlayerHeader(
     timerStatus: String?,
     onClose: () -> Unit,
     modifier: Modifier,
-    timerButton: @Composable () -> Unit,
+    timerButton: @Composable RowScope.() -> Unit,
     menu: @Composable () -> Unit,
 ) {
     Row(

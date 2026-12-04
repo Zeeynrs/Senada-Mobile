@@ -14,7 +14,13 @@ internal class FakeAudioOutput : SampleAudioOutput {
     override var durationMs: Long? = null
     override var onEvent: (() -> Unit)? = null
 
-    override fun play(uri: String, restart: Boolean, startAtMs: Long) {
+    /** Alamat, kunci cache dan gain setiap kali audio dimuat ulang. */
+    val loads = mutableListOf<Triple<String, String?, Float>>()
+    var appliedSpeed = 1f
+    var silenceSkipped = false
+
+    override fun play(uri: String, restart: Boolean, startAtMs: Long, cacheKey: String?, gain: Float) {
+        if (restart) loads += Triple(uri, cacheKey, gain)
         restarts += restart
         status = SampleAudioStatus.Playing
         if (restart) {
@@ -36,6 +42,14 @@ internal class FakeAudioOutput : SampleAudioOutput {
     }
 
     override fun release() = Unit
+
+    override fun setSpeed(speed: Float) {
+        appliedSpeed = speed
+    }
+
+    override fun setSkipSilence(enabled: Boolean) {
+        silenceSkipped = enabled
+    }
 
     fun emitEvent() {
         onEvent?.invoke()

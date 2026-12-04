@@ -1,6 +1,9 @@
 package senada.catalog.youtube
 
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import senada.catalog.CatalogException
 import senada.catalog.CatalogException.Kind
 import senada.catalog.ResolvedAudio
@@ -42,8 +45,21 @@ internal fun parsePlayer(response: JsonObject, nowMs: Long, saveData: Boolean = 
         location = format.string("url")!!,
         mimeType = "audio/mp4",
         expiresAtEpochMs = expiresInSeconds?.let { nowMs + it * 1_000 },
+        loudnessDb = loudnessOf(response, format),
     )
 }
+
+/**
+ * Kenyaringan lagu relatif terhadap acuan YouTube (-14 LUFS). Balasan lama memberi `loudnessDb`
+ * langsung; balasan baru memberi kenyaringan absolut per format.
+ */
+private fun loudnessOf(response: JsonObject, format: JsonElement): Double? {
+    (response.at("playerConfig", "audioConfig", "loudnessDb") as? JsonPrimitive)?.doubleOrNull?.let { return it }
+    val absolute = (format.at("trackAbsoluteLoudnessLkfs") as? JsonPrimitive)?.doubleOrNull ?: return null
+    return absolute - REFERENCE_LOUDNESS_LKFS
+}
+
+private const val REFERENCE_LOUDNESS_LKFS = -14.0
 
 /** AAC-LC ±128 kbps dalam MP4, didukung Media3 dan AVPlayer. */
 private const val AAC_ITAG = "140"

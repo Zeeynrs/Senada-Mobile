@@ -70,6 +70,14 @@ class YouTubeMusicParsingTest {
     }
 
     @Test
+    fun playerResponseCarriesLoudness() {
+        val audio = parsePlayer(json(PLAYER_OK), 0)
+
+        // -8,48 LKFS terhadap acuan -14 LUFS: 5,52 dB lebih keras.
+        assertEquals(5.52, audio.loudnessDb!!, 0.001)
+    }
+
+    @Test
     fun artworkResizesOnlyGoogleImagePathsAndPreservesOptions() {
         val base = "https://lh3.googleusercontent.com/album"
         val suffix = "-l90-rj?token=a=w9-h9#cover"

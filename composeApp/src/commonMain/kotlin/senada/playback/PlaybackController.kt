@@ -40,15 +40,25 @@ internal data class PlaybackState(
  *
  * Alamat stream berlaku terbatas dan terikat ke jaringan. Setelah jeda lama alamat baru diminta, dan
  * kegagalan stream yang sedang diputar dicoba ulang sekali; keduanya melanjutkan dari posisi terakhir.
+ *
+ * Bila [output] adalah [HandoffOutput], lagu berikutnya dimuat lebih awal agar pergantian tanpa jeda,
+ * atau memudar silang sesuai pengaturan.
  */
 internal class PlaybackController(
     private val output: SampleAudioOutput,
     private val scope: CoroutineScope,
     private val tickMs: Long = 250,
     private val now: () -> Long = ::epochMillis,
+    initialSettings: PlaybackSettings = PlaybackSettings(),
     private val selectionFor: suspend (QueueItem) -> SampleAudioSelection,
 ) {
-    private val player = SampleAudioPlayer(output)
+    private val mutableSettings = MutableStateFlow(initialSettings)
+    val settings: StateFlow<PlaybackSettings> = mutableSettings.asStateFlow()
+
+    /** Dipanggil setelah pengaturan berubah, misalnya untuk menyimpannya. */
+    var onSettingsChanged: ((PlaybackSettings) -> Unit)? = null
+
+    private val player = SampleAudioPlayer(output, ::gainOf)
     private var queue = Queue()
     private val mutableState = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = mutableState.asStateFlow()
@@ -71,10 +81,37 @@ internal class PlaybackController(
     /** Entri stream yang boleh dicoba ulang sekali bila pemutar gagal, misalnya karena jaringan berganti. */
     private var retryEntryId: Long? = null
 
+    private var transitionWatch: Job? = null
+    private var watchedSelection: SampleAudioSelection? = null
+    private var preloadedEntryId: Long? = null
+
     init {
         // Event bisa datang di tengah panggilan ke pemutar native; tangani setelah panggilan selesai.
         output.onEvent = { scope.launch { sync() } }
+        output.setSpeed(initialSettings.speed)
+        output.setSkipSilence(initialSettings.skipSilence)
     }
+
+    fun updateSettings(change: (PlaybackSettings) -> PlaybackSettings) {
+        val previous = mutableSettings.value
+        val next = change(previous)
+        if (next == previous) return
+        mutableSettings.value = next
+        if (next.speed != previous.speed) output.setSpeed(next.speed)
+        if (next.skipSilence != previous.skipSilence) output.setSkipSilence(next.skipSilence)
+        if (next.normalizeVolume != previous.normalizeVolume) {
+            player.state.selection?.let { (output as? HandoffOutput)?.setGain(gainOf(it)) }
+        }
+        onSettingsChanged?.invoke(next)
+        restartTransitionWatch()
+        publish()
+    }
+
+    /** Hanya pemutar Android yang bisa melewati bagian senyap. */
+    val supportsSkipSilence get() = output.supportsSkipSilence
+
+    private fun gainOf(selection: SampleAudioSelection) =
+        if (mutableSettings.value.normalizeVolume) selection.gain else 1f
 
     /** Listener menerima perubahan lagu, status, durasi dan hasil seek, bukan setiap tick posisi. */
     fun addListener(listener: (PlaybackState) -> Unit) {
@@ -225,6 +262,7 @@ internal class PlaybackController(
     fun seekTo(positionMs: Long) {
         if (player.state.canSeek) resumeAfterTrackEnd = false
         player.seekTo(positionMs)
+        restartTransitionWatch()
         announceNextPublish = true
         publish()
     }
@@ -253,6 +291,13 @@ internal class PlaybackController(
     fun onInterruptionBegan() {
         resumeAfterInterruption = resumeAfterInterruption || player.state.isActive
         sync()
+    }
+
+    /** Android: aplikasi lain meminta audio sementara; jeda sendiri dan ingat untuk melanjutkan. */
+    fun pauseForInterruption() {
+        val wasActive = player.state.isActive
+        pause()
+        resumeAfterInterruption = wasActive
     }
 
     /** Lanjut hanya bila sistem mengizinkan dan audio sedang diputar sebelum interupsi. */
@@ -317,24 +362,99 @@ internal class PlaybackController(
         }
         if (prefetched?.entryId == next.id) return
         dropPrefetch()
-        prefetched = Prefetch(
-            next.id,
-            scope.async {
-                // Kegagalan di sini tidak ditampilkan; alamat dicari ulang saat entri diputar.
-                try {
-                    selectionFor(next)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    null
-                }
-            },
-        )
+        val request = Prefetch(next.id)
+        prefetched = request
+        request.selection = scope.async {
+            // Kegagalan di sini tidak ditampilkan; alamat dicari ulang saat entri diputar.
+            try {
+                selectionFor(next).also { request.ready = it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
     }
 
     private fun dropPrefetch() {
         prefetched?.selection?.cancel()
         prefetched = null
+        preloadedEntryId = null
+    }
+
+    private fun restartTransitionWatch() {
+        transitionWatch?.cancel()
+        transitionWatch = null
+        watchedSelection = null
+    }
+
+    /**
+     * Selama lagu diputar, pantau sisa waktunya: menjelang akhir lagu berikutnya dimuat diam-diam, dan bila
+     * crossfade aktif, lagu berikutnya dimulai sambil lagu ini memudar. Berjalan juga saat layar mati.
+     */
+    private fun updateTransitionWatch(audio: SampleAudioState) {
+        val handoff = output as? HandoffOutput
+        val wanted = handoff != null && audio.status == SampleAudioStatus.Playing &&
+            audio.durationMs != null && preparing?.isActive != true
+        if (!wanted) {
+            restartTransitionWatch()
+            return
+        }
+        if (transitionWatch?.isActive == true && watchedSelection == audio.selection) return
+        transitionWatch?.cancel()
+        watchedSelection = audio.selection
+        transitionWatch = scope.launch { watchTransition(handoff!!) }
+    }
+
+    private suspend fun watchTransition(handoff: HandoffOutput) {
+        while (true) {
+            val duration = output.durationMs ?: return
+            val speed = mutableSettings.value.speed.coerceAtLeast(0.25f)
+            val remaining = ((duration - output.positionMs) / speed).toLong()
+            val next = transitionTarget()
+            val fade = mutableSettings.value.crossfadeMs.takeIf { next != null && duration > it * 2 } ?: 0L
+            val ready = next?.let { prefetched?.takeIf { p -> p.entryId == it.id }?.ready }
+                ?.takeUnless { it.isExpired(now()) }
+
+            if (next != null && ready != null && remaining <= PRELOAD_LEAD_MS + fade && preloadedEntryId != next.id) {
+                handoff.preload(ready.uri, ready.cacheKey, gainOf(ready))
+                preloadedEntryId = next.id
+            }
+            if (next != null && ready != null && fade > 0 && remaining <= fade) {
+                crossfadeTo(handoff, next, ready, fade)
+                return
+            }
+            val done = next == null || (ready != null && preloadedEntryId == next.id && fade == 0L)
+            if (done && remaining <= PRELOAD_LEAD_MS) return
+            val untilAction = when {
+                remaining > PRELOAD_LEAD_MS + fade -> remaining - PRELOAD_LEAD_MS - fade
+                fade > 0 && remaining > fade -> remaining - fade
+                else -> WATCH_STEP_MS
+            }
+            delay(untilAction.coerceIn(WATCH_STEP_MS / 4, WATCH_STEP_MS * 5))
+        }
+    }
+
+    /** Entri yang akan menyusul lagu ini, bila pergantiannya boleh disiapkan lebih awal. */
+    private fun transitionTarget(): QueueItem? {
+        val currentId = player.state.selection?.queueEntryId ?: return null
+        if (sleepTimer.state.value == SleepTimerState.EndOfTrack) return null
+        return queue.afterEnd(currentId)?.takeIf { it.id != currentId }
+    }
+
+    private fun crossfadeTo(handoff: HandoffOutput, entry: QueueItem, selection: SampleAudioSelection, fadeMs: Long) {
+        if (sleepTimer.expireIfDue()) return
+        resumeAfterTrackEnd = false
+        preparing?.cancel()
+        problem = null
+        prefetched = null
+        preloadedEntryId = null
+        handoff.handoff(selection.uri, selection.cacheKey, gainOf(selection), fadeMs)
+        // Objek pilihan baru, supaya riwayat mencatat putaran ini.
+        player.adopt(selection.copy())
+        retryEntryId = entry.id.takeIf { selection.source == SampleAudioSource.YouTubeMusic }
+        prefetchNext()
+        publish()
     }
 
     private fun restartCurrent() {
@@ -373,7 +493,12 @@ internal class PlaybackController(
     }
 
     private fun publish() {
-        val current = PlaybackState(queue, player.state, problem?.takeIf { player.state.status == SampleAudioStatus.Failed })
+        val audio = player.state
+        val current = PlaybackState(
+            queue,
+            audio,
+            problem?.takeIf { audio.status == SampleAudioStatus.Failed },
+        )
         mutableState.value = current
 
         val announced = current.copy(audio = current.audio.copy(positionMs = 0))
@@ -383,6 +508,7 @@ internal class PlaybackController(
             listeners.forEach { it(current) }
         }
         updateTicker(current.audio)
+        updateTransitionWatch(current.audio)
     }
 
     /** Posisi hanya dibaca berkala saat layar terlihat atau audio sedang dimuat. */
@@ -401,9 +527,18 @@ internal class PlaybackController(
         }
     }
 
-    private class Prefetch(val entryId: Long, val selection: Deferred<SampleAudioSelection?>)
+    private class Prefetch(val entryId: Long) {
+        var selection: Deferred<SampleAudioSelection?>? = null
+
+        /** Alamat yang sudah didapat, untuk dimuat lebih awal tanpa menunggu. */
+        var ready: SampleAudioSelection? = null
+    }
 
     private companion object {
         const val RESTART_THRESHOLD_MS = 3_000L
+
+        /** Lagu berikutnya dimuat diam-diam sejak sisa waktu lagu ini sebanyak ini. */
+        const val PRELOAD_LEAD_MS = 20_000L
+        const val WATCH_STEP_MS = 1_000L
     }
 }

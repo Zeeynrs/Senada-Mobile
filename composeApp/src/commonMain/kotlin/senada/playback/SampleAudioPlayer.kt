@@ -13,6 +13,10 @@ internal data class SampleAudioSelection(
     val queueEntryId: Long? = null,
     /** Batas berlaku alamat stream; null untuk file lokal dan alamat tetap. */
     val expiresAtEpochMs: Long? = null,
+    /** Pengali volume dari data kenyaringan lagu (0 hingga 1); 1 bila tidak diketahui. */
+    val gain: Float = 1f,
+    /** Kunci cache audio yang tetap meski alamat stream berganti, misalnya ID video dan format. */
+    val cacheKey: String? = null,
 ) {
     /** Entri antrean yang alamat audionya belum didapat. */
     val isPending get() = uri.isEmpty()
@@ -59,14 +63,43 @@ internal interface SampleAudioOutput {
     /** Dipanggil pemutar native saat status berubah, termasuk saat aplikasi di latar belakang. */
     var onEvent: (() -> Unit)?
 
-    /** Saat [restart], audio baru dimuat dan dimulai dari [startAtMs]; selain itu melanjutkan audio yang ada. */
-    fun play(uri: String, restart: Boolean, startAtMs: Long = 0)
+    /**
+     * Saat [restart], audio baru dimuat dan dimulai dari [startAtMs]; selain itu melanjutkan audio yang ada.
+     * [cacheKey] dipakai pemutar yang menyimpan cache audio, dan [gain] oleh pemutar yang mengatur volume per lagu.
+     */
+    fun play(uri: String, restart: Boolean, startAtMs: Long = 0, cacheKey: String? = null, gain: Float = 1f)
     fun pause()
     fun seekTo(positionMs: Long)
     fun release()
+
+    /** Kecepatan putar; 1 berarti normal. Nada dipertahankan bila pemutar mendukungnya. */
+    fun setSpeed(speed: Float) = Unit
+
+    /** Melewati bagian senyap; hanya pemutar dengan [supportsSkipSilence] yang menjalankannya. */
+    fun setSkipSilence(enabled: Boolean) = Unit
+
+    val supportsSkipSilence: Boolean get() = false
 }
 
-internal class SampleAudioPlayer(private val output: SampleAudioOutput) {
+/**
+ * Pemutar dengan dua jalur audio: lagu berikutnya bisa dimuat lebih awal tanpa bersuara, lalu
+ * diambil alih langsung (tanpa jeda) atau sambil memudar silang (crossfade).
+ */
+internal interface HandoffOutput : SampleAudioOutput {
+    /** Memuat [uri] di jalur cadangan tanpa bersuara; [play] dengan alamat yang sama memakai muatan ini. */
+    fun preload(uri: String, cacheKey: String?, gain: Float)
+
+    /** Memutar [uri] di jalur cadangan sambil memudarkan lagu yang sedang berbunyi selama [fadeMs]. */
+    fun handoff(uri: String, cacheKey: String?, gain: Float, fadeMs: Long)
+
+    /** Mengganti pengali volume lagu yang sedang diputar, misalnya saat normalisasi dimatikan. */
+    fun setGain(gain: Float)
+}
+
+internal class SampleAudioPlayer(
+    private val output: SampleAudioOutput,
+    private val gainOf: (SampleAudioSelection) -> Float = { it.gain },
+) {
     var state = SampleAudioState()
         private set
 
@@ -110,9 +143,16 @@ internal class SampleAudioPlayer(private val output: SampleAudioOutput) {
             output.play(selection.uri, restart = false)
             state = state.copy(status = SampleAudioStatus.Loading)
         } else {
-            output.play(selection.uri, restart = true, startAtMs = startAtMs)
+            output.play(selection.uri, restart = true, startAtMs = startAtMs, selection.cacheKey, gainOf(selection))
             state = SampleAudioState(selection, SampleAudioStatus.Loading, positionMs = startAtMs)
         }
+        refresh()
+    }
+
+    /** Pemutar sudah memulai [selection] sendiri, misalnya lewat crossfade; status mengikuti pemutar. */
+    fun adopt(selection: SampleAudioSelection) {
+        awaitingSource = false
+        state = SampleAudioState(selection, SampleAudioStatus.Loading)
         refresh()
     }
 
