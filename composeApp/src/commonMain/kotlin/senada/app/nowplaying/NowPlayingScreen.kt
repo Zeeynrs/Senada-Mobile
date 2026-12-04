@@ -187,7 +187,7 @@ internal fun NowPlayingScreen(
                                     ) { actions.toggleFavorite(track) }
                                 }
                             }
-                            PlaybackStatus(state)
+                            PlaybackStatus(state, onRetry = playback::retry)
                         }
                         item("progress") { PlaybackProgress(state.audio, playback::seekTo) }
                         item("controls") {

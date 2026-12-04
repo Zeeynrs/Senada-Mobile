@@ -434,9 +434,13 @@ class PlaybackControllerTest {
     }
 
     @Test
-    fun aFailingNextEntryStopsInsteadOfSkippingAhead() = runTest {
+    fun aFailingNextEntryStopsWhenSkippingIsTurnedOff() = runTest {
         val third = Track("demo:track:malam", "Tengah Malam", listOf("Senada"), source = "demo")
-        val playback = PlaybackController(output, backgroundScope) { entry ->
+        val playback = PlaybackController(
+            output,
+            backgroundScope,
+            initialSettings = PlaybackSettings(skipUnavailable = false),
+        ) { entry ->
             if (entry.track == second) throw CatalogException(CatalogException.Kind.Unavailable, "gone")
             selection(entry)
         }

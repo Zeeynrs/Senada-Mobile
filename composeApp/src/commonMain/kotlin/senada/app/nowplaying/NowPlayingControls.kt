@@ -104,7 +104,7 @@ internal fun PlayerIcon(
 }
 
 @Composable
-internal fun PlaybackStatus(state: PlaybackState) {
+internal fun PlaybackStatus(state: PlaybackState, onRetry: (() -> Unit)? = null) {
     val status = when (state.audio.status) {
         SampleAudioStatus.Idle -> null
         SampleAudioStatus.Loading -> "Memuat audio…"
@@ -122,6 +122,18 @@ internal fun PlaybackStatus(state: PlaybackState) {
         Text(
             status, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+    // Masalah jaringan tidak memajukan antrean; pengguna memilih kapan mencoba lagi.
+    if (state.audio.status == SampleAudioStatus.Failed && onRetry != null) {
+        TextButton(onClick = onRetry, modifier = Modifier.minTouchTarget()) { Text("Coba lagi") }
+    }
+    val notice = state.notice
+    if (notice != null && state.audio.status != SampleAudioStatus.Failed) {
+        Text(
+            notice, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }

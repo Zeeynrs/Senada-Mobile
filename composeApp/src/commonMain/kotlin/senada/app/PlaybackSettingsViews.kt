@@ -28,11 +28,16 @@ import senada.playback.PlaybackController
 import senada.playback.crossfadeChoices
 import senada.playback.playbackSpeeds
 
-/** Kartu Pemutaran di tab Pengaturan: kenyaringan, crossfade, dan kecepatan. */
+/** Kartu Pemutaran di tab Pengaturan: lompatan, kenyaringan, crossfade, dan kecepatan. */
 @Composable
 internal fun PlaybackSection(playback: PlaybackController) {
     val settings by playback.settings.collectAsState()
     SettingsCard("Pemutaran") {
+        SettingSwitch(
+            title = "Lewati lagu yang tidak tersedia",
+            description = "Paling banyak 3 lagu berturut-turut. Saat koneksi bermasalah, lagu tidak dilewati.",
+            checked = settings.skipUnavailable,
+        ) { enabled -> playback.updateSettings { it.copy(skipUnavailable = enabled) } }
         SettingSwitch(
             title = "Samakan volume lagu",
             description = "Lagu yang terlalu keras diredam memakai data kenyaringan YouTube Music.",

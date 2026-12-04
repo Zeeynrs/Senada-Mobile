@@ -17,6 +17,8 @@ internal val playbackSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 internal val crossfadeChoices = listOf(0, 2, 4, 6, 8, 12)
 
 internal data class PlaybackSettings(
+    /** Lewati otomatis lagu yang tidak tersedia, paling banyak [MAX_AUTO_SKIPS] kali berturut-turut. */
+    val skipUnavailable: Boolean = true,
     /** Samakan kenyaringan lagu memakai data kenyaringan dari YouTube Music. */
     val normalizeVolume: Boolean = true,
     val crossfadeSeconds: Int = 0,
@@ -36,6 +38,7 @@ internal class PlaybackSettingsStore(private val read: () -> String?, private va
             fun flag(key: String, fallback: Boolean) =
                 (value[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: fallback
             PlaybackSettings(
+                skipUnavailable = flag("skipUnavailable", defaults.skipUnavailable),
                 normalizeVolume = flag("normalizeVolume", defaults.normalizeVolume),
                 crossfadeSeconds = (value["crossfadeSeconds"] as? JsonPrimitive)?.intOrNull
                     ?.takeIf { it in crossfadeChoices } ?: defaults.crossfadeSeconds,
@@ -50,6 +53,7 @@ internal class PlaybackSettingsStore(private val read: () -> String?, private va
 
     fun save(settings: PlaybackSettings) = write(buildJsonObject {
         put("version", 1)
+        put("skipUnavailable", settings.skipUnavailable)
         put("normalizeVolume", settings.normalizeVolume)
         put("crossfadeSeconds", settings.crossfadeSeconds)
         put("speed", settings.speed)
@@ -67,3 +71,4 @@ internal fun gainForLoudness(loudnessDb: Double?): Float {
 }
 
 private const val MAX_ATTENUATION_DB = 18.0
+internal const val MAX_AUTO_SKIPS = 3

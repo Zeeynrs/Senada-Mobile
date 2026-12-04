@@ -25,6 +25,77 @@ class PlaybackPolicyTest {
     private val PlaybackController.selectedTitle get() = state.value.currentEntry?.track?.title
 
     @Test
+    fun unavailableSongsAreSkippedWithANotice() = runTest {
+        val playback = PlaybackController(output, backgroundScope) { entry ->
+            if (entry.track.title == "b") throw CatalogException(CatalogException.Kind.Unavailable, "gone")
+            selection(entry)
+        }
+        listOf("a", "b", "c").forEach { playback.add(track(it)) }
+        playback.playEntry(playback.state.value.queue.entries[1].id)
+        runCurrent()
+
+        assertEquals("c", playback.selectedTitle)
+        assertEquals(SampleAudioStatus.Playing, playback.state.value.audio.status)
+        assertEquals("“b” dilewati karena tidak tersedia.", playback.state.value.notice)
+    }
+
+    @Test
+    fun missingLocalFilesAreSkippedToo() = runTest {
+        val playback = PlaybackController(output, backgroundScope) { entry ->
+            if (entry.track.title == "a") throw LocalAudioException("hilang")
+            selection(entry)
+        }
+        listOf("a", "b").forEach { playback.add(track(it)) }
+        playback.resume()
+        runCurrent()
+
+        assertEquals("b", playback.selectedTitle)
+    }
+
+    @Test
+    fun networkFailuresStayOnTheSongAndCanBeRetried() = runTest {
+        var online = false
+        val playback = PlaybackController(output, backgroundScope) { entry ->
+            if (!online) throw CatalogException(CatalogException.Kind.Network, "offline")
+            selection(entry)
+        }
+        listOf("a", "b").forEach { playback.add(track(it)) }
+        playback.resume()
+        runCurrent()
+
+        assertEquals("a", playback.selectedTitle)
+        assertEquals(SampleAudioStatus.Failed, playback.state.value.audio.status)
+        assertEquals(CatalogException(CatalogException.Kind.Network, "").userMessage, playback.state.value.problem)
+
+        online = true
+        playback.retry()
+        runCurrent()
+        assertEquals("a", playback.selectedTitle)
+        assertEquals(SampleAudioStatus.Playing, playback.state.value.audio.status)
+        assertNull(playback.state.value.problem)
+    }
+
+    @Test
+    fun skippingStopsAfterThreeUnavailableSongsInARow() = runTest {
+        val playback = PlaybackController(output, backgroundScope) { entry ->
+            if (entry.track.title != "f") throw CatalogException(CatalogException.Kind.Unavailable, "gone")
+            selection(entry)
+        }
+        listOf("a", "b", "c", "d", "e", "f").forEach { playback.add(track(it)) }
+        playback.resume()
+        runCurrent()
+
+        // a, b dan c dilewati; d gagal dan antrean berhenti di sana.
+        assertEquals("d", playback.selectedTitle)
+        assertEquals(SampleAudioStatus.Failed, playback.state.value.audio.status)
+
+        // Pilihan pengguna memulihkan anggaran lompatan.
+        playback.next()
+        runCurrent()
+        assertEquals("f", playback.selectedTitle)
+    }
+
+    @Test
     fun loudnessGainFollowsTheSetting() = runTest {
         val playback = PlaybackController(output, backgroundScope) { entry -> selection(entry, gain = 0.5f) }
         listOf("a", "b").forEach { playback.add(track(it)) }
