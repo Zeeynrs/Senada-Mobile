@@ -444,6 +444,8 @@
     <string name="fx_effect_off">Efek mati</string>
     <string name="fx_loudness">Samakan volume</string>
     <string name="fx_loudness_desc">Meredam lagu yang lebih keras di YouTube Music</string>
+    <string name="fx_skip_silence">Lewati bagian senyap</string>
+    <string name="fx_skip_silence_desc">Melompati bagian hening di awal, tengah, atau akhir lagu</string>
     <string name="fx_reverb">Reverb</string>
     <string name="fx_reverb_desc">Memberi kesan ruang pada lagu</string>
     <string name="fx_reverb_mix">Campuran</string>

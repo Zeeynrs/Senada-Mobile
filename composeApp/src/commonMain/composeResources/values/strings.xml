@@ -466,6 +466,8 @@
     <string name="fx_effect_off">Effect off</string>
     <string name="fx_loudness">Match volume</string>
     <string name="fx_loudness_desc">Reduces tracks that are louder on YouTube Music</string>
+    <string name="fx_skip_silence">Skip silence</string>
+    <string name="fx_skip_silence_desc">Jumps over quiet stretches at the start, middle or end of a song</string>
     <string name="fx_reverb">Reverb</string>
     <string name="fx_reverb_desc">Adds room ambience to the track</string>
     <string name="fx_reverb_mix">Mix</string>

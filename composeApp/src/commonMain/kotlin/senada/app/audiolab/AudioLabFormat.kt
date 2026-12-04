@@ -8,6 +8,7 @@ import senada.app.AppStrings
 import senada.app.nowplaying.statusText
 import senada.audio.AudioEffects
 import senada.audio.EqPreset
+import senada.audio.supportsSkipSilence
 import senada.playback.SleepTimerState
 import senada.resources.Res
 import senada.resources.audiolab_active_preset
@@ -20,6 +21,7 @@ import senada.resources.audiolab_speed_pitch_status
 import senada.resources.fx_band_a11y
 import senada.resources.fx_bass_boost
 import senada.resources.fx_loudness
+import senada.resources.fx_skip_silence
 import senada.resources.fx_reverb
 import senada.resources.state_off
 
@@ -52,6 +54,7 @@ internal fun soundFxStatus(
         if (effects.reverb.enabled) add(AppStrings.get(Res.string.fx_reverb, language))
         if (effects.bassBoost.enabled) add(AppStrings.get(Res.string.fx_bass_boost, language))
         if (effects.loudnessMatch) add(AppStrings.get(Res.string.fx_loudness, language))
+        if (effects.skipSilence && supportsSkipSilence) add(AppStrings.get(Res.string.fx_skip_silence, language))
     }
     return if (activeEffects.isNotEmpty()) {
         CardStatus(text = activeEffects.joinToString(" · "), active = true)
