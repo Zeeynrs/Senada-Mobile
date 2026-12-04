@@ -20,6 +20,7 @@ import senada.monotonicMillis
 import senada.model.Track
 import senada.resources.Res
 import senada.resources.error_playback_prepare_failed
+import senada.resources.player_skipped_unavailable
 
 internal data class PlaybackState(
     val queue: Queue = Queue(),
@@ -27,6 +28,8 @@ internal data class PlaybackState(
     /** Penjelasan untuk pengguna saat audio entri terpilih tidak dapat disiapkan. */
     val problem: String? = null,
     val problemText: UiText? = null,
+    /** Kabar singkat yang bukan kegagalan, misalnya lagu yang dilewati otomatis. */
+    val noticeText: UiText? = null,
 ) {
     val currentEntry: QueueItem?
         get() = audio.selection?.queueEntryId?.let { id -> queue.entries.firstOrNull { it.id == id } }
@@ -45,7 +48,13 @@ internal data class PlaybackState(
  *
  * Alamat stream berlaku terbatas dan terikat ke jaringan. Setelah jeda lama alamat baru diminta, dan
  * kegagalan stream yang sedang diputar dicoba ulang sekali; keduanya melanjutkan dari posisi terakhir.
+ *
+ * Bila [skipUnavailable] mengizinkan, lagu yang tidak tersedia dilewati paling banyak [MAX_AUTO_SKIPS] kali
+ * berturut-turut. Masalah jaringan tidak memajukan antrean; pengguna mencoba lagi lagu yang sama lewat [retry].
  */
+/** Batas lompatan otomatis berturut-turut atas lagu yang tidak tersedia. */
+internal const val MAX_AUTO_SKIPS = 3
+
 internal class PlaybackController(
     private val output: SampleAudioOutput,
     private val scope: CoroutineScope,
@@ -56,6 +65,8 @@ internal class PlaybackController(
     private val offlineSelectionFor: suspend (QueueItem) -> SampleAudioSelection? = { null },
     /** Lama crossfade antarlagu yang dipilih pengguna; 0 berarti lagu berganti tanpa memudar. */
     private val crossfadeMs: suspend () -> Long = { 0L },
+    /** Lewati otomatis lagu yang dihapus atau dibatasi, alih-alih berhenti di sana. */
+    private val skipUnavailable: suspend () -> Boolean = { false },
     private val selectionFor: suspend (QueueItem) -> SampleAudioSelection,
 ) {
     private val player = SampleAudioPlayer(output, monotonicNow)
@@ -82,6 +93,11 @@ internal class PlaybackController(
 
     /** Entri stream yang boleh dicoba ulang sekali bila pemutar gagal, misalnya karena jaringan berganti. */
     private var retryEntryId: Long? = null
+
+    private var noticeText: UiText? = null
+
+    /** Lagu tidak tersedia yang dilewati berturut-turut tanpa pemutaran sehat di antaranya. */
+    private var autoSkips = 0
 
     init {
         // Event bisa datang di tengah panggilan ke pemutar native; tangani setelah panggilan selesai.
@@ -173,6 +189,7 @@ internal class PlaybackController(
     /** Memutar alamat yang sudah diketahui, misalnya tombol uji audio. */
     fun play(selection: SampleAudioSelection) {
         sleepTimer.expireIfDue()
+        clearSkipState()
         val restart = resumeAfterTrackEnd
         resumeAfterTrackEnd = false
         preparing?.cancel()
@@ -185,6 +202,7 @@ internal class PlaybackController(
 
     /** Entri yang sedang dipilih dilanjutkan dari posisinya; entri lain, atau yang sudah selesai, diputar dari awal. */
     fun playEntry(entryId: Long) {
+        clearSkipState()
         val audio = player.state
         if (audio.selection?.queueEntryId == entryId && audio.status != SampleAudioStatus.Ended && !resumeAfterTrackEnd) {
             resume()
@@ -196,6 +214,7 @@ internal class PlaybackController(
     /** Melanjutkan lagu terpilih, atau memulai entri pertama bila belum ada yang dipilih. */
     fun resume() {
         sleepTimer.expireIfDue()
+        clearSkipState()
         val audio = player.state
         val selection = audio.selection
         val entry = selection?.queueEntryId?.let(::entry)
@@ -266,11 +285,21 @@ internal class PlaybackController(
     }
 
     fun next() {
+        clearSkipState()
         queue.adjacentTo(player.state.selection?.queueEntryId, 1)?.let { start(it) }
+    }
+
+    /** Mencoba lagi entri yang gagal disiapkan atau diputar, dari posisi terakhirnya. */
+    fun retry() {
+        clearSkipState()
+        val audio = player.state
+        val entry = audio.selection?.queueEntryId?.let(::entry) ?: return
+        if (audio.status == SampleAudioStatus.Failed) start(entry, resumeAtMs = audio.positionMs)
     }
 
     /** Seperti pemutar musik umumnya: setelah 3 detik, kembali ke awal lagu yang sama. */
     fun previous() {
+        clearSkipState()
         player.refresh()
         val audio = player.state
         val previousEntry = queue.adjacentTo(audio.selection?.queueEntryId, -1)
@@ -307,12 +336,14 @@ internal class PlaybackController(
         resumeAtMs: Long = 0,
         isRetry: Boolean = false,
         replay: SampleAudioSelection? = null,
+        keepNotice: Boolean = false,
     ) {
         sleepTimer.expireIfDue()
         resumeAfterTrackEnd = false
         preparing?.cancel()
         cancelCrossfade()
         problemText = null
+        if (!keepNotice) noticeText = null
         retryEntryId = null
         val early = prefetched?.takeIf { it.entryId == entry.id }?.selection
         if (early != null) prefetched = null else dropPrefetch()
@@ -341,6 +372,7 @@ internal class PlaybackController(
                     ?: (e as? LocalAudioException)?.uiText
                     ?: UiText.Resource(Res.string.error_playback_prepare_failed)
                 problemText = text
+                if (isUnavailable(e) && skipUnavailable() && skipPast(entry)) return@launch
                 publish()
                 return@launch
             }
@@ -350,6 +382,26 @@ internal class PlaybackController(
             prefetchNext()
             publish()
         }
+    }
+
+    private fun clearSkipState() {
+        autoSkips = 0
+        noticeText = null
+    }
+
+    /** Lagu dihapus atau dibatasi, atau file impornya hilang: mencoba ulang tidak akan menolong. */
+    private fun isUnavailable(e: Exception) =
+        (e as? CatalogException)?.kind == CatalogException.Kind.Unavailable || e is LocalAudioException
+
+    /** Melompat ke entri berikutnya bila masih ada dan anggaran lompatan belum habis. */
+    private fun skipPast(entry: QueueItem): Boolean {
+        // Pengguna bisa sudah memilih lagu lain selama pengaturan dibaca.
+        if (player.state.selection?.queueEntryId != entry.id || autoSkips >= MAX_AUTO_SKIPS) return false
+        val next = queue.adjacentTo(entry.id, 1)?.takeIf { it.id != entry.id } ?: return false
+        autoSkips++
+        noticeText = UiText.Resource(Res.string.player_skipped_unavailable, entry.track.title)
+        start(next, keepNotice = true)
+        return true
     }
 
     /** Menyiapkan alamat entri setelah lagu yang dipilih, sekali per entri. */
@@ -400,6 +452,7 @@ internal class PlaybackController(
         val entryId = audio.selection?.queueEntryId
         if (preparing?.isActive != true) {
             if (audio.status == SampleAudioStatus.Ended) {
+                autoSkips = 0
                 if (sleepTimer.consumeTrackEnd()) {
                     pauseForSleep()
                     return
@@ -420,12 +473,15 @@ internal class PlaybackController(
     }
 
     private fun publish() {
-        val activeProblem = problemText?.takeIf { player.state.status == SampleAudioStatus.Failed }
+        val audio = player.state
+        if (audio.status == SampleAudioStatus.Playing && audio.positionMs >= HEALTHY_PLAY_MS) autoSkips = 0
+        val activeProblem = problemText?.takeIf { audio.status == SampleAudioStatus.Failed }
         val current = PlaybackState(
             queue = queue,
-            audio = player.state,
+            audio = audio,
             problem = activeProblem?.resolve(),
             problemText = activeProblem,
+            noticeText = noticeText,
         )
         mutableState.value = current
 
@@ -491,6 +547,7 @@ internal class PlaybackController(
         crossfade = null
         resumeAfterTrackEnd = false
         problemText = null
+        noticeText = null
         retryEntryId = if (selection.source == SampleAudioSource.YouTubeMusic) next.id else null
         player.crossfadeTo(selection, fadeMs)
         prefetchNext()
@@ -528,5 +585,8 @@ internal class PlaybackController(
         /** Fade paling lama sepertiga panjang lagu. */
         const val MIN_TRACK_TO_FADE_RATIO = 3L
         const val MIN_FADE_MS = 500L
+
+        /** Pemutaran selama ini dianggap sehat dan memulihkan anggaran lompatan otomatis. */
+        const val HEALTHY_PLAY_MS = 30_000L
     }
 }

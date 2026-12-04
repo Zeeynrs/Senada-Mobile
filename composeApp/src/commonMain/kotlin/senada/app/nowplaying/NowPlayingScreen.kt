@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +76,7 @@ import senada.app.LibraryState
 import senada.app.LocalAppLanguage
 import senada.app.OverflowActionItem
 import senada.app.OverflowActionSheet
+import senada.app.minTouchTarget
 import senada.app.rememberOfflineArtwork
 import senada.app.LocalArtworkAccent
 import senada.app.SenadaSources
@@ -83,6 +85,7 @@ import senada.app.appString
 import senada.resources.Res
 import senada.resources.action_close
 import senada.resources.action_more_options
+import senada.resources.action_retry
 import senada.resources.appearance_full_view_theme_title
 import senada.resources.player_audiolab_button
 import senada.resources.player_close_lyrics
@@ -504,6 +507,19 @@ private fun PlayerTrack(
         }
         if (state.audio.status == SampleAudioStatus.Failed && status != null) {
             Text(status, color = PlayerWhite, fontSize = playerSp(13, scale))
+            // Masalah jaringan tidak memajukan antrean; pengguna memilih kapan mencoba lagi.
+            TextButton(onClick = playback::retry, modifier = Modifier.minTouchTarget()) {
+                Text(appString(Res.string.action_retry), color = PlayerWhite, fontSize = playerSp(14, scale), fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            state.noticeText?.let { notice ->
+                Text(
+                    notice.resolve(language),
+                    color = PlayerWhite.copy(alpha = .78f),
+                    fontSize = playerSp(13, scale),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
     if (pickingArtist && track != null) {

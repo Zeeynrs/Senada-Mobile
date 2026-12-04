@@ -71,6 +71,8 @@ internal class AppearancePreferences(private val store: AppearanceStore) {
 
     fun setCrossfadeSeconds(seconds: Int) = update { it.copy(crossfadeSeconds = clampCrossfadeSeconds(seconds)) }
 
+    fun setSkipUnavailable(enabled: Boolean) = update { it.copy(skipUnavailable = enabled) }
+
     fun setCoverRadius(radiusDp: Int) = update { it.copy(coverRadius = clampCoverRadius(radiusDp)) }
 
     fun setPlayerBackdropFromCover(enabled: Boolean) = update { it.copy(playerBackdropFromCover = enabled) }
