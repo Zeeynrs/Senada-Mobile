@@ -18,6 +18,8 @@ internal fun importedAudioDir(context: Context): File = File(context.filesDir, "
 internal actual fun importedAudioStorage(context: PlatformContext): ImportedAudioStorage =
     AndroidLocalAudioFiles(context)
 
+internal actual fun localAudioFiles(context: PlatformContext): LocalAudioFiles = AndroidLocalAudioFiles(context)
+
 internal class AndroidLocalAudioFiles(context: Context) : LocalAudioFiles, ImportedAudioStorage {
     private val dir = importedAudioDir(context.applicationContext)
 
