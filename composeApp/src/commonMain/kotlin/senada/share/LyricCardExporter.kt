@@ -12,10 +12,6 @@ import senada.model.Track
 /** Kecepatan bingkai video kartu lirik. */
 internal const val CARD_FPS = 30
 
-/** Ukuran kartu dalam piksel: 360×640 dp pada `Density(3f)`. */
-private const val CARD_WIDTH_PX = 1080
-private const val CARD_HEIGHT_PX = 1920
-
 private const val MICROS_PER_SECOND = 1_000_000L
 private const val MILLIS_PER_SECOND = 1_000L
 
