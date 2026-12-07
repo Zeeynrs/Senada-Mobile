@@ -4,6 +4,30 @@ Senada Mobile adalah aplikasi musik untuk **Android dan iOS** yang dibangun deng
 
 Kode sumber tersedia di [Zeeynrs/Senada-Mobile](https://github.com/Zeeynrs/Senada-Mobile).
 
+## Pasang Senada
+
+Senada gratis, tanpa akun, dan tanpa iklan. Aplikasinya tidak ada di Play Store maupun App Store, jadi pasang langsung dari halaman ini.
+
+### Android
+
+1. Di ponsel Android, unduh **[Senada-Android.apk](https://github.com/Zeeynrs/Senada-Mobile/releases/latest/download/Senada-Android.apk)**.
+2. Buka file yang sudah diunduh. Bila Android meminta izin, izinkan **Instal aplikasi tak dikenal** untuk browser atau aplikasi file yang dipakai, lalu kembali.
+3. Ketuk **Instal**, lalu buka Senada.
+
+Versi baru bisa dipasang dari dalam aplikasi lewat **Pengaturan › Periksa pembaruan**.
+
+### iPhone
+
+Memasang di iPhone lebih repot. Apple tidak mengizinkan aplikasi dipasang langsung dari file, jadi perlu AltStore atau SideStore, dan untuk menyiapkannya perlu komputer (Windows atau Mac).
+
+1. Siapkan AltStore di iPhone dengan [panduan AltStore untuk Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows) atau [panduan AltStore untuk Mac](https://faq.altstore.io/altstore-classic/how-to-install-altstore-macos). SideStore juga bisa dipakai, dengan [panduannya sendiri](https://docs.sidestore.io/).
+2. Dari [rilis terbaru](https://github.com/Zeeynrs/Senada-Mobile/releases/latest), unduh file `Senada-iPhone-…-unsigned.ipa` ke iPhone.
+3. Di AltStore, buka **My Apps**, ketuk **+**, lalu pilih file `.ipa` tadi.
+
+Dengan akun Apple gratis, Senada harus ditandatangani ulang setiap 7 hari agar tetap bisa dibuka. AltStore atau SideStore melakukannya lewat **Refresh**. Untuk AltStore, refresh hanya berjalan saat komputer dengan AltServer menyala di Wi-Fi yang sama. Langkah lengkapnya ada di [Uji di iPhone dari Windows](docs/setup.md#uji-di-iphone-dari-windows).
+
+Di halaman rilis juga ada file `.delta` dan `.json`. File itu dipakai Senada untuk pembaruan dari dalam aplikasi dan tidak perlu diunduh.
+
 ## Status
 
 Senada sudah bisa mencari dan memutar lagu dari YouTube Music serta menampilkan sampul dan lirik sinkron dari LRCLIB. Audio tetap berjalan di latar belakang, dengan kontrol di layar kunci pada kedua platform dan di notifikasi media pada Android. Antrean tersimpan saat aplikasi ditutup. Mode ulangi dan acak, favorit, playlist lokal, serta riwayat juga sudah tersedia.
