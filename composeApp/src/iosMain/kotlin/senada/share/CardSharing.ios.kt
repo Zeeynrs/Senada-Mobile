@@ -24,6 +24,7 @@ import platform.Photos.PHPhotoLibrary
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
+import platform.UIKit.popoverPresentationController
 
 /** Bagikan lewat `UIActivityViewController` dan simpan ke Foto dengan izin tambah saja. */
 @Composable
