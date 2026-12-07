@@ -198,4 +198,35 @@ class AppVersionAndSelectorTest {
             ),
         )
     }
+
+    @Test
+    fun primaryApkPrefersVersionedNameWhenFixedCopyExists() {
+        val assets = listOf(
+            releaseAsset("Senada-Android.apk"),
+            releaseAsset("Senada-Android-1.2.0.apk"),
+            releaseAsset("Senada-Android-1.1.1-to-1.2.0.delta"),
+            releaseAsset("senada-android-delta.json"),
+        )
+        val orders = assets.indices.map { shift -> assets.drop(shift) + assets.take(shift) }
+            .flatMap { listOf(it, it.reversed()) }
+        for (order in orders) {
+            val selected = UpdateReleaseSelector.selectPrimaryAsset(order, UpdatePlatform.Android)
+            assertEquals("Senada-Android-1.2.0.apk", selected?.name, "urutan: ${order.map { it.name }}")
+        }
+    }
+
+    @Test
+    fun fixedCopyAloneStillSelected() {
+        val selected = UpdateReleaseSelector.selectPrimaryAsset(
+            listOf(releaseAsset("Senada-Android.apk")),
+            UpdatePlatform.Android,
+        )
+        assertEquals("Senada-Android.apk", selected?.name)
+    }
+
+    private fun releaseAsset(name: String) = ReleaseAsset(
+        name = name,
+        downloadUrl = "https://github.com/Zeeynrs/Senada-Mobile/releases/download/v1.2.0/$name",
+        sizeBytes = 1_000,
+    )
 }

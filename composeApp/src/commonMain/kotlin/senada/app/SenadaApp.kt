@@ -1,6 +1,7 @@
 package senada.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import senada.app.shell.AppShell
 import senada.audio.AudioEffectsController
 import senada.library.LibraryRepository
 import senada.playback.PlaybackController
+import senada.share.clearLyricCardCacheOnStart
 
 /** Titik masuk layar: tema Senada, pemuat gambar bersama, lalu kerangka aplikasi. */
 @Composable
@@ -47,6 +49,8 @@ internal fun SenadaApp(
     }.collectAsState(playback.state.value.currentEntry?.track)
     val context = LocalPlatformContext.current
     val downloads = remember(context) { offlineDownloads(context) }
+    // Kartu lirik dari sesi sebelumnya (gambar, video, audio sementara) tidak dibutuhkan lagi.
+    LaunchedEffect(context) { clearLyricCardCacheOnStart(context) }
     val artworkUrl = rememberOfflineArtwork(track?.id, downloads) ?: track?.artworkUrl
     var screenVisible by remember { mutableStateOf(false) }
 
