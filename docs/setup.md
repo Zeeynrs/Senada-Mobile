@@ -131,3 +131,23 @@ Lakukan di iPhone fisik dan Android (emulator boleh untuk iterasi, perangkat fis
 ## Pemeriksaan di GitHub
 
 Workflow [Mobile checks](../.github/workflows/check.yml) menjalankan build dan tes Android di Linux serta tes dan build simulator iOS di macOS ketika pull request dibuka atau diperbarui. Build simulator dapat diperiksa dari Linux lewat log GitHub. Pemasangan pada iPhone dan uji audio memerlukan pengujian perangkat tersendiri.
+
+## Rilis
+
+Rilis dibuat manual di halaman [Releases](https://github.com/Zeeynrs/Senada-Mobile/releases). Workflow [Android release](../.github/workflows/android-release.yml) hanya membangun dan menandatangani APK lalu menyimpannya sebagai artefak, jadi semua file di bawah diunggah sendiri. Setiap rilis `vX.Y.Z` berisi:
+
+| File | Isi |
+|---|---|
+| `Senada-Android-X.Y.Z.apk` | APK rilis bertanda tangan. Pembaruan dalam aplikasi mengunduh file ini. |
+| `Senada-Android.apk` | Salinan identik dari `Senada-Android-X.Y.Z.apk` dengan nama tetap, untuk tautan unduh di README (`releases/latest/download/Senada-Android.apk`). |
+| `Senada-Android-A.B.C-to-X.Y.Z.delta` | Patch delta dari versi sebelumnya. |
+| `senada-android-delta.json` | Manifest delta. `targetAssetName` harus menunjuk ke `Senada-Android-X.Y.Z.apk`, bukan ke salinan bernama tetap. |
+| `Senada-iPhone-X.Y.Z-unsigned.ipa` | IPA tanpa tanda tangan untuk AltStore atau SideStore. |
+
+Pemilih aset di aplikasi (`UpdateReleaseSelector.selectPrimaryAsset`) mengutamakan APK yang namanya memuat versi, jadi salinan bernama tetap tidak mengganggu pembaruan delta. Setelah APK berversi diunggah, buat dan unggah salinannya dari folder yang berisi APK itu:
+
+```sh
+cp Senada-Android-X.Y.Z.apk Senada-Android.apk && gh release upload vX.Y.Z Senada-Android.apk
+```
+
+Ganti `X.Y.Z` dengan versi rilis. Untuk rilis yang sudah punya `Senada-Android.apk`, tambahkan `--clobber` agar file lama diganti.
