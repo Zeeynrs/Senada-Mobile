@@ -117,7 +117,8 @@ private enum class CardNotice { Saved, SaveFailed, ExportFailed }
  * Menawarkan Gambar | Video ([availableFormats]), pratinjau kartu yang untuk video dianimasikan berulang tanpa suara,
  * saklar Suara lagu (bawaan menyala), serta Bagikan dan Simpan. File kartu baru dibuat saat Bagikan atau Simpan
  * diketuk; selama dibuat, sheet menampilkan progres dan Batal, dan tidak bisa ditutup tanpa membatalkan. Pemutaran
- * lagu tidak disentuh sama sekali. File di folder kartu dihapus saat sheet ditutup.
+ * lagu tidak disentuh sama sekali. File kartu yang sudah jadi dihapus saat aplikasi dibuka berikutnya, bukan saat
+ * sheet ditutup, karena aplikasi penerima share mungkin masih membacanya.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -212,8 +213,10 @@ private fun LyricCardSheetContent(
     val currentJob by rememberUpdatedState(job)
     DisposableEffect(exporter) {
         onDispose {
+            // Ekspor yang belum selesai dibatalkan (pengekspor menghapus file setengah jadi). File yang sudah jadi
+            // dibiarkan: aplikasi penerima share mungkin masih membacanya setelah sheet ditutup. Sisanya dihapus
+            // saat aplikasi dibuka berikutnya (clearLyricCardCacheOnStart).
             currentJob?.cancel()
-            exporter.clear()
         }
     }
 

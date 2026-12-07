@@ -83,7 +83,7 @@ Pengguna memilih A.
 - Durasi = `clipEndMs − clipStartMs`, ditambah jeda singkat di awal dan akhir (usulan Claude: 0,5 dtk). Batas atasnya 15 dtk. Bila 4 baris melebihi 15 dtk, bilah pilihan menyatakannya dan rentang dipotong di 15 dtk.
 - Laju bingkai: 30 fps (usulan Claude).
 - Pembuatan berjalan di latar belakang dengan progres dan bisa dibatalkan. Pemutaran lagu tidak terganggu.
-- File hasil disimpan di direktori cache aplikasi dan dibersihkan otomatis (usulan Claude: saat sheet ditutup atau saat aplikasi dibuka berikutnya).
+- File hasil disimpan di direktori cache aplikasi dan dibersihkan otomatis saat aplikasi dibuka berikutnya. File tidak dihapus saat sheet ditutup, karena aplikasi penerima share mungkin masih membacanya; ekspor yang dibatalkan langsung dihapus.
 
 ### Tata letak kartu
 
