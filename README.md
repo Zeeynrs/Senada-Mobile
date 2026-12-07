@@ -14,7 +14,7 @@ Senada gratis, tanpa akun, dan tanpa iklan. Aplikasinya tidak ada di Play Store 
 2. Buka file yang sudah diunduh. Bila Android meminta izin, izinkan **Instal aplikasi tak dikenal** untuk browser atau aplikasi file yang dipakai, lalu kembali.
 3. Ketuk **Instal**, lalu buka Senada.
 
-Versi baru bisa dipasang dari dalam aplikasi lewat **Pengaturan › Periksa pembaruan**.
+Versi baru bisa dipasang dari dalam aplikasi lewat **Profil › Tentang Senada › Periksa pembaruan**.
 
 ### iPhone
 
