@@ -31,7 +31,6 @@ import senada.resources.Res
 import senada.resources.nav_expand
 
 private val PrimaryTabs = listOf(AppDestination.Home, AppDestination.Library, AppDestination.Profile)
-private val DockControlInset = 3.dp
 
 @Composable
 internal fun FloatingNavBar(
@@ -93,11 +92,12 @@ internal fun DockSearchButton(selected: Boolean, onClick: () -> Unit) {
     val label = AppDestination.Search.label(LocalAppLanguage.current)
     GlassSurface(shape = CircleShape, modifier = Modifier.fillMaxSize()) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(DockControlInset)
-                .clip(CircleShape)
-                .background(dockTabBackground(selected))
+            modifier = Modifier.fillMaxSize()
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = label },
+                .semantics { contentDescription = label }
+                .padding(DockControlInset)
+                .clip(CircleShape)
+                .background(dockTabBackground(selected)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(SenadaIcons.Search, null, Modifier.size(24.dp), tint = dockTabTint(selected))

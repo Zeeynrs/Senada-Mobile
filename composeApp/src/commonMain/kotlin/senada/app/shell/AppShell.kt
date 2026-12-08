@@ -792,7 +792,11 @@ internal fun AppShell(
                         .align(Alignment.BottomCenter)
                         .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .padding(start = 16.dp, end = 16.dp, bottom = dockBottomInset),
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (overlay.visible) dockBottomInset else 0.dp,
+                        ),
                     enter = shellOverlayEnter(look),
                     exit = shellOverlayExit(look),
                 ) {

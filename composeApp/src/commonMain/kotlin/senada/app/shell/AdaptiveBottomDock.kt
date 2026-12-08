@@ -28,6 +28,9 @@ import androidx.compose.ui.util.lerp
 import senada.app.theme.LocalSenadaLook
 
 private val DockMinimumSize = 56.dp
+private val DockMinimumTouchTarget = 48.dp
+private val MinimumInlinePlayerWidth = 144.dp
+internal val DockControlInset = 3.dp
 internal val DockRowGap = 8.dp
 internal val DockMaxWidth = 540.dp
 
@@ -117,17 +120,25 @@ internal fun AdaptiveBottomDock(
         val width = constraints.maxWidth
         val rowHeightPx = rowHeight.roundToPx()
         val gap = minOf(DockRowGap.roundToPx(), width / 8)
-        val buttonWidth = minOf(DockMinimumSize.roundToPx(), (width - 2 * gap) / 3)
+        val minTarget = DockMinimumTouchTarget.roundToPx()
+        val tabsMinWidth = 3 * minTarget + 2 * DockControlInset.roundToPx()
+        val buttonWidth = minOf(
+            DockMinimumSize.roundToPx(),
+            (width - 2 * gap) / 3,
+            (width - gap - tabsMinWidth).coerceAtLeast(minTarget),
+        )
         val expandedTabsWidth = width - buttonWidth - gap
-        val compactTabsX = if (showMiniPlayer) 0 else (width - 2 * buttonWidth - gap) / 2
+        val inlinePlayer = showMiniPlayer && width - 2 * (buttonWidth + gap) >= MinimumInlinePlayerWidth.roundToPx()
+        val compactTabsX = if (inlinePlayer) 0 else (width - 2 * buttonWidth - gap) / 2
         val expandedSearchX = width - buttonWidth
-        val compactSearchX = if (showMiniPlayer) expandedSearchX else compactTabsX + buttonWidth + gap
+        val compactSearchX = if (inlinePlayer) expandedSearchX else compactTabsX + buttonWidth + gap
 
         // Make room horizontally before dropping the player between the two buttons.
         val narrow = (progress.value * 2f).coerceIn(0f, 1f)
         val lower = (progress.value * 2f - 1f).coerceIn(0f, 1f)
-        val playerX = lerp(0, buttonWidth + gap, narrow)
-        val tabsY = if (showMiniPlayer) lerp(rowHeightPx + gap, 0, lower) else 0
+        val playerX = if (inlinePlayer) lerp(0, buttonWidth + gap, narrow) else 0
+        val stackedHeight = if (showMiniPlayer) rowHeightPx + gap else 0
+        val tabsY = if (inlinePlayer) lerp(stackedHeight, 0, lower) else stackedHeight
         val tabsWidth = lerp(expandedTabsWidth, buttonWidth, narrow)
         val tabsHeight = lerp(rowHeightPx, buttonWidth, narrow)
         val tabsPlaceable = tabs.measure(Constraints.fixed(tabsWidth, tabsHeight))
