@@ -29,6 +29,8 @@ internal fun importedAudioDirectory(): String? = NSFileManager.defaultManager.UR
 
 internal actual fun importedAudioStorage(context: PlatformContext): ImportedAudioStorage = IosLocalAudioFiles()
 
+internal actual fun localAudioFiles(context: PlatformContext): LocalAudioFiles = IosLocalAudioFiles()
+
 internal class IosLocalAudioFiles : LocalAudioFiles, ImportedAudioStorage {
     private val files = NSFileManager.defaultManager
 

@@ -1018,4 +1018,25 @@
     <string name="widget_no_daily_mixes">Putar beberapa lagu untuk mendapatkan mix harian</string>
     <string name="widget_nothing_playing">Belum ada lagu diputar</string>
     <string name="widget_open_app">Buka Senada</string>
+    <string name="lyric_card_title">Kartu lirik</string>
+    <string name="lyric_card_select_line">Pilih baris untuk kartu lirik</string>
+    <string name="lyric_card_toggle_line">Tambah atau lepas baris</string>
+    <string name="lyric_card_selection_close">Batalkan pilihan</string>
+    <plurals name="lyric_card_lines_selected">
+        <item quantity="other">%1$d baris dipilih</item>
+    </plurals>
+    <string name="lyric_card_seconds">%1$d dtk</string>
+    <string name="lyric_card_trimmed">Dipotong %1$d dtk</string>
+    <string name="lyric_card_share">Bagikan</string>
+    <string name="lyric_card_format_image">Gambar</string>
+    <string name="lyric_card_format_video">Video</string>
+    <string name="lyric_card_song_audio">Suara lagu</string>
+    <string name="lyric_card_preview_a11y">Pratinjau kartu lirik</string>
+    <string name="lyric_card_making_image">Membuat gambar…</string>
+    <string name="lyric_card_making_video">Membuat video…</string>
+    <string name="lyric_card_audio_missing">Suara lagu tidak bisa diambil, jadi video dibuat tanpa suara. Ini terjadi bila lagu belum diunduh saat offline, atau bila file impor bukan AAC/M4A (misalnya MP3).</string>
+    <string name="lyric_card_saved">Tersimpan ke galeri.</string>
+    <string name="lyric_card_save_failed">Gagal menyimpan ke galeri. Pastikan Senada diizinkan menambah foto.</string>
+    <string name="lyric_card_export_failed">Kartu gagal dibuat. Coba lagi.</string>
+    <string name="lyric_card_share_text">Dengar di Senada → https://github.com/Zeeynrs/Senada-Mobile</string>
 </resources>

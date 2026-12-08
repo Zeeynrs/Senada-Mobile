@@ -93,12 +93,22 @@ internal object UpdateReleaseSelector {
      */
     fun isUpdateNewer(installed: AppVersion, remote: AppVersion): Boolean = remote > installed
 
+    /**
+     * Memilih file unduhan utama untuk [platform].
+     *
+     * Di Android, rilis juga memuat salinan bernama tetap `Senada-Android.apk` (isinya sama dengan
+     * APK berversi) untuk tautan unduh di README. Manifest delta merujuk nama APK berversi, jadi APK
+     * yang namanya memuat versi (`1.2.0`) diutamakan agar pembaruan delta tetap bisa dipakai.
+     */
     fun selectPrimaryAsset(assets: List<ReleaseAsset>, platform: UpdatePlatform): ReleaseAsset? = when (platform) {
         UpdatePlatform.Android -> {
             val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-            apks.firstOrNull { it.name.contains("android", ignoreCase = true) && !it.name.contains("delta", ignoreCase = true) }
-                ?: apks.firstOrNull { !it.name.contains("delta", ignoreCase = true) }
-                ?: apks.firstOrNull()
+            val fullApks = apks.filterNot { it.name.contains("delta", ignoreCase = true) }
+            val pool = fullApks.filter { VERSIONED_NAME.containsMatchIn(it.name) }
+                .ifEmpty { fullApks }
+                .ifEmpty { apks }
+            pool.firstOrNull { it.name.contains("android", ignoreCase = true) }
+                ?: pool.firstOrNull()
         }
         UpdatePlatform.Ios -> {
             val ipas = assets.filter { it.name.endsWith(".ipa", ignoreCase = true) }
@@ -148,6 +158,9 @@ internal object UpdateReleaseSelector {
             targetSha256 = targetDigest,
         )
     }
+
+    /** Nomor versi `X.Y.Z` di dalam nama file, misalnya `Senada-Android-1.2.0.apk`. */
+    private val VERSIONED_NAME = Regex("""\d+\.\d+\.\d+""")
 
     private data class ParsedRelease(
         val release: GitHubRelease,

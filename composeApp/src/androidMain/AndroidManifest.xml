@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Diperlukan untuk distribusi sideload GitHub Releases (API 26+). Hapus jika kelak membuat build khusus Google Play. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Hanya Android 8–9: menyimpan kartu lirik ke galeri. Android 10+ memakai MediaStore tanpa izin. -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <application
         android:icon="@mipmap/ic_launcher"
         android:label="Senada"

@@ -113,6 +113,10 @@ import senada.app.theme.SenadaPalette
 import senada.catalog.artistChoicesFor
 import senada.catalog.canOpenArtist
 import senada.catalog.youtube.resizeGoogleArtwork
+import coil3.compose.LocalPlatformContext
+import senada.platform.localAudioFiles
+import senada.share.LineSelection
+import senada.share.LyricCardSheet
 import senada.lyrics.LyricsAppearance
 import senada.lyrics.LyricsDocument
 import senada.lyrics.LyricsOffsetController
@@ -195,6 +199,10 @@ internal fun NowPlayingScreen(
     var vinylLyricsSettingsOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsSyncOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsAttempt by remember(track?.id) { mutableStateOf(0) }
+    // Baris yang sedang dibuka di sheet kartu lirik; berganti lagu menutup sheet.
+    var shareSelection by remember(track?.id) { mutableStateOf<LineSelection?>(null) }
+    val platformContext = LocalPlatformContext.current
+    val localFiles = remember(platformContext) { localAudioFiles(platformContext) }
     val allOffsets by lyricsOffsets.state.collectAsState()
     val lyricsOffsetMs = track?.id?.let { allOffsets[it] } ?: 0
     val pinnedSources by lyricsSources.state.collectAsState()
@@ -270,6 +278,7 @@ internal fun NowPlayingScreen(
                                         track, lyrics, playback, lyricsAppearance,
                                         offsetMs = lyricsOffsetMs,
                                         showTrackHeader = false,
+                                        onShareLines = { shareSelection = it },
                                     ) {
                                         lyricsAttempt++
                                     }
@@ -304,7 +313,11 @@ internal fun NowPlayingScreen(
                                 lyricsSyncLabel = lyricsSyncLabel,
                             ) {
                                 if (isLyrics) {
-                                    LyricsPanel(track, lyrics, playback, lyricsAppearance, offsetMs = lyricsOffsetMs) {
+                                    LyricsPanel(
+                                        track, lyrics, playback, lyricsAppearance,
+                                        offsetMs = lyricsOffsetMs,
+                                        onShareLines = { shareSelection = it },
+                                    ) {
                                         lyricsAttempt++
                                     }
                                 } else {
@@ -321,6 +334,18 @@ internal fun NowPlayingScreen(
                     }
                     if (immersive && fullViewTheme == FullViewTheme.Vinyl && vinylLyricsSettingsOpen) {
                         LyricsSettingsSheet(appearance, { vinylLyricsSettingsOpen = false }, lyricsSourceHeader)
+                    }
+                    val shareDocument = (lyrics as? LyricsPanelResult.Ready)?.document
+                    val sharing = shareSelection
+                    if (immersive && sharing != null && track != null && shareDocument != null) {
+                        LyricCardSheet(
+                            track = track,
+                            document = shareDocument,
+                            selection = sharing,
+                            offsetMs = lyricsOffsetMs,
+                            localFiles = localFiles,
+                            onDismiss = { shareSelection = null },
+                        )
                     }
                     val activeTrackId = track?.id
                     if (immersive && lyricsSyncOpen && canSyncLyrics && activeTrackId != null) {

@@ -1045,4 +1045,26 @@
     <string name="widget_no_daily_mixes">Play a few songs to get your daily mixes</string>
     <string name="widget_nothing_playing">Nothing playing yet</string>
     <string name="widget_open_app">Open Senada</string>
+    <string name="lyric_card_title">Lyric card</string>
+    <string name="lyric_card_select_line">Select line for a lyric card</string>
+    <string name="lyric_card_toggle_line">Add or remove line</string>
+    <string name="lyric_card_selection_close">Cancel selection</string>
+    <plurals name="lyric_card_lines_selected">
+        <item quantity="one">%1$d line selected</item>
+        <item quantity="other">%1$d lines selected</item>
+    </plurals>
+    <string name="lyric_card_seconds">%1$d s</string>
+    <string name="lyric_card_trimmed">Trimmed to %1$d s</string>
+    <string name="lyric_card_share">Share</string>
+    <string name="lyric_card_format_image">Image</string>
+    <string name="lyric_card_format_video">Video</string>
+    <string name="lyric_card_song_audio">Song audio</string>
+    <string name="lyric_card_preview_a11y">Lyric card preview</string>
+    <string name="lyric_card_making_image">Making image…</string>
+    <string name="lyric_card_making_video">Making video…</string>
+    <string name="lyric_card_audio_missing">The song audio could not be added, so the video has no sound. This happens when the song is not downloaded and you are offline, or when an imported file is not AAC/M4A (for example MP3).</string>
+    <string name="lyric_card_saved">Saved to your gallery.</string>
+    <string name="lyric_card_save_failed">Could not save to your gallery. Check that Senada may add photos.</string>
+    <string name="lyric_card_export_failed">The card could not be made. Try again.</string>
+    <string name="lyric_card_share_text">Listen on Senada → https://github.com/Zeeynrs/Senada-Mobile</string>
 </resources>
