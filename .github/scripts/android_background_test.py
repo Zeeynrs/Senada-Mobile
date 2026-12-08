@@ -23,6 +23,7 @@ FIRST = "Selepas Hujan"
 SECOND = "Sebelum Pagi"
 QUEUE_ACTION = "Tambahkan ke antrean"
 OPEN_NOW_PLAYING = "Buka pemutar"
+EXPAND_DOCK = ("Buka navigasi", "Expand navigation")
 HOME_RECENT_HEADING = "Baru saja diputar"
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else "build/android-e2e")
 STATES = {"0": "NONE", "1": "STOPPED", "2": "PAUSED", "3": "PLAYING", "6": "BUFFERING", "7": "ERROR"}
@@ -254,7 +255,43 @@ def tap_desc(label: str, index: int = 0) -> bool:
 
 def open_tab(label: str) -> bool:
     """Tab di navigasi bawah yang mengambang punya content-desc sesuai labelnya."""
-    return tap_desc(label)
+    if tap_desc(label):
+        return True
+    return any(tap_desc(expand) for expand in EXPAND_DOCK) and tap_desc(label)
+
+
+def check_adaptive_bottom_dock() -> None:
+    if not check(open_tab("Profil"), "Dock membuka Profil melalui tab utama"):
+        return
+
+    def dock_layout(compact: bool) -> bool:
+        tree = ui_tree()
+        if tree is None:
+            return False
+        def find(label: str) -> list[tuple[int, int, int, int]]:
+            return ui_bounds(label, attribute="content-desc", root=tree)
+
+        player, search = find(OPEN_NOW_PLAYING), find("Cari")
+        if not player or not search:
+            return False
+        if compact:
+            player_center = player[-1][1] + player[-1][3]
+            search_center = search[-1][1] + search[-1][3]
+            return bool(find(EXPAND_DOCK[0]) and player[-1][0] < search[-1][0] and abs(player_center - search_center) <= 2)
+        return bool(all(find(tab) for tab in ("Beranda", "Library", "Profil")) and player[-1][3] < search[-1][1])
+
+    width, height = screen_size()
+    x, top, bottom = width // 2, height // 3, height * 2 // 3
+    try:
+        check(wait_for(lambda: dock_layout(False), 5), "Dock terbuka menampilkan tiga tab dan mini player di atasnya")
+        shell(f"input swipe {x} {bottom} {x} {top} 350")
+        check(wait_for(lambda: dock_layout(True), 5), "Gulir ke bawah merapatkan mini player dan tombol Cari dalam satu baris")
+        shell(f"input swipe {x} {top} {x} {bottom} 350")
+        check(wait_for(lambda: dock_layout(False), 5), "Gulir balik membuka dock")
+        shell(f"input swipe {x} {bottom} {x} {top} 350")
+        check(tap_desc(EXPAND_DOCK[0]) and wait_for(lambda: dock_layout(False), 5), "Tombol navigasi membuka dock saat ringkas")
+    finally:
+        open_tab("Cari")
 
 
 def open_now_playing() -> bool:
@@ -550,9 +587,9 @@ def check_profile_shell() -> None:
     if not check(wait_for(lambda: ui_bounds("Halo lagi, Uji!"), 5), "Sapaan memakai nama yang disimpan"):
         return
     root = ui_tree()
-    nav = desc_point("Profil")
-    initial_in_nav = root is not None and nav is not None and any(
-        x1 <= nav[0] <= x2 and y1 <= nav[1] <= y2
+    initial_in_nav = root is not None and any(
+        left <= x1 <= x2 <= right and top <= y1 <= y2 <= bottom
+        for left, top, right, bottom in ui_bounds("Profil", attribute="content-desc", root=root)
         for x1, y1, x2, y2 in ui_bounds("U", root=root)
     )
     check(initial_in_nav, "Navbar menampilkan inisial U")
@@ -1892,7 +1929,7 @@ def overlay_top(root: ET.Element, height: int) -> int:
     """Batas atas mini player dan navigasi bawah yang mengambang di atas isi tab."""
     tops = [
         box[1]
-        for label in (OPEN_NOW_PLAYING, "Open Now Playing", "Beranda", "Home")
+        for label in (OPEN_NOW_PLAYING, "Open Now Playing", "Beranda", "Home", *EXPAND_DOCK)
         for box in ui_bounds(label, attribute="content-desc", root=root)
     ]
     return min(tops, default=height)
@@ -2320,6 +2357,7 @@ def scenario() -> None:
     if ready and int(ready["position"]) > 1_000:
         shell("cmd media_session dispatch previous")
         ready = wait_session("PAUSED", FIRST, 5, max_ms=1_000)
+    check_adaptive_bottom_dock()
     check_now_playing_swipes()
     if not check(open_now_playing(), "Mini player membuka Sedang diputar"):
         screenshot("02-ui")

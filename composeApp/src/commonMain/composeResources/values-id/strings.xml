@@ -43,6 +43,7 @@
     <string name="nav_search">Cari</string>
     <string name="nav_library">Library</string>
     <string name="nav_profile">Profil</string>
+    <string name="nav_expand">Buka navigasi</string>
     <string name="nav_bar_label">Navigasi utama</string>
 
     <string name="route_stats">Statistik dengar</string>
