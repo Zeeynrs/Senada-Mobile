@@ -75,6 +75,7 @@ internal fun createPlayback(
         normalizedOutput, scope,
         isDownloaded = { track -> offline.state.value.song(track.id) != null },
         crossfadeMs = { withContext(Dispatchers.Default) { store.load().crossfadeSeconds * 1_000L } },
+        skipUnavailable = { withContext(Dispatchers.Default) { store.load().skipUnavailable } },
         offlineSelectionFor = { entry ->
             val snapshot = offline.state.value
             val song = if (canDownloadOffline(entry.track) && (!snapshot.ready || snapshot.song(entry.track.id) != null)) {

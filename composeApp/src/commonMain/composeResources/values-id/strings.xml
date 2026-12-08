@@ -393,6 +393,9 @@
     <string name="autoplay_title">Putar otomatis</string>
     <string name="autoplay_label">Lanjutkan dengan lagu serupa</string>
     <string name="autoplay_desc">Saat antrean habis, Senada menambahkan lagu dari radio lagu terakhir</string>
+    <string name="player_skipped_unavailable">“%1$s” dilewati karena tidak tersedia.</string>
+    <string name="skip_unavailable_label">Lewati lagu yang tidak tersedia</string>
+    <string name="skip_unavailable_desc">Paling banyak 3 berturut-turut. Lagu tidak dilewati saat koneksi bermasalah.</string>
     <string name="crossfade_title">Transisi lagu</string>
     <string name="crossfade_label">Padukan lagu ke lagu berikutnya</string>
     <string name="crossfade_desc">Lagu berikutnya mulai terdengar pelan-pelan sebelum lagu sekarang selesai</string>
@@ -441,6 +444,8 @@
     <string name="fx_effect_off">Efek mati</string>
     <string name="fx_loudness">Samakan volume</string>
     <string name="fx_loudness_desc">Meredam lagu yang lebih keras di YouTube Music</string>
+    <string name="fx_skip_silence">Lewati bagian senyap</string>
+    <string name="fx_skip_silence_desc">Melompati bagian hening di awal, tengah, atau akhir lagu</string>
     <string name="fx_reverb">Reverb</string>
     <string name="fx_reverb_desc">Memberi kesan ruang pada lagu</string>
     <string name="fx_reverb_mix">Campuran</string>

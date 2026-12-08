@@ -26,43 +26,55 @@ import senada.resources.crossfade_desc
 import senada.resources.crossfade_label
 import senada.resources.crossfade_seconds
 import senada.resources.crossfade_title
+import senada.resources.skip_unavailable_desc
+import senada.resources.skip_unavailable_label
 import senada.resources.state_off
 import senada.resources.state_on
 
 @Composable
 internal fun AutoplaySection(preferences: AppearancePreferences) {
     val settings = preferences.settings
-    val enabled = settings?.autoplay ?: true
-    val stateLabel = appString(if (enabled) Res.string.state_on else Res.string.state_off)
     SettingsCard(appString(Res.string.autoplay_title)) {
-        Row(
-            Modifier.fillMaxWidth()
-                .toggleable(
-                    value = enabled,
-                    enabled = settings != null,
-                    role = Role.Switch,
-                    onValueChange = preferences::setAutoplay,
-                )
-                .semantics { stateDescription = stateLabel }
-                .heightIn(min = 48.dp)
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    appString(Res.string.autoplay_label),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    appString(Res.string.autoplay_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            SenadaSwitch(enabled, onCheckedChange = null, enabled = settings != null)
+        SettingsSwitchRow(
+            label = appString(Res.string.autoplay_label),
+            description = appString(Res.string.autoplay_desc),
+            checked = settings?.autoplay ?: true,
+            enabled = settings != null,
+            onChange = preferences::setAutoplay,
+        )
+        SettingsSwitchRow(
+            label = appString(Res.string.skip_unavailable_label),
+            description = appString(Res.string.skip_unavailable_desc),
+            checked = settings?.skipUnavailable ?: true,
+            enabled = settings != null,
+            onChange = preferences::setSkipUnavailable,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    val stateLabel = appString(if (checked) Res.string.state_on else Res.string.state_off)
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .semantics { stateDescription = stateLabel }
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        SenadaSwitch(checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

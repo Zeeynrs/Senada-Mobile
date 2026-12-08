@@ -36,6 +36,7 @@ import senada.audio.AudioEffectsController
 import senada.audio.ReverbRoom
 import senada.audio.ReverbSettings
 import senada.audio.BassBoostSettings
+import senada.audio.supportsSkipSilence
 import senada.resources.Res
 import senada.resources.audiolab_fx_multiline
 import senada.resources.audiolab_speed_pitch_title
@@ -46,6 +47,8 @@ import senada.resources.fx_bass_strength_a11y
 import senada.resources.fx_effect_off
 import senada.resources.fx_loudness
 import senada.resources.fx_loudness_desc
+import senada.resources.fx_skip_silence
+import senada.resources.fx_skip_silence_desc
 import senada.resources.fx_pitch_lock
 import senada.resources.fx_pitch_lock_desc
 import senada.resources.fx_reverb
@@ -132,16 +135,29 @@ internal fun LazyListScope.soundFxScreen(
         )
     }
     item(key = "soundfx-loudness") {
-        LoudnessCard(
+        SwitchCard(
+            title = appString(Res.string.fx_loudness),
+            description = appString(Res.string.fx_loudness_desc),
             checked = effects.loudnessMatch,
             enabled = loudnessSettings != null,
             onToggle = { on -> loudnessSettings?.update { it.copy(loudnessMatch = on) } },
         )
     }
+    if (supportsSkipSilence) {
+        item(key = "soundfx-skip-silence") {
+            SwitchCard(
+                title = appString(Res.string.fx_skip_silence),
+                description = appString(Res.string.fx_skip_silence_desc),
+                checked = effects.skipSilence,
+                enabled = controlsEnabled,
+                onToggle = { on -> audioEffects?.update { it.copy(skipSilence = on) } },
+            )
+        }
+    }
 }
 
 @Composable
-private fun LoudnessCard(checked: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
+private fun SwitchCard(title: String, description: String, checked: Boolean, enabled: Boolean, onToggle: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
     SenadaCard {
         Row(
@@ -149,10 +165,9 @@ private fun LoudnessCard(checked: Boolean, enabled: Boolean, onToggle: (Boolean)
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val loudnessTitle = appString(Res.string.fx_loudness)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = loudnessTitle,
+                    text = title,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -161,7 +176,7 @@ private fun LoudnessCard(checked: Boolean, enabled: Boolean, onToggle: (Boolean)
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = appString(Res.string.fx_loudness_desc),
+                    text = description,
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                     color = colors.onSurfaceVariant,
                 )
@@ -170,7 +185,7 @@ private fun LoudnessCard(checked: Boolean, enabled: Boolean, onToggle: (Boolean)
                 checked = checked,
                 onCheckedChange = onToggle,
                 enabled = enabled,
-                modifier = Modifier.semantics { contentDescription = loudnessTitle },
+                modifier = Modifier.semantics { contentDescription = title },
             )
         }
     }

@@ -138,7 +138,10 @@ private class ExoAudioOutput(private val context: Context, initialEffects: Audio
     }
 
     fun updateEffects(effects: AudioEffects): Boolean {
-        decks.forEach { it.effects.update(effects) }
+        decks.forEach {
+            it.effects.update(effects)
+            it.player.skipSilenceEnabled = effects.skipSilence
+        }
         val parameters = PlaybackParameters(effects.speed, if (effects.pitchLock) 1f else effects.speed)
         if (parameters == playbackParameters) return false
         decks.forEach { it.player.playbackParameters = parameters }
