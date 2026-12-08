@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import senada.app.appString
@@ -37,8 +38,6 @@ import senada.resources.action_pause
 import senada.resources.action_play
 import senada.resources.player_next
 
-private val MiniArtworkSize = 44.dp
-
 /** Mini player tampil bila ada yang bisa diputar: antrean berisi lagu, atau sampel uji sedang dipilih. */
 internal fun showsMiniPlayer(state: PlaybackState): Boolean =
     state.queue.entries.isNotEmpty() || state.audio.selection != null
@@ -49,10 +48,12 @@ internal fun showsMiniPlayer(state: PlaybackState): Boolean =
 @Composable
 internal fun MiniPlayer(
     state: PlaybackState,
+    rowHeight: Dp,
     onOpen: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val track = state.currentEntry?.track ?: state.queue.entries.firstOrNull()?.track
     val title = track?.title ?: state.audio.selection?.title.orEmpty()
@@ -61,9 +62,11 @@ internal fun MiniPlayer(
     val openLabel = appString(Res.string.a11y_open_now_playing)
     val playPauseLabel = appString(if (playing) Res.string.action_pause else Res.string.action_play)
     val nextLabel = appString(Res.string.player_next)
+    val artworkSize = if (compact) 34.dp else 40.dp
     GlassSurface(shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = modifier
+                .fillMaxWidth()
                 .clickable(onClick = onOpen)
                 .semantics {
                     contentDescription = openLabel
@@ -72,34 +75,34 @@ internal fun MiniPlayer(
                         true
                     })
                 }
-                .heightIn(min = 60.dp)
-                .padding(start = 8.dp, end = 8.dp),
+                .heightIn(min = rowHeight)
+                .padding(start = 8.dp, end = if (compact) 4.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 12.dp),
         ) {
             // Sampul bundar mengisi tinggi pil dengan jarak yang sama di setiap sisi; tanpa sampul tampil ikon lagu.
             Box(
-                Modifier.size(MiniArtworkSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+                Modifier.size(artworkSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     SenadaIcons.MusicNote,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(if (compact) 18.dp else 22.dp),
                 )
                 track?.artworkUrl?.let { url ->
                     AsyncImage(
                         model = remember(url) { resizeGoogleArtwork(url, 144) },
                         contentDescription = null,
-                        modifier = Modifier.size(MiniArtworkSize),
+                        modifier = Modifier.size(artworkSize),
                         contentScale = ContentScale.Crop,
                     )
                 }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (subtitle.isNotEmpty()) {
+                if (!compact && subtitle.isNotEmpty()) {
                     Text(
                         subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -115,7 +118,7 @@ internal fun MiniPlayer(
             ) {
                 Icon(if (playing) SenadaIcons.Pause else SenadaIcons.Play, null, Modifier.size(20.dp))
             }
-            if (onNext != null) {
+            if (onNext != null && !compact) {
                 IconButton(
                     onClick = onNext,
                     enabled = state.canGoNext,

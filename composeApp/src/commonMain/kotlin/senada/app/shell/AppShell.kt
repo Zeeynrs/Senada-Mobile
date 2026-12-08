@@ -3,17 +3,18 @@ package senada.app.shell
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -400,9 +402,6 @@ internal fun AppShell(
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
     val imeVisible = imeInsets.getBottom(density) > 0
-    // Tinggi bilah bawah diukur, bukan ditebak: dengan font besar mini player dan navigasi ikut membesar,
-    // dan baris terakhir tetap harus bisa digulir ke atasnya.
-    var overlayHeight by remember { mutableStateOf(0.dp) }
     var shellWidthPx by remember { mutableStateOf(0) }
     var shellHeightPx by remember { mutableStateOf(0) }
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
@@ -439,14 +438,20 @@ internal fun AppShell(
         profileDetail = profileDetail,
         miniPlayerVisible = miniPlayerVisible,
     )
+    val dockBottomInset = maxOf(24.dp, safeBottom)
+    val dockHeight = dockRowHeight()
     val bottomPadding = when {
         imeVisible -> BelowContentGap
         !overlay.visible -> maxOf(40.dp, safeBottom)
-        else -> overlayHeight + BelowContentGap
+        // Reserve the expanded footprint so shrinking the dock can't move the list while scrolling.
+        overlay.showNavBar && overlay.showMiniPlayer -> dockBottomInset + dockHeight * 2 + DockRowGap + BelowContentGap
+        else -> dockBottomInset + dockHeight + BelowContentGap
     }
     val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
         rememberLazyListState()
     }
+    val dockScroll = remember(listState, imeVisible) { DockScrollState() }
+    val dockScrollConnection = rememberDockScrollConnection(dockScroll, listState)
     LaunchedEffect(profileRoute, focusSoundFxSpeed) {
         if (profileRoute == ProfileRoute.SoundFx && focusSoundFxSpeed) {
             listState.animateScrollToItem(soundFxSpeedItemIndex(fullAudioEffectsAvailable))
@@ -498,6 +503,7 @@ internal fun AppShell(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (overlay.showNavBar) Modifier.nestedScroll(dockScrollConnection) else Modifier)
                     .shellPageMotion(pageKey, look)
                     .then(if (look.glass) Modifier.hazeSource(glassState) else Modifier)
                     .then(
@@ -769,42 +775,41 @@ internal fun AppShell(
             }
 
             CompositionLocalProvider(LocalGlassState provides glassState) {
-                Column(
+                val miniPlayer: @Composable (Boolean) -> Unit = { compact ->
+                    MiniPlayer(
+                        state = state,
+                        rowHeight = dockHeight,
+                        onOpen = navigator::openNowPlaying,
+                        onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
+                        onNext = if (profilePage) null else playback::next,
+                        modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
+                        compact = compact,
+                    )
+                }
+                AnimatedVisibility(
+                    visible = overlay.visible,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .onSizeChanged { overlayHeight = with(density) { it.height.toDp() } }
                         .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            bottom = if (overlay.visible) maxOf(24.dp, safeBottom) else 0.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = dockBottomInset),
+                    enter = shellOverlayEnter(look),
+                    exit = shellOverlayExit(look),
                 ) {
-                    AnimatedVisibility(
-                        visible = overlay.showMiniPlayer,
-                        enter = shellOverlayEnter(look),
-                        exit = shellOverlayExit(look),
-                    ) {
-                        MiniPlayer(
-                            state = state,
-                            onOpen = navigator::openNowPlaying,
-                            onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
-                            onNext = if (profilePage) null else playback::next,
-                            modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = overlay.showNavBar,
-                        enter = shellOverlayEnter(look),
-                        exit = shellOverlayExit(look),
-                    ) {
-                        FloatingNavBar(
+                    if (profileDetail) {
+                        if (miniPlayerVisible) {
+                            Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
+                        }
+                    } else {
+                        AdaptiveBottomDock(
+                            dock = dockScroll,
+                            rowHeight = dockHeight,
                             current = navigator.destination,
                             onSelect = navigator::select,
                             profileName = profile.name,
                             profilePhoto = profilePhoto,
+                            showMiniPlayer = miniPlayerVisible,
+                            miniPlayer = miniPlayer,
                         )
                     }
                 }

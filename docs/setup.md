@@ -55,7 +55,7 @@ Untuk membuka aplikasinya, jalankan `open iosApp/Senada.xcodeproj`, pilih simula
 
 ## Navigasi
 
-Navigasi bawah yang mengambang punya empat tujuan: **Beranda**, **Cari**, **Library**, dan **Pengaturan**. Saat antrean berisi lagu, mini player muncul di atasnya; ketuk mini player untuk membuka **Sedang diputar** (kontrol, lirik, dan antrean). Tombol kembali Android menutup Sedang diputar lebih dulu, lalu daftar Paling sering diputar atau detail playlist yang terbuka, lalu kembali ke Beranda sebelum keluar dari aplikasi. Di iPhone, Sedang diputar ditutup lewat tombol panah turun.
+Navigasi bawah menampilkan tiga tab, **Beranda**, **Library**, dan **Profil**, dengan tombol **Cari** di sampingnya. Saat pengguna menggulir ke bawah, ketiga tab diringkas menjadi satu tombol dan mini player berpindah ke baris yang sama. Gulir balik atau ketuk tombol navigasi untuk menampilkan semua tab lagi. Ketuk mini player untuk membuka **Sedang diputar**, yang memuat kontrol, lirik, dan antrean. Tombol kembali Android menutup Sedang diputar lebih dulu, lalu daftar Paling sering diputar atau detail playlist yang terbuka, lalu kembali ke Beranda sebelum keluar dari aplikasi. Di iPhone, Sedang diputar ditutup lewat tombol panah turun.
 
 ## Uji Beranda
 
