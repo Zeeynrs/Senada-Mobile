@@ -1,12 +1,61 @@
-# Senada Mobile
+<div align="center">
 
-Senada Mobile adalah aplikasi musik untuk **Android dan iOS** yang dibangun dengan **Kotlin Multiplatform dan Compose Multiplatform**. Versi stabil pertama, 1.1.0, tersedia di halaman [Releases](https://github.com/Zeeynrs/Senada-Mobile/releases).
+<img src="docs/images/logo.png" alt="Logo Senada" width="96">
 
-Kode sumber tersedia di [Zeeynrs/Senada-Mobile](https://github.com/Zeeynrs/Senada-Mobile).
+# Senada
+
+**Pemutar musik gratis untuk Android dan iPhone.**
+Tanpa akun, tanpa iklan, tanpa langganan. Cari lagu apa saja, ikuti liriknya kata demi kata, lalu bagikan baris favoritmu.
+
+[![Rilis terbaru](https://img.shields.io/github/v/release/Zeeynrs/Senada-Mobile?label=rilis&color=0E0E10)](https://github.com/Zeeynrs/Senada-Mobile/releases/latest)
+[![Unduhan](https://img.shields.io/github/downloads/Zeeynrs/Senada-Mobile/total?label=unduhan&color=1f7a63)](https://github.com/Zeeynrs/Senada-Mobile/releases)
+![Android dan iOS](https://img.shields.io/badge/platform-Android%20%7C%20iOS-555)
+[![Lisensi GPL-3.0](https://img.shields.io/github/license/Zeeynrs/Senada-Mobile?label=lisensi&color=555)](LICENSE)
+
+### [⬇ Unduh untuk Android](https://github.com/Zeeynrs/Senada-Mobile/releases/latest/download/Senada-Android.apk) · [Pasang di iPhone](#iphone)
+
+<br>
+
+<img src="docs/images/cari.png" alt="Layar Cari dengan lagu populer dari YouTube Music" width="200">
+<img src="docs/images/sedang-diputar.png" alt="Layar Sedang diputar dengan piringan hitam" width="200">
+<img src="docs/images/favorit.png" alt="Koleksi Favorit di Library" width="200">
+<img src="docs/images/warna-aksen.png" alt="Pilihan tema dan warna aksen" width="200">
+
+</div>
+
+## Kenapa Senada?
+
+### 🎵 Semua lagu YouTube Music, langsung di ponsel
+- Cari lagu, artis, album, dan playlist. Beranda menampilkan lagu populer, rekomendasi, dan **Daily Mix** yang disusun dari lagu yang sering kamu putar dan favoritkan.
+- Saat antrean habis, Senada **memutar lagu serupa** secara otomatis.
+- **Pindahkan playlist** dari YouTube Music, Spotify, Apple Music, atau Deezer cukup dengan menempel tautannya. Tautan lagu yang dibagikan dari aplikasi lain juga langsung terbuka di Senada.
+- **Unduh** lagu, playlist, atau album untuk didengar tanpa internet, atau putar file audio dari ponselmu sendiri.
+
+### 🎤 Lirik yang ikut bernyanyi
+- Lirik sinkron dengan **efek karaoke per kata**, diambil dari enam sumber (BetterLyrics, LyricsPlus, LRCLIB, NetEase, QQ Music, KuGou). Kalau hasilnya kurang pas, sumber lain bisa dipilih per lagu.
+- **Terjemahan** lirik, dan **romanisasi** untuk lirik Korea, juga Jepang dan Mandarin bila sumber liriknya menyediakan.
+- Lirik terlambat atau terlalu cepat? Geser waktunya per lagu.
+- **Kartu lirik** *(rilis berikutnya)*: tekan lama sebuah baris, pilih hingga 4 baris, lalu bagikan sebagai gambar atau video pendek bergaya karaoke, bisa dengan suara lagunya, ke Instagram Story, WhatsApp, atau TikTok.
+
+### 🎚️ Suara yang bisa kamu atur
+- **Audio Lab** dengan equalizer dan efek suara, plus penyama volume agar lagu yang satu tidak lebih keras dari lagu berikutnya.
+- **Crossfade** antarlagu, kecepatan putar, dan timer tidur.
+- *(Rilis berikutnya)* Lagu yang tidak tersedia dilewati otomatis, tombol **Coba lagi** saat jaringan putus, dan **lewati bagian senyap** di Android.
+
+### 🎨 Tampilan yang enak dilihat
+- Warna aplikasi **mengikuti sampul lagu** yang sedang diputar, atau pilih sendiri dari belasan warna aksen. Tersedia tema terang dan gelap.
+- Layar Sedang diputar layar penuh dengan sampul atau piringan hitam, efek kaca, dan mini player yang bisa digeser.
+- **Widget layar utama** di Android dan iPhone untuk lagu yang sedang diputar dan Daily Mix.
+- Tersedia dalam Bahasa Indonesia dan English.
+
+### 🔒 Milikmu sendiri
+- Tidak perlu daftar atau login. Favorit, playlist, riwayat, dan **statistik dengar** tersimpan di ponselmu.
+- Cadangkan library ke satu file, lalu pulihkan di ponsel lain atau di [Senada Desktop](https://github.com/Zeeynrs/Senada).
+- Di Android, versi baru bisa dipasang dari dalam aplikasi, dan unduhannya kecil karena hanya bagian yang berubah yang diunduh.
 
 ## Pasang Senada
 
-Senada gratis, tanpa akun, dan tanpa iklan. Aplikasinya tidak ada di Play Store maupun App Store, jadi pasang langsung dari halaman ini.
+Senada tidak ada di Play Store maupun App Store, jadi pasang langsung dari halaman ini.
 
 ### Android
 
@@ -28,66 +77,31 @@ Dengan akun Apple gratis, Senada harus ditandatangani ulang setiap 7 hari agar t
 
 Di halaman rilis juga ada file `.delta` dan `.json`. File itu dipakai Senada untuk pembaruan dari dalam aplikasi dan tidak perlu diunduh.
 
-## Status
+## Tentang sumber musik
 
-Senada sudah bisa mencari dan memutar lagu dari YouTube Music serta menampilkan sampul dan lirik sinkron dari LRCLIB. Audio tetap berjalan di latar belakang, dengan kontrol di layar kunci pada kedua platform dan di notifikasi media pada Android. Antrean tersimpan saat aplikasi ditutup. Mode ulangi dan acak, favorit, playlist lokal, serta riwayat juga sudah tersedia.
+Senada memutar musik langsung dari YouTube Music di ponselmu, tanpa server Senada di tengahnya. Cara ini tidak diizinkan oleh [Ketentuan Layanan YouTube](https://www.youtube.com/static?template=terms), dan karena itulah Senada hanya dibagikan lewat halaman ini, bukan lewat Google Play atau App Store. Pertimbangannya ada di [evaluasi sumber audio](docs/superpowers/research/2026-11-21-evaluasi-sumber-audio.md).
 
-- **Emulator Android di CI.** Uji dengan lagu contoh mencakup pemutaran saat layar mati, perpindahan otomatis, kontrol media sistem, dan penggeseran posisi saat dijeda. [Hasil uji emulator Android](https://github.com/Zeeynrs/Senada-Mobile/pull/14)
-- **iPhone fisik.** Pencarian dan pemutaran YouTube Music, kontrol layar kunci, sampul, pemulihan antrean, lirik sinkron, ulangi dan acak, serta favorit, playlist, dan riwayat sudah diuji. [YouTube Music](https://github.com/Zeeynrs/Senada-Mobile/pull/9) · [Sampul](https://github.com/Zeeynrs/Senada-Mobile/pull/10) · [Antrean](https://github.com/Zeeynrs/Senada-Mobile/pull/11) · [Lirik](https://github.com/Zeeynrs/Senada-Mobile/pull/12) · [Ulangi dan acak](https://github.com/Zeeynrs/Senada-Mobile/pull/15) · [Library](https://github.com/Zeeynrs/Senada-Mobile/pull/16)
-- **Cadangan library.** Ekspor dan impor library dalam format Senada Desktop versi 1 tersedia di tab **Pengaturan**, dengan ringkasan sebelum impor diterapkan. Format dan aturan penggabungan tercakup dalam tes otomatis; pemilih file dan pertukaran dengan Senada Desktop belum diuji di iPhone fisik. [Lapisan data](https://github.com/Zeeynrs/Senada-Mobile/pull/18) · [Layar ekspor dan impor](https://github.com/Zeeynrs/Senada-Mobile/pull/20)
+## Untuk pengembang
 
-## Sumber audio dan distribusi
-
-Senada mengakses YouTube Music langsung dari ponsel tanpa server Senada. Cara akses ini tidak diizinkan oleh Ketentuan Layanan YouTube. Karena itu, distribusi Senada Mobile hanya melalui sideload (APK langsung di Android dan IPA lewat AltStore di iOS), di luar Google Play dan App Store. [Evaluasi sumber audio](docs/superpowers/research/2026-11-21-evaluasi-sumber-audio.md) · [Ketentuan Layanan YouTube](https://www.youtube.com/static?template=terms)
-
-## Memasang untuk pengujian
-
-- **Android.** Pasang APK debug dari artefak **Mobile checks** atau buat dan pasang APK dari kode sumber. [Panduan Android](docs/setup.md#android) · [Pemeriksaan di GitHub](docs/setup.md#pemeriksaan-di-github)
-- **iOS.** Pasang IPA uji di iPhone fisik lewat AltStore atau jalankan aplikasi di simulator melalui Xcode di Mac. [Uji di iPhone dari Windows](docs/setup.md#uji-di-iphone-dari-windows) · [Panduan iOS](docs/setup.md#ios)
-
-## Rencana pengembangan
-
-- [Rencana implementasi Senada Mobile](docs/superpowers/plans/2026-11-18-senada-mobile.md) — arsitektur, delapan tahap pengerjaan, pengujian, dan kriteria selesai.
-- [Studi Mochy Music dan Metrolist](docs/superpowers/research/2026-11-18-mochy-metrolist-lessons.md) — temuan dari kode sumber dan usulan yang relevan untuk Senada.
-
-## Teknologi
+Senada ditulis sekali dengan **Kotlin Multiplatform** dan **Compose Multiplatform**, lalu berjalan di Android dan iOS.
 
 | Bagian | Teknologi |
 |---|---|
-| Tampilan bersama | Compose Multiplatform |
-| Logika fitur | Kotlin Multiplatform, Coroutines dan Flow |
-| Jaringan | Ktor Client 3.3.3 |
-| Library lokal | SQLite melalui SQLDelight 2.2.1 |
-| Sampul | Coil Multiplatform 3.3.0 |
-| Lirik | LRCLIB |
-| Audio Android | Media3/ExoPlayer |
-| Audio iOS | AVPlayer |
-| Build iOS | Mesin macOS, termasuk layanan CI |
+| Tampilan | Compose Multiplatform |
+| Logika | Kotlin Multiplatform, Coroutines, Flow |
+| Jaringan | Ktor Client |
+| Library lokal | SQLite lewat SQLDelight |
+| Gambar | Coil |
+| Audio | Media3/ExoPlayer di Android, AVPlayer di iOS |
 
-Versi dependensi lainnya tercatat di [version catalog](gradle/libs.versions.toml).
+Versi dependensi tercatat di [version catalog](gradle/libs.versions.toml). Cara membangun, menguji, dan merilis ada di [docs/setup.md](docs/setup.md). Setiap pull request diperiksa CI dengan tes Android dan iOS.
 
-## Fitur
-
-- [x] Pencarian lagu dan hasil berhalaman dari YouTube Music.
-- [x] Pemutar, antrean tersimpan, ulangi, acak, serta kontrol media sistem saat layar terkunci.
-- [x] Favorit, playlist lokal, dan riwayat.
-- [x] Lirik sinkron per baris.
-- [x] Tema terang dan gelap yang mengikuti pengaturan sistem.
-- [ ] Warna tema yang mengikuti sampul lagu.
-- [x] Ekspor dan impor cadangan library yang kompatibel dengan Senada Desktop (uji di perangkat masih berjalan).
-- [ ] Impor satu file audio lewat pemilih dokumen.
-
-## Langkah berikutnya
-
-1. Uji layar cadangan di iPhone dan Android, termasuk pertukaran data dengan Senada Desktop.
-2. Tambahkan warna tema yang mengikuti sampul, pilihan tema, dan impor satu file audio lewat pemilih dokumen.
-3. Uji sesi pemutaran panjang, kestabilan, dan performa dengan build rilis di perangkat Android dan iPhone fisik.
+Kontribusi, laporan bug, dan ide fitur diterima lewat [Issues](https://github.com/Zeeynrs/Senada-Mobile/issues).
 
 ## Proyek terkait
 
-- [Senada Desktop](https://github.com/Zeeynrs/Senada)
-- [Mochy Music](https://github.com/realidkroo/Mochy-Music)
-- [Metrolist](https://github.com/MetrolistGroup/Metrolist)
+- [Senada Desktop](https://github.com/Zeeynrs/Senada), versi desktop Senada
+- [Mochy Music](https://github.com/realidkroo/Mochy-Music) dan [Metrolist](https://github.com/MetrolistGroup/Metrolist), yang menginspirasi sebagian fitur Senada
 
 ## Lisensi
 
