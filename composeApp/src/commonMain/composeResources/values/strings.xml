@@ -417,6 +417,7 @@
     <string name="autoplay_label">Keep playing similar songs</string>
     <string name="autoplay_desc">When the queue ends, Senada adds songs from the last song&apos;s radio</string>
     <string name="player_skipped_unavailable">Skipped “%1$s” because it is unavailable.</string>
+    <string name="player_outro_trimmed">Trimmed the outro of “%1$s”.</string>
     <string name="skip_unavailable_label">Skip unavailable songs</string>
     <string name="skip_unavailable_desc">Up to 3 in a row. Songs are not skipped when the connection fails.</string>
     <string name="crossfade_title">Crossfade</string>

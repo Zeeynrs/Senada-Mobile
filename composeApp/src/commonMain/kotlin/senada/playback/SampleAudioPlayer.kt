@@ -86,6 +86,8 @@ internal interface SampleAudioOutput {
     val status: SampleAudioStatus
     val positionMs: Long
     val durationMs: Long?
+    /** Panjang yang dilaporkan pemutar native sebelum dibatasi panjang dari sumber. */
+    val reportedDurationMs: Long? get() = durationMs
     /** Kecepatan pemutaran aktual pemutar native (1.0f = normal). */
     val playbackRate: Float get() = 1f
     /** Gain pemutar dari 0 hingga 1, terpisah dari volume perangkat. */
