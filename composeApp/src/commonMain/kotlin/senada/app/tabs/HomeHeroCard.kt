@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,8 +57,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.ArtworkAccentCache
@@ -65,10 +64,13 @@ import senada.app.LocalAppLanguage
 import senada.app.LocalArtworkAccent
 import senada.app.SenadaMark
 import senada.app.appString
+import senada.app.glass.GlassPanel
+import senada.app.glass.LocalLiquidState
+import senada.app.glass.glassIconShadow
+import senada.liquid.liquefiable
+import senada.liquid.rememberLiquidState
 import senada.app.loadArtworkAccent
 import senada.app.minTouchTarget
-import senada.app.shell.GlassSurface
-import senada.app.shell.LocalGlassState
 import senada.app.shell.ProfileAvatar
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
@@ -269,8 +271,7 @@ internal fun HomeHeroCard(
         heroHeightDp(screenWidthDp, screenHeightDp).dp
     }
     val largeFont = density.fontScale >= 1.5f
-    val heroGlassState = remember { HazeState() }
-    val glassEnabled = LocalSenadaLook.current.glass
+    val heroState = if (LocalSenadaLook.current.glass) rememberLiquidState() else null
 
     val topBarTextColor = if (darkTheme) SenadaPalette.DarkText else colors.onSurface
     val reasonColor = if (darkTheme) HeroReasonDarkColor else colors.onSurfaceVariant
@@ -281,12 +282,12 @@ internal fun HomeHeroCard(
             .fillMaxWidth()
             .heightIn(min = heroHeight),
     ) {
-        // Latar penuh lebar + gradasi bawah sebagai sumber blur untuk tombol kaca di atasnya.
+        // Latar penuh lebar + gradasi bawah sebagai sumber biasan untuk tombol kaca di atasnya.
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(baseColor)
-                .then(if (glassEnabled) Modifier.hazeSource(heroGlassState) else Modifier),
+                .then(if (heroState != null) Modifier.liquefiable(heroState) else Modifier)
+                .background(baseColor),
         ) {
             if (!artworkUrl.isNullOrBlank()) {
                 AsyncImage(
@@ -353,7 +354,7 @@ internal fun HomeHeroCard(
                 )
                 // Jarak visual 14 dp ke pil kaca (8 dp + 6 dp margin sentuh vertikal target 48 dp).
                 Spacer(Modifier.height(8.dp))
-                CompositionLocalProvider(LocalGlassState provides heroGlassState) {
+                CompositionLocalProvider(LocalLiquidState provides heroState) {
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -530,7 +531,7 @@ private fun HeroGlassButton(
             .semantics { contentDescription = accessibilityLabel },
         contentAlignment = Alignment.Center,
     ) {
-        GlassSurface(shape = pillShape) {
+        GlassPanel(shape = pillShape) {
             Row(
                 modifier = Modifier
                     .heightIn(min = 36.dp)
@@ -542,18 +543,17 @@ private fun HeroGlassButton(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(14.dp).glassIconShadow(),
                     )
                 }
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 14.sp,
+                        shadow = LocalTextStyle.current.shadow,
                         lineHeight = 18.sp,
                         fontWeight = FontWeight.Bold,
                     ),
-                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clearAndSetSemantics {},

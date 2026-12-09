@@ -56,6 +56,7 @@ import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
+import senada.app.theme.SenadaPalette
 import senada.app.trackAccessibilityLabel
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
@@ -85,7 +86,6 @@ import senada.resources.library_filter_favorites
 import senada.resources.song_count
 
 private val HomeContentPadding = 20.dp
-private val HomeFavoritesBackground = Color(0xFF21413A)
 
 /** Ikon hati garis 44 dp persis SVG mockup Main.dc.html (stroke 1.8). */
 private val HomeFavoritesHeartIcon: ImageVector =
@@ -402,13 +402,13 @@ private fun HomeFavoritesTile(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(LocalSenadaLook.current.listCoverRadius))
-                .background(HomeFavoritesBackground),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = HomeFavoritesHeartIcon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = SenadaPalette.Favorite,
                 modifier = Modifier.size(44.dp),
             )
         }

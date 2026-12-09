@@ -220,7 +220,7 @@ private fun SettingRow(setting: ProfileSetting, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
         .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(40.dp).background(if (lab) Color(0xFF21413A) else colors.surfaceContainerHigh,
+        Box(Modifier.size(40.dp).background(colors.surfaceContainerHigh,
             RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             Icon(setting.icon, null, Modifier.size(20.dp), tint = if (lab) colors.primary else colors.onSurface)
         }

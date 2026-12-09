@@ -44,8 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,6 +90,7 @@ import senada.app.offlineDownloads
 import senada.app.profilePhotoModel
 import senada.app.userProfileStore
 import senada.app.nowplaying.NowPlayingScreen
+import senada.app.glass.LocalLiquidState
 import senada.app.nowplaying.PlayerBackdropBitmaps
 import senada.app.nowplaying.PlaySourceState
 import senada.app.tabs.CatalogDetailStore
@@ -145,6 +144,8 @@ import senada.playback.PlaybackState
 import senada.playback.SleepTimerState
 import senada.playback.outroKeepStore
 import senada.updater.updateController
+import senada.liquid.liquefiable
+import senada.liquid.rememberLiquidState
 
 /** Ruang kosong di atas navigasi dan mini player yang mengambang setelah baris terakhir isi tab. */
 private val BelowContentGap = 16.dp
@@ -475,10 +476,9 @@ internal fun AppShell(
         libraryRoot && (librarySection == LibraryFilter.All || librarySection == LibraryFilter.Artists) -> 4.dp
         else -> 12.dp
     }
-    // Isi tab menjadi sumber blur untuk mini player dan navigasi kaca yang mengambang di atasnya.
-    val glassState = remember { HazeState() }
     val playerBackdropBitmaps = remember { PlayerBackdropBitmaps() }
     val look = LocalSenadaLook.current
+    val liquidState = if (look.glass) rememberLiquidState() else null
     val pageKey = ShellPageKey(
         destination = navigator.destination,
         profileDepth = navigator.profileStack.size,
@@ -487,7 +487,7 @@ internal fun AppShell(
         catalogId = currentCatalogRoute?.id,
         openedPlaylistId = openedPlaylistId,
     )
-    CompositionLocalProvider(LocalDataSaverActive provides saveData) {
+    CompositionLocalProvider(LocalDataSaverActive provides saveData, LocalLiquidState provides liquidState) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(
             Modifier
@@ -509,7 +509,7 @@ internal fun AppShell(
                     .fillMaxSize()
                     .then(if (overlay.showNavBar) Modifier.nestedScroll(dockScrollConnection) else Modifier)
                     .shellPageMotion(pageKey, look)
-                    .then(if (look.glass) Modifier.hazeSource(glassState) else Modifier)
+                    .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
                     .then(
                         if (homePage) Modifier
                         else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
@@ -778,48 +778,46 @@ internal fun AppShell(
                 )
             }
 
-            CompositionLocalProvider(LocalGlassState provides glassState) {
-                val miniPlayer: @Composable (Boolean) -> Unit = { compact ->
-                    MiniPlayer(
-                        state = state,
-                        rowHeight = dockHeight,
-                        onOpen = navigator::openNowPlaying,
-                        onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
-                        onNext = if (profilePage) null else playback::next,
-                        modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
-                        compact = compact,
-                    )
-                }
-                AnimatedVisibility(
-                    visible = overlay.visible,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            bottom = if (overlay.visible) dockBottomInset else 0.dp,
-                        ),
-                    enter = shellOverlayEnter(look),
-                    exit = shellOverlayExit(look),
-                ) {
-                    if (profileDetail) {
-                        if (miniPlayerVisible) {
-                            Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
-                        }
-                    } else {
-                        AdaptiveBottomDock(
-                            dock = dockScroll,
-                            rowHeight = dockHeight,
-                            current = navigator.destination,
-                            onSelect = navigator::select,
-                            profileName = profile.name,
-                            profilePhoto = profilePhoto,
-                            showMiniPlayer = miniPlayerVisible,
-                            miniPlayer = miniPlayer,
-                        )
+            val miniPlayer: @Composable (Boolean) -> Unit = { compact ->
+                MiniPlayer(
+                    state = state,
+                    rowHeight = dockHeight,
+                    onOpen = navigator::openNowPlaying,
+                    onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
+                    onNext = if (profilePage) null else playback::next,
+                    modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
+                    compact = compact,
+                )
+            }
+            AnimatedVisibility(
+                visible = overlay.visible,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = if (overlay.visible) dockBottomInset else 0.dp,
+                    ),
+                enter = shellOverlayEnter(look),
+                exit = shellOverlayExit(look),
+            ) {
+                if (profileDetail) {
+                    if (miniPlayerVisible) {
+                        Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
                     }
+                } else {
+                    AdaptiveBottomDock(
+                        dock = dockScroll,
+                        rowHeight = dockHeight,
+                        current = navigator.destination,
+                        onSelect = navigator::select,
+                        profileName = profile.name,
+                        profilePhoto = profilePhoto,
+                        showMiniPlayer = miniPlayerVisible,
+                        miniPlayer = miniPlayer,
+                    )
                 }
             }
 

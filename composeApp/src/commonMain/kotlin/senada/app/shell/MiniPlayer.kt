@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import senada.app.appString
+import senada.app.glass.GlassPanel
+import senada.app.glass.glassIconShadow
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.playback.PlaybackState
 import senada.resources.Res
@@ -63,7 +67,7 @@ internal fun MiniPlayer(
     val playPauseLabel = appString(if (playing) Res.string.action_pause else Res.string.action_play)
     val nextLabel = appString(Res.string.player_next)
     val artworkSize = if (compact) 34.dp else 40.dp
-    GlassSurface(shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
+    GlassPanel(shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -101,12 +105,17 @@ internal fun MiniPlayer(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleSmall.copy(shadow = LocalTextStyle.current.shadow),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 if (!compact && subtitle.isNotEmpty()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(shadow = LocalTextStyle.current.shadow),
+                        color = LocalContentColor.current.copy(alpha = 0.75f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -116,7 +125,7 @@ internal fun MiniPlayer(
                 onClick = onPlayPause,
                 modifier = Modifier.semantics { contentDescription = playPauseLabel },
             ) {
-                Icon(if (playing) SenadaIcons.Pause else SenadaIcons.Play, null, Modifier.size(20.dp))
+                Icon(if (playing) SenadaIcons.Pause else SenadaIcons.Play, null, Modifier.size(20.dp).glassIconShadow())
             }
             if (onNext != null && !compact) {
                 IconButton(
@@ -124,7 +133,7 @@ internal fun MiniPlayer(
                     enabled = state.canGoNext,
                     modifier = Modifier.semantics { contentDescription = nextLabel },
                 ) {
-                    Icon(SenadaIcons.MiniNext, null, Modifier.size(22.dp))
+                    Icon(SenadaIcons.MiniNext, null, Modifier.size(22.dp).glassIconShadow())
                 }
             }
         }
