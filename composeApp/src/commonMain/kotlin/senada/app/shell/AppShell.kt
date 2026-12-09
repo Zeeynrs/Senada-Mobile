@@ -662,7 +662,7 @@ internal fun AppShell(
                         library = libraryState,
                         actions = actions,
                         lanjutkan = { lanjutkan.value },
-                        flightHidden = { homeFlightHidden },
+                        flightHidden = { homeFlightHidden.value },
                         recentItems = recentHome,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,
