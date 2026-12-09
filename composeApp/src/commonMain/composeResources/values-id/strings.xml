@@ -770,6 +770,8 @@
     <string name="error_playlist_save_failed">Playlist gagal disimpan ke Library. Coba lagi.</string>
 
     <!-- Home, Hero, Discover, Search, Library, Catalog -->
+    <string name="home_continue_label">LANJUTKAN</string>
+    <string name="home_continue_from">dari %1$s</string>
     <string name="home_hero_reason_playlist">Playlist yang sering kamu putar</string>
     <string name="home_hero_reason_track">Karena kamu sering memutar</string>
     <string name="home_hero_welcome_reason">Selamat datang di Senada</string>
