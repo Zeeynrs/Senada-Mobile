@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -58,6 +57,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.FileSystem
+import senada.app.glass.GlassSheet
 import senada.app.SenadaFilterPill
 import senada.app.SenadaSwitch
 import senada.app.appString
@@ -144,12 +144,9 @@ internal fun LyricCardSheet(
         // Selama kartu dibuat, sheet hanya bisa ditutup lewat Batal.
         confirmValueChange = { it != SheetValue.Hidden || !busy },
     )
-    val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(
+    GlassSheet(
         sheetState = sheetState,
         onDismissRequest = { if (!busy) onDismiss() },
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
     ) {
         LyricCardSheetContent(
             track, spec, offsetMs, localFiles,

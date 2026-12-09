@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import senada.app.glass.GlassSheet
 import senada.app.AppLanguage
 import senada.app.LocalAppLanguage
 import senada.app.SenadaCard
@@ -66,11 +66,9 @@ internal fun LyricsOffsetSheet(
     val currentA11y = appString(Res.string.lyrics_offset_current_a11y, formatted)
     val resetA11y = appString(Res.string.lyrics_offset_reset_a11y)
 
-    ModalBottomSheet(
+    GlassSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismiss,
-        containerColor = colors.surfaceContainerHigh,
-        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier

@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,6 +38,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import senada.app.glass.GlassSheet
 import senada.app.UserProfileController
 import senada.app.UiText
 import senada.app.LocalAppLanguage
@@ -77,11 +77,9 @@ internal fun EditProfileSheet(controller: UserProfileController, currentPhoto: A
         confirmValueChange = { !busy },
     )
 
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = { if (!busy) onDismiss() },
         sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())

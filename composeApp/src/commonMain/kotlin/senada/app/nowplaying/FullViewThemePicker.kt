@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import senada.app.glass.GlassSheet
 import senada.app.FullViewTheme
 import senada.app.LocalAppLanguage
 import senada.app.SenadaCard
@@ -56,7 +56,7 @@ internal fun FullViewThemeCard(selected: FullViewTheme, enabled: Boolean, onSele
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FullViewThemeSheet(selected: FullViewTheme, onSelect: (FullViewTheme) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
+    GlassSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
