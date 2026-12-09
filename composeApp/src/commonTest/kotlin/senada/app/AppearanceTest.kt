@@ -14,6 +14,21 @@ import senada.app.theme.AccentChoice
 
 class AppearanceTest {
     @Test
+    fun trimLongOutrosRoundTrips() {
+        var saved: String? = null
+        val store = AppearanceStore({ saved }, { saved = it })
+        store.save(Appearance(trimLongOutros = true))
+
+        assertTrue(store.load().trimLongOutros)
+    }
+
+    @Test
+    fun trimLongOutrosIsOffForOlderSettings() {
+        val legacy = """{"version":3,"mode":"Dark","accent":"mint"}"""
+        assertFalse(AppearanceStore({ legacy }, {}).load().trimLongOutros)
+    }
+
+    @Test
     fun autoplayIsOnByDefaultForOldSettingsAndCanBeTurnedOff() {
         var saved: String? = """{"version":3,"mode":"Dark","accent":"mint"}"""
         fun open() = AppearanceStore({ saved }, { saved = it })

@@ -89,6 +89,7 @@ internal data class Appearance(
     val crossfadeSeconds: Int = 0,
     /** Lewati otomatis lagu yang tidak tersedia, paling banyak tiga berturut-turut. */
     val skipUnavailable: Boolean = true,
+    val trimLongOutros: Boolean = false,
     val coverRadius: Int = DEFAULT_COVER_RADIUS_DP,
     val playerBackdropFromCover: Boolean = true,
     val glass: Boolean = true,
@@ -134,6 +135,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
                     autoplay = value.optionalBoolean("autoplay", default = true),
                     crossfadeSeconds = clampCrossfadeSeconds(value.optionalInt("crossfadeSeconds", 0)),
                     skipUnavailable = value.optionalBoolean("skipUnavailable", default = true),
+                    trimLongOutros = value.optionalBoolean("trimLongOutros", default = false),
                     coverRadius = coverRadius,
                     playerBackdropFromCover = playerBackdrop,
                     glass = glass,
@@ -158,6 +160,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
         put("autoplay", settings.autoplay)
         put("crossfadeSeconds", clampCrossfadeSeconds(settings.crossfadeSeconds))
         put("skipUnavailable", settings.skipUnavailable)
+        put("trimLongOutros", settings.trimLongOutros)
         put("coverRadius", clampCoverRadius(settings.coverRadius))
         put("playerBackdropFromCover", settings.playerBackdropFromCover)
         put("glass", settings.glass)
