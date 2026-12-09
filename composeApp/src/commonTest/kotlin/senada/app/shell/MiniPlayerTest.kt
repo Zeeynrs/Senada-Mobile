@@ -1,6 +1,7 @@
 package senada.app.shell
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import senada.model.Track
@@ -64,5 +65,47 @@ class MiniPlayerTest {
             miniPlayerVisible = true,
         )
         assertFalse(keyboardOpen.visible)
+    }
+
+    @Test
+    fun fullyVisibleItemIsOne() {
+        assertEquals(1f, itemVisibleFraction(itemOffset = 0, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+        assertEquals(1f, itemVisibleFraction(itemOffset = 100, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+    }
+
+    @Test
+    fun halfVisibleItemIsHalf() {
+        assertEquals(0.5f, itemVisibleFraction(itemOffset = -200, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+        assertEquals(0.5f, itemVisibleFraction(itemOffset = 800, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+    }
+
+    @Test
+    fun itemAboveViewportIsZero() {
+        assertEquals(0f, itemVisibleFraction(itemOffset = -400, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+        assertEquals(0f, itemVisibleFraction(itemOffset = -500, itemSize = 400, viewportStart = 0, viewportEnd = 1000), 0.001f)
+        assertEquals(0f, itemVisibleFraction(itemOffset = 0, itemSize = 0, viewportStart = 0, viewportEnd = 1000), 0.001f)
+    }
+
+    @Test
+    fun hiddenOnHomeAboveThreshold() {
+        assertFalse(miniPlayerShown(hasQueue = true, onHomeRoot = true, lanjutkanVisibleFraction = 0.31f))
+        assertFalse(miniPlayerShown(hasQueue = true, onHomeRoot = true, lanjutkanVisibleFraction = 1f))
+    }
+
+    @Test
+    fun shownAtThreshold() {
+        assertTrue(miniPlayerShown(hasQueue = true, onHomeRoot = true, lanjutkanVisibleFraction = 0.30f))
+        assertTrue(miniPlayerShown(hasQueue = true, onHomeRoot = true, lanjutkanVisibleFraction = 0f))
+    }
+
+    @Test
+    fun shownOffHome() {
+        assertTrue(miniPlayerShown(hasQueue = true, onHomeRoot = false, lanjutkanVisibleFraction = 1f))
+    }
+
+    @Test
+    fun hiddenWithoutQueue() {
+        assertFalse(miniPlayerShown(hasQueue = false, onHomeRoot = false, lanjutkanVisibleFraction = 0f))
+        assertFalse(miniPlayerShown(hasQueue = false, onHomeRoot = true, lanjutkanVisibleFraction = 0f))
     }
 }
