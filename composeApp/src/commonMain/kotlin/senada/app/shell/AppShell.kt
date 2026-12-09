@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -63,6 +64,7 @@ import senada.app.StorageSection
 import senada.app.AppearancePreferences
 import senada.app.ArtistOpenBanner
 import senada.app.ArtistOpenController
+import senada.app.FullViewTheme
 import senada.app.LIBRARY_PAGE_SIZE
 import senada.app.LibraryActions
 import senada.app.IncomingMusicLinks
@@ -117,6 +119,7 @@ import senada.app.tabs.ProfileTab
 import senada.app.tabs.profileHeader
 import senada.app.tabs.shouldRefreshDiscover
 import senada.app.tabs.shouldRefreshHomeShelves
+import senada.app.tabs.unclippedBoundsInWindow
 import senada.app.theme.LocalSenadaLook
 import senada.audio.AudioEffects
 import senada.audio.AudioEffectsController
@@ -477,6 +480,11 @@ internal fun AppShell(
     val playerBackdropBitmaps = remember { PlayerBackdropBitmaps() }
     val look = LocalSenadaLook.current
     val liquidState = if (look.glass) rememberLiquidState() else null
+    val flightState = rememberNowPlayingTargetState(
+        theme = appearance.settings?.fullViewTheme ?: FullViewTheme.Standard,
+        panelVisible = nowPlayingPanel.visible,
+    )
+    val homeFlightHidden = rememberHomeFlightHidden(flightState, nowPlayingPanel, look.animationScale > 0f)
     val pageKey = ShellPageKey(
         destination = navigator.destination,
         profileDepth = navigator.profileStack.size,
@@ -485,7 +493,11 @@ internal fun AppShell(
         catalogId = currentCatalogRoute?.id,
         openedPlaylistId = openedPlaylistId,
     )
-    CompositionLocalProvider(LocalDataSaverActive provides saveData, LocalLiquidState provides liquidState) {
+    CompositionLocalProvider(
+        LocalDataSaverActive provides saveData,
+        LocalLiquidState provides liquidState,
+        LocalNowPlayingTarget provides flightState,
+    ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(
             Modifier
@@ -495,6 +507,9 @@ internal fun AppShell(
                 }
                 .onSizeChanged { size ->
                     nowPlayingPanel.updateHeight(size.height)
+                }
+                .onGloballyPositioned { coords ->
+                    coords.unclippedBoundsInWindow()?.let { flightState.window = it }
                 }
                 .clipToBounds(),
         ) {
@@ -646,14 +661,18 @@ internal fun AppShell(
                         library = libraryState,
                         actions = actions,
                         lanjutkan = { lanjutkan.value },
+                        flightHidden = { homeFlightHidden },
                         recentItems = recentHome,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,
                         onLanjutkanPlayPause = {
                             if (playback.state.value.audio.isActive) playback.pause() else playback.resume()
                         },
-                        onLanjutkanOpen = navigator::openNowPlaying,
-                        onSourceBounds = { _, _ -> },
+                        onLanjutkanOpen = {
+                            flightState.armFromHome()
+                            navigator.openNowPlaying()
+                        },
+                        onSourceBounds = flightState::updateHomeBounds,
                         onOpenFavorites = {
                             librarySection = LibraryFilter.Favorites
                             navigator.select(AppDestination.Library)
@@ -775,7 +794,10 @@ internal fun AppShell(
                 MiniPlayer(
                     state = state,
                     rowHeight = dockHeight,
-                    onOpen = navigator::openNowPlaying,
+                    onOpen = {
+                        flightState.clearSource()
+                        navigator.openNowPlaying()
+                    },
                     onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
                     onNext = if (profilePage) null else playback::next,
                     modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
@@ -837,6 +859,8 @@ internal fun AppShell(
                     modifier = Modifier.graphicsLayer { translationY = (1f - nowPlayingPanel.progress) * size.height },
                 )
             }
+
+            ShellVinylFlightOverlay(flightState, nowPlayingPanel, state, downloads)
 
             artistOpener.message?.let { notice ->
                 ArtistOpenBanner(

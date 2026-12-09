@@ -57,6 +57,8 @@ internal class NowPlayingPanelState(private val navigator: AppNavigator, private
     private var height = 0f
     private var animationScale = 1f
 
+    val heightPx: Float get() = height
+
     fun updateAnimationScale(scale: Float) {
         animationScale = scale.coerceAtLeast(0f)
     }

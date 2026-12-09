@@ -54,7 +54,7 @@ internal fun VinylNowPlaying(
         val controlsScale = (maxWidth.value / 480f).coerceIn(.70f, .90f)
         val record: @Composable (Modifier) -> Unit = { modifier ->
             Box(modifier) {
-                VinylTurntable(artwork, state.audio, playback, visible, Modifier.fillMaxSize())
+                VinylTurntable(artwork, state.audio, playback, visible, panel, Modifier.fillMaxSize())
                 val timer by playback.sleepTimerState.collectAsState()
                 Row(
                     Modifier.fillMaxWidth().padding(top = safeTop)

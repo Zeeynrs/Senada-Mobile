@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import senada.app.appPlural
 import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.rememberOfflineArtwork
+import senada.app.shell.LocalNowPlayingTarget
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.SenadaPalette
@@ -140,6 +142,10 @@ internal fun LazyListScope.homeTab(
         when (section) {
             HomeSection.Lanjutkan -> {
                 item(key = "home-lanjutkan") {
+                    val flightTarget = LocalNowPlayingTarget.current
+                    DisposableEffect(flightTarget) {
+                        onDispose { flightTarget?.clearSource() }
+                    }
                     val rawState = lanjutkan()
                     val resolvedState = if (rawState is LanjutkanState.Resume) {
                         val offlineCover = rememberOfflineArtwork(rawState.track.id, actions.downloads)
