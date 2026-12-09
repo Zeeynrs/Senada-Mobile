@@ -6,7 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -147,15 +147,37 @@ internal fun VinylDisc(
             onDispose { savedAngle = liveAngle[0] }
         }
     }
-    Canvas(
-        modifier = modifier.graphicsLayer {
-            val angle = if (spinDelta != null) (savedAngle + spinDelta.value) % 360f else savedAngle
-            liveAngle[0] = angle
-            rotationZ = angle
-        },
-    ) {
-        drawVinylDisc(accent = accent)
-    }
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                val angle = if (spinDelta != null) (savedAngle + spinDelta.value) % 360f else savedAngle
+                liveAngle[0] = angle
+                rotationZ = angle
+            }
+            .drawWithCache {
+                val radius = minOf(size.width, size.height) / 2f
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val bodyBrush = if (radius > 0f) {
+                    Brush.radialGradient(
+                        colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
+                        center = center,
+                        radius = radius,
+                    )
+                } else null
+                val grooveStroke = Stroke(0.65.dp.toPx())
+                val rimStroke = Stroke(1.dp.toPx())
+                onDrawBehind {
+                    drawVinylDisc(
+                        accent = accent,
+                        center = center,
+                        radius = radius,
+                        bodyBrush = bodyBrush,
+                        grooveStroke = grooveStroke,
+                        rimStroke = rimStroke,
+                    )
+                }
+            },
+    )
 }
 
 @Composable
@@ -178,39 +200,41 @@ internal fun DrawScope.drawVinylDisc(
     center: Offset = this.center,
     radius: Float = minOf(size.width, size.height) / 2f,
     labelRadiusRatio: Float = VINYL_LABEL_RADIUS_RATIO,
+    bodyBrush: Brush? = null,
+    grooveStroke: Stroke? = null,
+    rimStroke: Stroke? = null,
 ) {
     if (radius <= 0f) return
+    val body = bodyBrush ?: Brush.radialGradient(
+        colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
+        center = center,
+        radius = radius,
+    )
+    val groove = grooveStroke ?: Stroke(0.65.dp.toPx())
+    val rim = rimStroke ?: Stroke(1.dp.toPx())
     drawCircle(
         color = Color.Black.copy(alpha = 0.45f),
         radius = radius,
         center = center + Offset(0f, 3.dp.toPx()),
     )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
-            center = center,
-            radius = radius,
-        ),
-        radius = radius,
-        center = center,
-    )
+    drawCircle(brush = body, radius = radius, center = center)
     val grooveStart = (labelRadiusRatio + 0.09f).coerceAtMost(0.55f)
     val grooveStep = (0.95f - grooveStart) / 18f
-    for (groove in 0..18) {
-        val inset = radius * (grooveStart + groove * grooveStep)
-        val reflectance = if (groove % 5 == 0) 0.14f else 0.06f
+    for (index in 0..18) {
+        val inset = radius * (grooveStart + index * grooveStep)
+        val reflectance = if (index % 5 == 0) 0.14f else 0.06f
         drawCircle(
             color = Color.White.copy(alpha = reflectance),
             radius = inset,
             center = center,
-            style = Stroke(0.65.dp.toPx()),
+            style = groove,
         )
     }
     drawCircle(
         color = Color.White.copy(alpha = 0.21f),
         radius = (radius - 0.8.dp.toPx()).coerceAtLeast(1f),
         center = center,
-        style = Stroke(1.dp.toPx()),
+        style = rim,
     )
     val labelRadius = radius * labelRadiusRatio
     drawCircle(Color(0xFF08090B), labelRadius + 2.dp.toPx(), center)

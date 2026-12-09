@@ -1,6 +1,5 @@
 package senada.app.shell
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -409,7 +406,6 @@ internal fun AppShell(
     val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
         rememberLazyListState()
     }
-    val miniPlayerVisible = rememberMiniPlayerShown(hasQueue, homePage, listState)
     val lanjutkan = rememberLanjutkanState(playback, active = homePage && screenVisible)
     val dailyMixes = rememberDailyMixes(
         library = library,
@@ -437,11 +433,6 @@ internal fun AppShell(
     }
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-    val overlay = bottomOverlayVisibility(
-        imeVisible = imeVisible,
-        profileDetail = profileDetail,
-        miniPlayerVisible = miniPlayerVisible,
-    )
     val paddingOverlay = bottomOverlayVisibility(
         imeVisible = imeVisible,
         profileDetail = profileDetail,
@@ -513,12 +504,22 @@ internal fun AppShell(
                 }
                 .clipToBounds(),
         ) {
+            val onLanjutkanPlayPause = remember(playback) {
+                { if (playback.state.value.audio.isActive) playback.pause() else playback.resume() }
+            }
+            val onLanjutkanOpen = remember(flightState, navigator) {
+                {
+                    flightState.armFromHome()
+                    navigator.openNowPlaying()
+                }
+            }
+            val onSourceBounds = remember(flightState) { flightState::updateHomeBounds }
             val appLanguage = LocalAppLanguage.current
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (overlay.showNavBar) Modifier.nestedScroll(dockScrollConnection) else Modifier)
+                    .then(if (paddingOverlay.showNavBar) Modifier.nestedScroll(dockScrollConnection) else Modifier)
                     .shellPageMotion(pageKey, look)
                     .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
                     .then(
@@ -665,14 +666,9 @@ internal fun AppShell(
                         recentItems = recentHome,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,
-                        onLanjutkanPlayPause = {
-                            if (playback.state.value.audio.isActive) playback.pause() else playback.resume()
-                        },
-                        onLanjutkanOpen = {
-                            flightState.armFromHome()
-                            navigator.openNowPlaying()
-                        },
-                        onSourceBounds = flightState::updateHomeBounds,
+                        onLanjutkanPlayPause = onLanjutkanPlayPause,
+                        onLanjutkanOpen = onLanjutkanOpen,
+                        onSourceBounds = onSourceBounds,
                         onOpenFavorites = {
                             librarySection = LibraryFilter.Favorites
                             navigator.select(AppDestination.Library)
@@ -804,37 +800,23 @@ internal fun AppShell(
                     compact = compact,
                 )
             }
-            AnimatedVisibility(
-                visible = overlay.visible,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = if (overlay.visible) dockBottomInset else 0.dp,
-                    ),
-                enter = shellOverlayEnter(look),
-                exit = shellOverlayExit(look),
-            ) {
-                if (profileDetail) {
-                    if (miniPlayerVisible) {
-                        Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
-                    }
-                } else {
-                    AdaptiveBottomDock(
-                        dock = dockScroll,
-                        rowHeight = dockHeight,
-                        current = navigator.destination,
-                        onSelect = navigator::select,
-                        profileName = profile.name,
-                        profilePhoto = profilePhoto,
-                        showMiniPlayer = miniPlayerVisible,
-                        miniPlayer = miniPlayer,
-                    )
-                }
-            }
+            ShellBottomOverlay(
+                hasQueue = hasQueue,
+                homePage = homePage,
+                imeVisible = imeVisible,
+                profileDetail = profileDetail,
+                listState = listState,
+                dockScroll = dockScroll,
+                dockHeight = dockHeight,
+                dockBottomInset = dockBottomInset,
+                current = navigator.destination,
+                onSelect = navigator::select,
+                profileName = profile.name,
+                profilePhoto = profilePhoto,
+                nowPlayingPanel = nowPlayingPanel,
+                look = look,
+                miniPlayer = miniPlayer,
+            )
 
             if (nowPlayingPanel.visible) {
                 NowPlayingScreen(
