@@ -476,6 +476,7 @@ internal fun AppShell(
         panelVisible = nowPlayingPanel.visible,
     )
     val homeFlightHidden = rememberHomeFlightHidden(flightState, nowPlayingPanel, look.animationScale > 0f)
+    val homeCovered = rememberHomeCoveredByPanel(nowPlayingPanel)
     val pageKey = ShellPageKey(
         destination = navigator.destination,
         profileDepth = navigator.profileStack.size,
@@ -663,6 +664,7 @@ internal fun AppShell(
                         actions = actions,
                         lanjutkan = { lanjutkan.value },
                         flightHidden = { homeFlightHidden.value },
+                        homeCovered = { homeCovered.value },
                         recentItems = recentHome,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,

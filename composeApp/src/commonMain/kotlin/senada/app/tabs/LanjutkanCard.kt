@@ -168,6 +168,7 @@ internal fun LanjutkanCard(
     onSearch: () -> Unit,
     onSourceBounds: (disc: Rect, sleeve: Rect) -> Unit,
     modifier: Modifier = Modifier,
+    covered: Boolean = false,
 ) {
     val artworkUrl = (state as? LanjutkanState.Resume)?.track?.artworkUrl
     val resolvedAccent = rememberResolvedLanjutkanAccent(artworkUrl, accent)
@@ -197,7 +198,7 @@ internal fun LanjutkanCard(
                     accent = resolvedAccent,
                     sleeveSize = sleeveSize,
                     wide = wide,
-                    spinning = vinylSpins(state.playing, look.animationScale > 0f),
+                    spinning = vinylSpins(state.playing, look.animationScale > 0f, covered),
                     hidden = hidden,
                     cardLiquidState = cardLiquidState,
                     onPlayPause = onPlayPause,
