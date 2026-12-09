@@ -12,6 +12,7 @@
     <string name="action_apply">Apply</string>
     <string name="action_reset">Reset</string>
     <string name="action_retry">Try again</string>
+    <string name="action_keep_outro">Keep it whole</string>
     <string name="action_done">Done</string>
     <string name="action_delete">Delete</string>
     <string name="action_remove">Remove</string>
@@ -418,12 +419,15 @@
     <string name="autoplay_desc">When the queue ends, Senada adds songs from the last song&apos;s radio</string>
     <string name="player_skipped_unavailable">Skipped “%1$s” because it is unavailable.</string>
     <string name="player_outro_trimmed">Trimmed the outro of “%1$s”.</string>
+    <string name="player_keep_outro">Play full outro</string>
     <string name="skip_unavailable_label">Skip unavailable songs</string>
     <string name="skip_unavailable_desc">Up to 3 in a row. Songs are not skipped when the connection fails.</string>
     <string name="crossfade_title">Crossfade</string>
     <string name="crossfade_label">Blend one song into the next</string>
     <string name="crossfade_desc">The next song fades in before the current one ends</string>
     <string name="crossfade_seconds">%1$d s</string>
+    <string name="crossfade_trim_outros_label">Trim long outros</string>
+    <string name="crossfade_trim_outros_desc">Start the crossfade right after the last sung line when the outro runs 20 seconds or more. Uses synced lyrics.</string>
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Save mobile data</string>
     <string name="playback_mobile_data_save_desc">Lower audio bitrate and avoid heavy downloads on cellular networks</string>

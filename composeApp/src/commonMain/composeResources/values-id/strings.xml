@@ -12,6 +12,7 @@
     <string name="action_apply">Terapkan</string>
     <string name="action_reset">Atur ulang</string>
     <string name="action_retry">Coba lagi</string>
+    <string name="action_keep_outro">Biarkan utuh</string>
     <string name="action_done">Selesai</string>
     <string name="action_delete">Hapus</string>
     <string name="action_remove">Keluarkan</string>
@@ -396,12 +397,15 @@
     <string name="autoplay_desc">Saat antrean habis, Senada menambahkan lagu dari radio lagu terakhir</string>
     <string name="player_skipped_unavailable">“%1$s” dilewati karena tidak tersedia.</string>
     <string name="player_outro_trimmed">Outro “%1$s” dipotong.</string>
+    <string name="player_keep_outro">Putar outro utuh</string>
     <string name="skip_unavailable_label">Lewati lagu yang tidak tersedia</string>
     <string name="skip_unavailable_desc">Paling banyak 3 berturut-turut. Lagu tidak dilewati saat koneksi bermasalah.</string>
     <string name="crossfade_title">Transisi lagu</string>
     <string name="crossfade_label">Padukan lagu ke lagu berikutnya</string>
     <string name="crossfade_desc">Lagu berikutnya mulai terdengar pelan-pelan sebelum lagu sekarang selesai</string>
     <string name="crossfade_seconds">%1$d detik</string>
+    <string name="crossfade_trim_outros_label">Potong outro panjang</string>
+    <string name="crossfade_trim_outros_desc">Mulai crossfade tepat setelah baris terakhir dinyanyikan bila outro 20 detik atau lebih. Memakai lirik tersinkron.</string>
     <string name="datasaver_card_title">Data</string>
     <string name="playback_mobile_data_save">Hemat data seluler</string>
     <string name="playback_mobile_data_save_desc">Turunkan bitrate audio dan hindari unduhan besar di jaringan seluler</string>

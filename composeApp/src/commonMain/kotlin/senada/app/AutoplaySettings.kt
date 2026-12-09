@@ -26,6 +26,8 @@ import senada.resources.crossfade_desc
 import senada.resources.crossfade_label
 import senada.resources.crossfade_seconds
 import senada.resources.crossfade_title
+import senada.resources.crossfade_trim_outros_desc
+import senada.resources.crossfade_trim_outros_label
 import senada.resources.skip_unavailable_desc
 import senada.resources.skip_unavailable_label
 import senada.resources.state_off
@@ -112,6 +114,13 @@ internal fun CrossfadeSection(preferences: AppearancePreferences) {
                 val next = value.roundToInt()
                 if (next != seconds) preferences.setCrossfadeSeconds(next)
             },
+        )
+        SettingsSwitchRow(
+            label = appString(Res.string.crossfade_trim_outros_label),
+            description = appString(Res.string.crossfade_trim_outros_desc),
+            checked = settings?.trimLongOutros ?: false,
+            enabled = settings != null && seconds > 0,
+            onChange = preferences::setTrimLongOutros,
         )
     }
 }
