@@ -57,12 +57,14 @@ import senada.catalog.ArtistSummary
 import senada.catalog.CatalogBrowser
 import senada.catalog.CatalogException
 import senada.catalog.ExternalTrack
+import senada.catalog.MoodChip
 import senada.catalog.PlaylistSummary
 import senada.catalog.matchExternalTrack
 import senada.lyrics.LyricSearchHit
 import senada.lyrics.lyricSearchQuery
 import senada.model.Track
 import senada.resources.Res
+import senada.resources.home_moods_title
 import senada.resources.search_clear_a11y
 import senada.resources.search_field_placeholder
 import senada.resources.search_lyrics_field_placeholder
@@ -252,11 +254,18 @@ internal fun rememberSearchTabState(active: Boolean): SearchTabState {
     return state
 }
 
-/** Tab Cari dengan filter hasil, riwayat, dan rekomendasi. */
+/** Chip mood & genre yang siap ditampilkan di tab Cari, diambil dari feed Beranda yang sama. */
+internal fun searchMoodChips(homeShelves: HomeShelvesUiState): List<MoodChip> =
+    homeShelves.feed?.moods
+        ?.filter { it.title.isNotBlank() && it.browseId.isNotBlank() }
+        .orEmpty()
+
+/** Tab Cari dengan filter hasil, riwayat, rekomendasi, dan mood & genre. */
 internal fun LazyListScope.searchTab(
     tab: SearchTabState,
     searchHistory: List<String>,
     discover: DiscoverUiState,
+    moods: List<MoodChip>,
     library: LibraryState,
     actions: LibraryActions,
     onRecordSearch: () -> Unit,
@@ -266,6 +275,7 @@ internal fun LazyListScope.searchTab(
     onOpenArtist: (ArtistSummary) -> Unit,
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenPlaylist: (PlaylistSummary) -> Unit = {},
+    onOpenMood: (MoodChip) -> Unit = {},
 ) {
     item(key = "search-field") {
         val focusManager = LocalFocusManager.current
@@ -340,6 +350,14 @@ internal fun LazyListScope.searchTab(
             onOpenArtist = onOpenArtist,
             onOpenAlbum = onOpenAlbum,
         )
+        if (moods.isNotEmpty()) {
+            item(key = "search-moods-title") {
+                ShelfTitle(title = appString(Res.string.home_moods_title))
+            }
+            item(key = "search-moods-row") {
+                MoodChipsRow(chips = moods, onOpenMood = onOpenMood)
+            }
+        }
     }
 }
 
