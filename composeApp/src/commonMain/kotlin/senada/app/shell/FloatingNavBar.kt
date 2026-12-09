@@ -1,24 +1,16 @@
 package senada.app.shell
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -26,6 +18,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import senada.app.LocalAppLanguage
 import senada.app.appString
+import senada.app.glass.GlassIconButton
+import senada.app.glass.GlassTabBar
+import senada.app.glass.glassIconShadow
 import senada.app.theme.LocalSenadaLook
 import senada.resources.Res
 import senada.resources.nav_expand
@@ -42,47 +37,37 @@ internal fun FloatingNavBar(
     onExpand: () -> Unit,
 ) {
     val language = LocalAppLanguage.current
-    val colors = MaterialTheme.colorScheme
+    GlassTabBar(
+        tabCount = PrimaryTabs.size,
+        selectedIndex = PrimaryTabs.indexOf(current).takeIf { it >= 0 },
+        onSelect = { onSelect(PrimaryTabs[it]) },
+        compact = compact,
+        modifier = Modifier.fillMaxSize(),
+        compactContent = { CompactTabs(current, profileName, profilePhoto, onExpand) },
+    ) { index, selected ->
+        val destination = PrimaryTabs[index]
+        val label = destination.label(language)
+        Box(Modifier.semantics { contentDescription = label }) {
+            DockTabIcon(destination, selected, dockTabTint(selected), profileName, profilePhoto)
+        }
+    }
+}
 
-    GlassSurface(shape = CircleShape, modifier = Modifier.fillMaxSize()) {
-        if (compact) {
-            val expandLabel = appString(Res.string.nav_expand)
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .clickable(role = Role.Button, onClick = onExpand)
-                    .semantics { contentDescription = expandLabel },
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (current == AppDestination.Search) {
-                        Icon(SenadaIcons.More, null, Modifier.size(22.dp), tint = colors.onSurface)
-                    } else {
-                        DockTabIcon(current, true, colors.primary, profileName, profilePhoto)
-                    }
-                    Icon(SenadaIcons.ChevronUp, null, Modifier.size(13.dp), tint = colors.onSurfaceVariant)
-                }
+@Composable
+private fun CompactTabs(current: AppDestination, profileName: String, profilePhoto: Any?, onExpand: () -> Unit) {
+    val label = appString(Res.string.nav_expand)
+    Box(
+        modifier = Modifier.fillMaxSize().clickable(role = Role.Button, onClick = onExpand)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (current == AppDestination.Search) {
+                Icon(SenadaIcons.More, null, Modifier.size(22.dp).glassIconShadow())
+            } else {
+                DockTabIcon(current, true, Color.White, profileName, profilePhoto)
             }
-        } else {
-            Row(Modifier.fillMaxSize().padding(DockControlInset)) {
-                for (destination in PrimaryTabs) {
-                    val selected = destination == current
-                    val label = destination.label(language)
-                    val tint = dockTabTint(selected)
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(dockTabBackground(selected))
-                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(destination) })
-                            .semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DockTabIcon(destination, selected, tint, profileName, profilePhoto)
-                    }
-                }
-            }
+            Icon(SenadaIcons.ChevronUp, null, Modifier.size(13.dp).glassIconShadow(), tint = Color.White.copy(alpha = 0.6f))
         }
     }
 }
@@ -90,42 +75,24 @@ internal fun FloatingNavBar(
 @Composable
 internal fun DockSearchButton(selected: Boolean, onClick: () -> Unit) {
     val label = AppDestination.Search.label(LocalAppLanguage.current)
-    GlassSurface(shape = CircleShape, modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier.fillMaxSize()
-                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .semantics { contentDescription = label }
-                .padding(DockControlInset)
-                .clip(CircleShape)
-                .background(dockTabBackground(selected)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SenadaIcons.Search, null, Modifier.size(24.dp), tint = dockTabTint(selected))
-        }
+    GlassIconButton(onClick, label, Modifier.fillMaxSize(), selected) {
+        Icon(SenadaIcons.Search, null, Modifier.size(24.dp).glassIconShadow(), tint = dockTabTint(selected))
     }
 }
 
 @Composable
 private fun DockTabIcon(destination: AppDestination, selected: Boolean, tint: Color, profileName: String, profilePhoto: Any?) {
+    val icon = Modifier.size(22.dp).glassIconShadow()
     when (destination) {
-        AppDestination.Home -> Icon(if (selected) SenadaIcons.HomeFilled else SenadaIcons.Home, null, Modifier.size(22.dp), tint)
-        AppDestination.Library -> Icon(SenadaIcons.NavLibrary, null, Modifier.size(22.dp), tint)
+        AppDestination.Home -> Icon(if (selected) SenadaIcons.HomeFilled else SenadaIcons.Home, null, icon, tint)
+        AppDestination.Library -> Icon(SenadaIcons.NavLibrary, null, icon, tint)
         AppDestination.Profile -> ProfileAvatar(profileName, selected, size = 24.dp, photoModel = profilePhoto)
-        AppDestination.Search -> Icon(SenadaIcons.Search, null, Modifier.size(22.dp), tint)
+        AppDestination.Search -> Icon(SenadaIcons.Search, null, icon, tint)
     }
 }
 
 @Composable
-private fun dockTabTint(selected: Boolean): Color {
-    val colors = MaterialTheme.colorScheme
-    return animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
-        animationSpec = LocalSenadaLook.current.tweenOrSnap(SHELL_NAV_PILL_MS),
-    ).value
-}
-
-@Composable
-private fun dockTabBackground(selected: Boolean): Color = animateColorAsState(
-    targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
+private fun dockTabTint(selected: Boolean): Color = animateColorAsState(
+    targetValue = Color.White.copy(alpha = if (selected) 1f else 0.6f),
     animationSpec = LocalSenadaLook.current.tweenOrSnap(SHELL_NAV_PILL_MS),
 ).value

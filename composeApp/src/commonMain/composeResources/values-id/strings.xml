@@ -123,7 +123,7 @@
     <string name="profile_about_subtitle">Versi &amp; pembaruan</string>
     <string name="profile_developer_subtitle">Uji audio</string>
     <string name="profile_subtitle_audiolab">Equalizer, efek suara, kecepatan &amp; nada</string>
-    <string name="profile_subtitle_appearance">Tema, aksen, sudut sampul, efek kaca</string>
+    <string name="profile_subtitle_appearance">Sudut sampul, transparansi, dan animasi</string>
     <string name="profile_subtitle_lyrics">Ukuran teks, font, perataan, dan sorotan</string>
     <string name="profile_subtitle_playback">Kualitas audio, hemat data, timer tidur</string>
     <string name="profile_subtitle_backup">Ekspor &amp; impor, cocok dengan Senada desktop</string>

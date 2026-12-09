@@ -82,6 +82,7 @@ import senada.app.LocalArtworkAccent
 import senada.app.SenadaSources
 import senada.app.TrackMenu
 import senada.app.appString
+import senada.app.glass.LocalLiquidState
 import senada.resources.Res
 import senada.resources.action_close
 import senada.resources.action_keep_outro
@@ -263,7 +264,7 @@ internal fun NowPlayingScreen(
                 val look = LocalSenadaLook.current
                 val backdrop = rememberPlayerBackdrop(accent, backdropFromCover, scale, backdropBitmaps)
                 NowPlayingBackdrop(backdrop)
-                CompositionLocalProvider(LocalPlayerBackdrop provides backdrop) {
+                CompositionLocalProvider(LocalPlayerBackdrop provides backdrop, LocalLiquidState provides null) {
                     AnimatedContent(
                         targetState = sheet,
                         transitionSpec = { playerSheetTransitionSpec(opening = targetState != null, look = look) },

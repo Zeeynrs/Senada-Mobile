@@ -123,7 +123,7 @@
     <string name="profile_about_subtitle">Version &amp; updates</string>
     <string name="profile_developer_subtitle">Audio test</string>
     <string name="profile_subtitle_audiolab">Equalizer, sound effects, speed &amp; pitch</string>
-    <string name="profile_subtitle_appearance">Theme, accent, cover corners, glass effect</string>
+    <string name="profile_subtitle_appearance">Cover corners, transparency, and motion</string>
     <string name="profile_subtitle_lyrics">Text size, font, alignment, and highlight</string>
     <string name="profile_subtitle_playback">Audio quality, data saver, sleep timer</string>
     <string name="profile_subtitle_backup">Export &amp; import, compatible with Senada desktop</string>
