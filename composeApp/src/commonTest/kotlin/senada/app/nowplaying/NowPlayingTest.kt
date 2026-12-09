@@ -50,6 +50,22 @@ class NowPlayingTest {
     }
 
     @Test
+    fun activeControlHasWhiteMarkerWithWhiteFallback() {
+        val fallback = nowPlayingColorScheme(null).primary
+
+        assertEquals(Color.White.copy(alpha = 0.2f), playerActiveMarkerColor(active = true, accent = fallback))
+        assertEquals(Color.Transparent, playerActiveMarkerColor(active = false, accent = fallback))
+    }
+
+    @Test
+    fun coverAccentDistinguishesActiveControlWithoutMarker() {
+        val accent = nowPlayingColorScheme(Color(0xFFE5AD72)).primary
+
+        assertEquals(Color.Transparent, playerActiveMarkerColor(active = true, accent = accent))
+        assertEquals(Color.Transparent, playerActiveMarkerColor(active = false, accent = accent))
+    }
+
+    @Test
     fun brightCoversKeepSourceLegible() {
         for (cover in listOf(Color.White, Color.Yellow, Color.Cyan, Color(0xFFB4521E), null)) {
             assertTrue(sourceLabelContrast(playerGlow(cover)) >= 4.5f, "Cover: $cover")
