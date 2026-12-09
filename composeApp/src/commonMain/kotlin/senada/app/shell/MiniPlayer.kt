@@ -75,18 +75,21 @@ internal fun itemVisibleFraction(
     return (visible.toFloat() / itemSize.toFloat()).coerceIn(0f, 1f)
 }
 
-/** Mini player disembunyikan saat di akar Beranda dan kartu Lanjutkan masih terlihat lebih dari 30%. */
+/** Mini player disembunyikan saat di akar Beranda, kartu Lanjutkan menampilkan Resume, dan terlihat > 30%. */
 internal fun miniPlayerShown(
     hasQueue: Boolean,
     onHomeRoot: Boolean,
     lanjutkanVisibleFraction: Float,
-): Boolean = hasQueue && !(onHomeRoot && lanjutkanVisibleFraction > LANJUTKAN_MINI_PLAYER_HIDE_THRESHOLD)
+    hasLanjutkanResume: Boolean = true,
+): Boolean = hasQueue &&
+    !(onHomeRoot && hasLanjutkanResume && lanjutkanVisibleFraction > LANJUTKAN_MINI_PLAYER_HIDE_THRESHOLD)
 
 /** Menghitung tampilan mini player dengan derivedStateOf boolean agar guliran Beranda tidak memicu recomposition tiap frame. */
 @Composable
 internal fun rememberMiniPlayerShown(
     hasQueue: Boolean,
     onHomeRoot: Boolean,
+    hasLanjutkanResume: () -> Boolean,
     listState: LazyListState,
 ): Boolean {
     val shown by remember(hasQueue, onHomeRoot, listState) {
@@ -103,7 +106,7 @@ internal fun rememberMiniPlayerShown(
                     else itemVisibleFraction(item.offset, item.size, info.viewportStartOffset, info.viewportEndOffset)
                 }
             }
-            miniPlayerShown(hasQueue, onHomeRoot, fraction)
+            miniPlayerShown(hasQueue, onHomeRoot, fraction, hasLanjutkanResume())
         }
     }
     return shown
@@ -117,6 +120,7 @@ internal fun rememberMiniPlayerShown(
 internal fun BoxScope.ShellBottomOverlay(
     hasQueue: Boolean,
     homePage: Boolean,
+    hasLanjutkanResume: () -> Boolean,
     imeVisible: Boolean,
     profileDetail: Boolean,
     listState: LazyListState,
@@ -131,7 +135,7 @@ internal fun BoxScope.ShellBottomOverlay(
     look: SenadaLook,
     miniPlayer: @Composable (compact: Boolean) -> Unit,
 ) {
-    val miniPlayerVisible = rememberMiniPlayerShown(hasQueue, homePage, listState)
+    val miniPlayerVisible = rememberMiniPlayerShown(hasQueue, homePage, hasLanjutkanResume, listState)
     val overlay = bottomOverlayVisibility(
         imeVisible = imeVisible,
         profileDetail = profileDetail,

@@ -3,6 +3,7 @@ package senada.app.tabs
 import senada.app.nowplaying.PlaySource
 import senada.model.Track
 import senada.playback.PlaybackState
+import senada.playback.QueueItem
 
 /** Keadaan turunan murni untuk kartu Lanjutkan di bagian atas Beranda. */
 internal sealed interface LanjutkanState {
@@ -17,11 +18,19 @@ internal sealed interface LanjutkanState {
     ) : LanjutkanState
 }
 
+/** Aturan tunggal pemilihan entri antrean untuk kartu Lanjutkan maupun lapisan terbang. */
+internal fun lanjutkanEntry(state: PlaybackState): QueueItem? =
+    state.currentEntry ?: state.queue.playOrder.firstOrNull()
+
 internal fun lanjutkanState(state: PlaybackState, source: PlaySource?): LanjutkanState {
     val current = state.currentEntry
-    val entry = current ?: state.queue.playOrder.firstOrNull() ?: return LanjutkanState.Welcome
+    val entry = lanjutkanEntry(state) ?: return LanjutkanState.Welcome
     val isCurrent = current == entry
-    val durationMs = state.audio.durationMs ?: entry.track.durationMs
+    val durationMs = if (isCurrent) {
+        state.audio.durationMs ?: entry.track.durationMs
+    } else {
+        entry.track.durationMs
+    }
     val rawPosition = if (isCurrent) state.audio.positionMs else 0L
     val clampedPosition = if (durationMs != null && durationMs >= 0L) {
         rawPosition.coerceIn(0L, durationMs)
