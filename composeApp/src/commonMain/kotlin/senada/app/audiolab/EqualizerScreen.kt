@@ -63,6 +63,7 @@ import senada.app.SenadaSwitch
 import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.theme.MonoLabel
+import senada.app.glass.glassSliderColors
 import senada.app.theme.SenadaPalette
 import senada.app.theme.SenadaType
 import senada.audio.AudioEffects
@@ -326,8 +327,9 @@ private fun VerticalBandSlider(
 ) {
     val colors = MaterialTheme.colorScheme
     val dark = colors.background == SenadaPalette.DarkBackground
-    val trackColor = colors.outline
-    val fillColor = if (eqEnabled) colors.primary else colors.primary.copy(alpha = 0.45f)
+    val sliderColors = glassSliderColors()
+    val trackColor = sliderColors.track
+    val fillColor = if (eqEnabled) sliderColors.fill else sliderColors.fill.copy(alpha = 0.45f)
     val thumbColor = if (dark) SenadaPalette.DarkText else Color.White
     val density = LocalDensity.current
     val thumbRadiusPx = with(density) { 11.dp.toPx() }
