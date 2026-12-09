@@ -66,7 +66,6 @@ import senada.app.loadArtworkAccent
 import senada.app.minTouchTarget
 import senada.app.offlineDownloads
 import senada.app.rememberOfflineArtwork
-import senada.app.theme.SenadaPalette
 import senada.local.LocalAudioFiles
 import senada.lyrics.LyricsDocument
 import senada.model.Track
@@ -185,7 +184,7 @@ private fun LyricCardSheetContent(
     val loadedAccent by produceState<Color?>(null, artworkUrl) {
         value = artworkUrl?.let { loadArtworkAccent(context, it) }
     }
-    val accent = loadedAccent ?: SenadaPalette.AccentDark
+    val accent = loadedAccent ?: LyricCardBrandColor
     val videoSupported by produceState(false) {
         value = withContext(Dispatchers.Default) { createVideoEncoder() != null }
     }

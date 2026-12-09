@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,7 +70,7 @@ internal fun VinylNowPlaying(
                                 SenadaIcons.LyricsSync,
                                 lyricsSyncLabel ?: appString(Res.string.player_lyrics_sync),
                                 scale = .85f,
-                                tint = if (lyricsSyncActive) MaterialTheme.colorScheme.primary else PlayerWhite,
+                                active = lyricsSyncActive,
                                 onClick = onLyricsSync,
                             )
                         }

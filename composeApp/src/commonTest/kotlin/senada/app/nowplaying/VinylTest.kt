@@ -7,7 +7,6 @@ import kotlin.test.assertTrue
 import senada.app.Appearance
 import senada.app.AppearanceStore
 import senada.app.FullViewTheme
-import senada.app.ThemeMode
 
 class VinylTest {
     @Test
@@ -30,7 +29,7 @@ class VinylTest {
     fun appearanceRestoresVinylAndKeepsLegacyOrUnknownThemesOnStandard() {
         var saved: String? = null
         val store = AppearanceStore(read = { saved }, write = { saved = it })
-        val vinyl = Appearance(mode = ThemeMode.Dark, fullViewTheme = FullViewTheme.Vinyl)
+        val vinyl = Appearance(fullViewTheme = FullViewTheme.Vinyl)
         store.save(vinyl)
         assertEquals(vinyl, store.load())
 
@@ -38,6 +37,5 @@ class VinylTest {
         assertEquals(FullViewTheme.Standard, store.load().fullViewTheme)
         saved = """{"version":3,"mode":"Dark","accent":"senada","fullViewTheme":"unknown"}"""
         assertEquals(FullViewTheme.Standard, store.load().fullViewTheme)
-        assertEquals(ThemeMode.Dark, store.load().mode)
     }
 }

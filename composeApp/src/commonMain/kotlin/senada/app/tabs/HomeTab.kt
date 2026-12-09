@@ -56,7 +56,6 @@ import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
-import senada.app.theme.SenadaPalette
 import senada.app.trackAccessibilityLabel
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
@@ -409,7 +408,7 @@ private fun HomeFavoritesTile(
             Icon(
                 imageVector = HomeFavoritesHeartIcon,
                 contentDescription = null,
-                tint = SenadaPalette.AccentDark,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(44.dp),
             )
         }

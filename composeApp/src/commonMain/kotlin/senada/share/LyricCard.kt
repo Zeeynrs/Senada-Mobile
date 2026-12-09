@@ -46,7 +46,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
-import senada.app.theme.SenadaPalette
 import senada.lyrics.KaraokeText
 import senada.lyrics.KaraokeWordEffect
 import senada.resources.Res
@@ -95,6 +94,8 @@ private val ContextColor = Color.White.copy(alpha = .3f)
 
 /** Warna bagian baris terpilih yang belum dinyanyikan; sapuan karaoke mengisinya dengan putih penuh. */
 private val UnsungColor = Color.White.copy(alpha = .45f)
+
+internal val LyricCardBrandColor = Color(0xFF67CDB1)
 
 /**
  * Kartu lirik gaya C ("Tangkapan karaoke") pada waktu lirik [timeMs].
@@ -289,7 +290,7 @@ private fun CardFooter(fonts: CardFonts, modifier: Modifier) {
             painterResource(Res.drawable.senada_mark),
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            colorFilter = ColorFilter.tint(SenadaPalette.AccentDark),
+            colorFilter = ColorFilter.tint(LyricCardBrandColor),
         )
         Spacer(Modifier.width(8.dp))
         Text(

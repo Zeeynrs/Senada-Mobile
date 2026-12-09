@@ -62,7 +62,6 @@ import senada.app.shell.ProfileAvatar
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.MonoLabel
-import senada.app.theme.SenadaPalette
 import senada.app.theme.SenadaType
 import senada.library.ListeningSummary
 import senada.resources.Res
@@ -88,7 +87,7 @@ internal fun ListenerCard(profile: UserProfile, photo: Any?, listeningSince: Lon
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val measurer = rememberTextMeasurer()
-    val labelStyle = SenadaType.monoLabel.copy(color = SenadaPalette.LightTextMuted)
+    val labelStyle = SenadaType.monoLabel.copy(color = Color(0xFF5D6168))
     val stampText = appString(Res.string.profile_pass_stamp)
     val language = LocalAppLanguage.current
     SenadaCard(color = colors.surfaceContainerHigh) {

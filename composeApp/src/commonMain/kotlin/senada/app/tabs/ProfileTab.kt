@@ -32,7 +32,6 @@ import senada.app.appString
 import senada.app.shell.ProfileRoute
 import senada.app.shell.SenadaIcons
 import senada.app.theme.MonoLabel
-import senada.app.theme.SenadaPalette
 import senada.app.versionName
 import senada.catalog.ArtistResolveResult
 import senada.library.ListeningSummary
@@ -223,7 +222,7 @@ private fun SettingRow(setting: ProfileSetting, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(40.dp).background(if (lab) Color(0xFF21413A) else colors.surfaceContainerHigh,
             RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(setting.icon, null, Modifier.size(20.dp), tint = if (lab) SenadaPalette.AccentDark else colors.onSurface)
+            Icon(setting.icon, null, Modifier.size(20.dp), tint = if (lab) colors.primary else colors.onSurface)
         }
         Column(Modifier.weight(1f)) {
             Text(setting.route.label(language), style = MaterialTheme.typography.titleSmall.copy(

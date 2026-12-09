@@ -10,9 +10,67 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
-import senada.app.theme.AccentChoice
+import senada.lyrics.LyricsAppearance
 
 class AppearanceTest {
+    @Test
+    fun versionThreeSettingsWithLightModeKeepEveryOtherSetting() {
+        var saved = """{
+            "version":3,"mode":"Light","accent":"rose","saveMobileData":true,
+            "autoplay":false,"crossfadeSeconds":7,"skipUnavailable":false,"trimLongOutros":true,
+            "language":"id","coverRadius":20,"playerBackdropFromCover":false,"glass":false,
+            "animation":"slow","lyricsAppearance":{"romanization":true,"translation":true},
+            "fullViewTheme":"vinyl"
+        }""".trimIndent()
+        val store = AppearanceStore({ saved }, { saved = it })
+        val expected = Appearance(
+            saveMobileData = true, autoplay = false, crossfadeSeconds = 7,
+            skipUnavailable = false, trimLongOutros = true, language = AppLanguage.Indonesian,
+            coverRadius = 20, playerBackdropFromCover = false, glass = false,
+            animation = AnimationSpeed.Slow, lyricsAppearance = LyricsAppearance(romanization = true, translation = true),
+            fullViewTheme = FullViewTheme.Vinyl,
+        )
+
+        assertEquals(expected, store.load())
+        store.save(store.load())
+        assertEquals(expected, store.load())
+    }
+
+    @Test
+    fun versionOneAndTwoSettingsStillLoad() {
+        val legacy = listOf(
+            """{"version":1,"mode":"Dark","followCover":true,"saveMobileData":true}""",
+            """{"version":2,"mode":"Light","accent":"no-such-key","saveMobileData":true}""",
+        )
+        for (saved in legacy) {
+            assertEquals(Appearance(saveMobileData = true), AppearanceStore({ saved }, {}).load())
+        }
+    }
+
+    @Test
+    fun versionFourWithoutModeOrAccentLoads() {
+        var saved = """{"version":4,"coverRadius":20,"glass":false}"""
+        val settings = Appearance(coverRadius = 20, glass = false)
+        val store = AppearanceStore({ saved }, { saved = it })
+        assertEquals(settings, store.load())
+        store.save(settings)
+        assertEquals(settings, store.load())
+    }
+
+    @Test
+    fun saveWritesNoThemeKeys() {
+        var saved = ""
+        AppearanceStore({ null }, { saved = it }).save(Appearance())
+        val json = Json.parseToJsonElement(saved).jsonObject
+        assertEquals(JsonPrimitive(4), json["version"])
+        assertTrue(setOf("mode", "accent", "followCover").none { it in json })
+    }
+
+    @Test
+    fun corruptSettingsFallBackToDefaults() {
+        assertEquals(Appearance(), AppearanceStore({ "{not json" }, {}).load())
+    }
+
     @Test
     fun trimLongOutrosRoundTrips() {
         var saved: String? = null
@@ -59,22 +117,13 @@ class AppearanceTest {
         var saved: String? = null
         fun open() = AppearanceStore({ saved }, { saved = it })
         assertEquals(Appearance(), open().load())
-        for (mode in ThemeMode.entries) {
-            for (accent in AccentChoice.entries) {
-                for (saveData in listOf(false, true)) {
-                    val settings = Appearance(mode, accent, saveData)
-                    open().save(settings)
-                    assertEquals(settings, open().load())
-                }
-            }
-        }
         for (coverRadius in listOf(0, 2, 12, 20, 28)) {
             for (backdrop in listOf(false, true)) {
                 for (glass in listOf(false, true)) {
                     for (speed in AnimationSpeed.entries) {
                         val settings = Appearance(
-                            mode = ThemeMode.Dark,
-                            accent = AccentChoice.Indigo,
+
+
                             saveMobileData = true,
                             coverRadius = coverRadius,
                             playerBackdropFromCover = backdrop,
@@ -90,56 +139,9 @@ class AppearanceTest {
     }
 
     @Test
-    fun rewriting_version_one_settings_preserves_theme_data_saver_and_accent_choice() {
-        val legacyChoices = mapOf(true to "followCover", false to "senada")
-        for ((follow, accent) in legacyChoices) {
-            var saved = """{"version":1,"mode":"Dark","followCover":$follow,"saveMobileData":true}"""
-            val store = AppearanceStore({ saved }, { saved = it })
-            val settings = store.load()
-            assertEquals(ThemeMode.Dark, settings.mode)
-            assertTrue(settings.saveMobileData)
-            assertEquals(DEFAULT_COVER_RADIUS_DP, settings.coverRadius)
-            assertTrue(settings.playerBackdropFromCover)
-            assertTrue(settings.glass)
-            assertEquals(AnimationSpeed.Normal, settings.animation)
-            store.save(settings)
-
-            val updated = Json.parseToJsonElement(saved).jsonObject
-            assertEquals(JsonPrimitive(3), updated["version"])
-            assertEquals(JsonPrimitive(accent), updated["accent"])
-            assertNull(updated["followCover"])
-            assertEquals(JsonPrimitive(16), updated["coverRadius"])
-            assertEquals(JsonPrimitive(true), updated["playerBackdropFromCover"])
-            assertEquals(JsonPrimitive(true), updated["glass"])
-            assertEquals(JsonPrimitive("normal"), updated["animation"])
-            assertEquals(settings, store.load())
-        }
-    }
-
-    @Test
     fun version_one_settings_without_data_saver_keep_full_quality() {
         val legacy = """{"version":1,"mode":"Dark","followCover":false}"""
         assertEquals(false, AppearanceStore({ legacy }, {}).load().saveMobileData)
-    }
-
-    @Test
-    fun version_two_settings_restore_a_named_accent_with_v3_visual_defaults() {
-        var saved = """{"version":2,"mode":"Light","accent":"mint","saveMobileData":true}"""
-        val store = AppearanceStore({ saved }, { saved = it })
-        val settings = store.load()
-        assertEquals(ThemeMode.Light, settings.mode)
-        assertEquals(AccentChoice.Mint, settings.accent)
-        assertTrue(settings.saveMobileData)
-        assertEquals(DEFAULT_COVER_RADIUS_DP, settings.coverRadius)
-        assertTrue(settings.playerBackdropFromCover)
-        assertTrue(settings.glass)
-        assertEquals(AnimationSpeed.Normal, settings.animation)
-        store.save(settings)
-
-        val updated = Json.parseToJsonElement(saved).jsonObject
-        assertEquals(JsonPrimitive(3), updated["version"])
-        assertEquals(JsonPrimitive("mint"), updated["accent"])
-        assertEquals(settings, store.load())
     }
 
     @Test
@@ -188,25 +190,10 @@ class AppearanceTest {
     }
 
     @Test
-    fun follow_cover_switch_restores_last_fixed_accent_or_senada() = runTest {
+    fun visualPreferencesKeepTheirValues() = runTest {
         var saved: String? = null
         val preferences = AppearancePreferences(AppearanceStore({ saved }, { saved = it }))
         preferences.restore()
-        assertEquals(AccentChoice.FollowCover, preferences.settings?.accent)
-
-        // Default tanpa warna tetap sebelumnya kembali ke Senada.
-        preferences.setFollowCover(false)
-        assertEquals(AccentChoice.Senada, preferences.settings?.accent)
-
-        // Memilih warna tetap lalu menyalakan & mematikan FollowCover mengembalikan warna terakhir.
-        preferences.selectAccent(AccentChoice.Indigo)
-        assertEquals(AccentChoice.Indigo, preferences.settings?.accent)
-        preferences.setFollowCover(true)
-        assertEquals(AccentChoice.FollowCover, preferences.settings?.accent)
-        preferences.setFollowCover(false)
-        assertEquals(AccentChoice.Indigo, preferences.settings?.accent)
-
-        // Pengaturan visual lain tersimpan dan clamp bekerja.
         preferences.setCoverRadius(40)
         assertEquals(MAX_COVER_RADIUS_DP, preferences.settings?.coverRadius)
         preferences.setGlass(false)
@@ -227,19 +214,8 @@ class AppearanceTest {
 
     @Test
     fun unreadable_or_invalid_settings_restore_defaults() {
-        val defaults = Appearance(ThemeMode.System, AccentChoice.FollowCover, saveMobileData = false)
-        for (bad in listOf(
-            "{",
-            "{}",
-            """{"version":1,"mode":"Unknown","followCover":false}""",
-            """{"version":1,"mode":"Dark","followCover":"true"}""",
-            """{"version":2,"mode":"Dark","followCover":false}""",
-            """{"version":2,"mode":"Dark","accent":"unknown","saveMobileData":true}""",
-            """{"version":2,"mode":"Dark","accent":null}""",
-            """{"version":2,"mode":"Dark","accent":{"name":"mint"}}""",
-            """{"version":3,"mode":"Dark","accent":"unknown"}""",
-            """{"version":4,"mode":"Dark","accent":"mint"}""",
-        )) {
+        val defaults = Appearance()
+        for (bad in listOf("{}", """{"version":5,"saveMobileData":true}""")) {
             assertEquals(defaults, AppearanceStore({ bad }, {}).load(), bad)
         }
         assertEquals(defaults, AppearanceStore({ null }, {}).load())

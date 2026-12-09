@@ -3,59 +3,59 @@ package senada.app.theme
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import senada.app.accessibleAccent
 import senada.app.contrastRatio
+import senada.app.nowplaying.nowPlayingColorScheme
 
 class SenadaTokensTest {
     @Test
-    fun darkSchemeUsesSenadaColors() {
-        val scheme = senadaColorScheme(dark = true, accent = null)
+    fun appSchemeIsDarkWithWhiteMarker() {
+        val scheme = senadaColorScheme()
 
-        assertEquals(Color(0xFF0B0C0E), scheme.background)
-        assertEquals(Color(0xFF67CDB1), scheme.primary)
+        assertEquals(Color.White, scheme.primary)
+        assertEquals(Color.Black, scheme.onPrimary)
+        assertEquals(SenadaPalette.DarkBackground, scheme.background)
+        assertEquals(Color.White.copy(alpha = 0.7f), scheme.secondary)
+        assertEquals(Color.White.copy(alpha = 0.7f), scheme.tertiary)
     }
 
     @Test
-    fun lightSchemeUsesDarkerTeal() {
-        val scheme = senadaColorScheme(dark = false, accent = null)
+    fun contentOnPrimaryHasContrast() {
+        val scheme = senadaColorScheme()
 
-        assertEquals(Color(0xFF0F7B67), scheme.primary)
-        assertEquals(Color(0xFFF7F6F3), scheme.background)
+        assertTrue(contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5f)
+    }
+
+    @Test
+    fun nowPlayingFallsBackToWhiteNotTeal() {
+        val cover = Color(0xFF1F5FB0)
+
+        assertEquals(Color.White, nowPlayingColorScheme(null).primary)
+        assertEquals(accessibleAccent(cover, SenadaPalette.DarkBackground), nowPlayingColorScheme(cover).primary)
+    }
+
+    @Test
+    fun noTealAnywhere() {
+        val oldTeal = Color(103, 205, 177)
+        for (scheme in listOf(senadaColorScheme(), nowPlayingColorScheme(null))) {
+            assertFalse(oldTeal in listOf(scheme.primary, scheme.secondary, scheme.tertiary))
+        }
     }
 
     @Test
     fun secondaryContainersUseSenadaSurfaces() {
-        val dark = senadaColorScheme(dark = true, accent = null)
-        assertEquals(Color(0xFF2A2C31), dark.secondaryContainer)
-        assertEquals(Color(0xFFF2F2F3), dark.onSecondaryContainer)
+        val scheme = senadaColorScheme()
 
-        val light = senadaColorScheme(dark = false, accent = null)
-        assertEquals(Color(0xFFECEAE5), light.secondaryContainer)
-        assertEquals(Color(0xFF17181A), light.onSecondaryContainer)
-    }
-
-    @Test
-    fun coverAccentIsMadeReadable() {
-        val scheme = senadaColorScheme(dark = false, accent = Color(0xFFFFF3B0))
-
-        assertTrue(contrastRatio(scheme.primary, scheme.background) >= 4.5f)
-    }
-
-    @Test
-    fun textOnPrimaryIsReadable() {
-        for (dark in listOf(true, false)) {
-            for (accent in listOf(Color(0xFF67CDB1), Color(0xFF1F5FB0))) {
-                val scheme = senadaColorScheme(dark, accent)
-                assertTrue(contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5f, "dark=$dark accent=$accent")
-            }
-        }
+        assertEquals(Color(0xFF2A2C31), scheme.secondaryContainer)
+        assertEquals(Color(0xFFF2F2F3), scheme.onSecondaryContainer)
     }
 
     @Test
     fun mutedTextIsReadable() {
-        for (dark in listOf(true, false)) {
-            val scheme = senadaColorScheme(dark, accent = null)
-            assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.background) >= 4.5f, "dark=$dark")
-        }
+        val scheme = senadaColorScheme()
+
+        assertTrue(contrastRatio(scheme.onSurfaceVariant, scheme.background) >= 4.5f)
     }
 }

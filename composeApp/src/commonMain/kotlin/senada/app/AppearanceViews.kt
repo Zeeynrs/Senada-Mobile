@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -52,7 +51,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
@@ -61,13 +59,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import senada.app.nowplaying.FullViewThemeCard
-import senada.app.theme.AccentChoice
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.MonoLabel
 import senada.resources.Res
-import senada.resources.appearance_accent_follow_subtitle
-import senada.resources.appearance_accent_follow_title
-import senada.resources.appearance_accent_title
 import senada.resources.appearance_animation_speed_title
 import senada.resources.appearance_animation_system_controlled
 import senada.resources.appearance_cover_corner_label
@@ -79,7 +73,6 @@ import senada.resources.appearance_glass_title
 import senada.resources.appearance_player_backdrop_subtitle
 import senada.resources.appearance_player_backdrop_title
 import senada.resources.appearance_player_effects_heading
-import senada.resources.appearance_theme_title
 import senada.resources.state_locked_by_system
 import senada.resources.state_not_selected
 import senada.resources.state_off
@@ -87,9 +80,7 @@ import senada.resources.state_on
 import senada.resources.state_selected
 import senada.resources.state_selected_by_system
 
-private val ThemeModesInDisplayOrder = listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System)
-private val CoverPreviewDarkColor = Color(0xFFD9D9DC)
-private val CoverPreviewLightColor = Color(0xFFD0CEC8)
+private val CoverPreviewColor = Color(0xFFD9D9DC)
 private const val ControlTransitionMs = 150
 private const val CoverPreviewTransitionMs = 120
 
@@ -110,30 +101,17 @@ internal fun dragCoverRadius(
 internal fun stepCoverRadiusBy(currentRadius: Int, deltaSteps: Int): Int =
     clampCoverRadius(currentRadius + deltaSteps * COVER_RADIUS_STEP_DP)
 
-/** Halaman Tampilan v2: Tema, Warna aksen, Sudut sampul, serta Pemutar & efek persis mockup. */
+/** Pengaturan sudut sampul, pemutar, dan efek visual. */
 @Composable
 internal fun AppearanceSection(preferences: AppearancePreferences) {
     val settings = preferences.settings ?: Appearance()
     val ready = preferences.settings != null
     val look = LocalSenadaLook.current
-    val followCover = settings.accent == AccentChoice.FollowCover
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ThemeModeCard(
-            selected = settings.mode,
-            enabled = ready,
-            onSelect = preferences::selectMode,
-        )
-        AccentCard(
-            selectedSwatch = if (followCover) preferences.lastFixedAccent else settings.accent,
-            followCover = followCover,
-            enabled = ready,
-            onSelectSwatch = preferences::selectAccent,
-            onFollowCoverChange = preferences::setFollowCover,
-        )
         CoverRadiusCard(
             radiusDp = settings.coverRadius,
             enabled = ready,
@@ -154,161 +132,6 @@ internal fun AppearanceSection(preferences: AppearancePreferences) {
 }
 
 @Composable
-private fun ThemeModeCard(
-    selected: ThemeMode,
-    enabled: Boolean,
-    onSelect: (ThemeMode) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val largeFont = LocalDensity.current.fontScale >= 1.5f
-    SenadaCard {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(1.dp).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            MonoLabel(appString(Res.string.appearance_theme_title), Modifier.semantics { heading() })
-            if (largeFont) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(colors.background)
-                        .padding(4.dp)
-                        .selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    for (mode in ThemeModesInDisplayOrder) {
-                        ThemeSegment(
-                            mode = mode,
-                            selected = mode == selected,
-                            enabled = enabled,
-                            largeFont = true,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = { onSelect(mode) },
-                        )
-                    }
-                }
-            } else {
-                // Container 52 dp = 44 dp pil + 4 dp padding atas/bawah; target sentuh 48 dp memakai 2 dp di tiap sisi.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(colors.background)
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (mode in ThemeModesInDisplayOrder) {
-                        ThemeSegment(
-                            mode = mode,
-                            selected = mode == selected,
-                            enabled = enabled,
-                            largeFont = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelect(mode) },
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeSegment(
-    mode: ThemeMode,
-    selected: Boolean,
-    enabled: Boolean,
-    largeFont: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val look = LocalSenadaLook.current
-    val background by animateColorAsState(
-        targetValue = if (selected) colors.onSurface else Color.Transparent,
-        animationSpec = look.tweenOrSnap(ControlTransitionMs),
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.background else colors.onSurfaceVariant,
-        animationSpec = look.tweenOrSnap(ControlTransitionMs),
-    )
-    val selectedText = appString(Res.string.state_selected)
-    val notSelectedText = appString(Res.string.state_not_selected)
-    val language = LocalAppLanguage.current
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .semantics { stateDescription = if (selected) selectedText else notSelectedText }
-            .padding(vertical = if (largeFont) 0.dp else 2.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = if (largeFont) 48.dp else 44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(background)
-                .padding(horizontal = 8.dp, vertical = if (largeFont) 10.dp else 0.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = mode.label(language),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = if (largeFont) TextUnit.Unspecified else 18.sp,
-                    letterSpacing = 0.em,
-                ),
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                maxLines = if (largeFont) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccentCard(
-    selectedSwatch: AccentChoice,
-    followCover: Boolean,
-    enabled: Boolean,
-    onSelectSwatch: (AccentChoice) -> Unit,
-    onFollowCoverChange: (Boolean) -> Unit,
-) {
-    SenadaCard {
-        // Target sentuh bulatan 48 dp menambah 2 dp di atas/bawah bulatan 44 dp -> 12 + 2 = 14 dp jarak visual.
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(1.dp).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MonoLabel(appString(Res.string.appearance_accent_title), Modifier.semantics { heading() })
-            AccentSwatchRow(
-                selected = selectedSwatch,
-                enabled = enabled,
-                onSelect = onSelectSwatch,
-            )
-            AppearanceSwitchRow(
-                title = appString(Res.string.appearance_accent_follow_title),
-                subtitle = appString(Res.string.appearance_accent_follow_subtitle),
-                checked = followCover,
-                enabled = enabled,
-                onCheckedChange = onFollowCoverChange,
-            )
-        }
-    }
-}
-
-@Composable
 private fun CoverRadiusCard(
     radiusDp: Int,
     enabled: Boolean,
@@ -317,7 +140,6 @@ private fun CoverRadiusCard(
     val colors = MaterialTheme.colorScheme
     val look = LocalSenadaLook.current
     val largeFont = LocalDensity.current.fontScale >= 1.5f
-    val previewColor = if (colors.background.luminance() < 0.5f) CoverPreviewDarkColor else CoverPreviewLightColor
     val animatedRadius by animateDpAsState(
         targetValue = radiusDp.dp,
         animationSpec = look.tweenOrSnap(CoverPreviewTransitionMs),
@@ -419,7 +241,7 @@ private fun CoverRadiusCard(
                             .offset(x = 30.dp, y = 24.dp)
                             .size(150.dp)
                             .clip(RoundedCornerShape(animatedRadius))
-                            .background(previewColor),
+                            .background(CoverPreviewColor),
                     )
                 }
             }
@@ -490,9 +312,9 @@ private fun PlayerAndEffectsCard(
             AppearanceSwitchRow(
                 title = appString(Res.string.appearance_glass_title),
                 subtitle = appString(Res.string.appearance_glass_subtitle),
-                checked = glass,
+                checked = !glass,
                 enabled = enabled,
-                onCheckedChange = onGlassChange,
+                onCheckedChange = { onGlassChange(!it) },
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

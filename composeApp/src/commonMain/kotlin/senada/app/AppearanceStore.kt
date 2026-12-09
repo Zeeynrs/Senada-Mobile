@@ -5,16 +5,13 @@ import kotlin.math.roundToInt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import senada.app.theme.AccentChoice
 import senada.lyrics.LyricsAppearance
 import senada.lyrics.lyricsAppearanceFromJson
 import senada.lyrics.toJson
@@ -25,9 +22,6 @@ import senada.resources.motion_off
 import senada.resources.motion_slow
 import senada.resources.player_theme_standard
 import senada.resources.player_theme_vinyl
-import senada.resources.theme_dark
-import senada.resources.theme_light
-import senada.resources.theme_system
 
 internal const val MIN_COVER_RADIUS_DP = 0
 internal const val MAX_COVER_RADIUS_DP = 28
@@ -36,18 +30,6 @@ internal const val COVER_RADIUS_STEP_DP = 2
 
 internal fun clampCoverRadius(radiusDp: Int): Int =
     radiusDp.coerceIn(MIN_COVER_RADIUS_DP, MAX_COVER_RADIUS_DP)
-
-internal enum class ThemeMode {
-    System, Light, Dark;
-
-    fun label(language: AppLanguage = AppStrings.currentLanguage): String = when (this) {
-        System -> AppStrings.get(Res.string.theme_system, language)
-        Light -> AppStrings.get(Res.string.theme_light, language)
-        Dark -> AppStrings.get(Res.string.theme_dark, language)
-    }
-
-    val label: String get() = label()
-}
 
 internal enum class FullViewTheme(val key: String) {
     Standard("standard"), Vinyl("vinyl");
@@ -80,8 +62,6 @@ internal enum class AnimationSpeed(
 }
 
 internal data class Appearance(
-    val mode: ThemeMode = ThemeMode.System,
-    val accent: AccentChoice = AccentChoice.FollowCover,
     val saveMobileData: Boolean = false,
     /** Saat antrean habis, lanjutkan dengan lagu dari radio lagu terakhir. */
     val autoplay: Boolean = true,
@@ -99,63 +79,43 @@ internal data class Appearance(
     val language: AppLanguage = AppLanguage.English,
 )
 
-/** Satu nilai berversi agar tema, aksen, penghemat data, dan tampilan visual disimpan bersama. */
+/** Simpan pengaturan aplikasi bersama dalam satu nilai berversi. */
 internal class AppearanceStore(private val read: () -> String?, private val write: (String) -> Unit) {
     fun load(): Appearance {
         return try {
             val value = Json.parseToJsonElement(read() ?: return Appearance()).jsonObject
-            val mode = ThemeMode.valueOf(value.getValue("mode").jsonPrimitive.content)
-            val version = value["version"]
-            val accent = when (version) {
-                JsonPrimitive(1) -> {
-                    val follow = value.getValue("followCover").jsonPrimitive
-                    require(!follow.isString)
-                    if (follow.boolean) AccentChoice.FollowCover else AccentChoice.Senada
-                }
-                JsonPrimitive(2), JsonPrimitive(3) -> {
-                    val choice = value.getValue("accent").jsonPrimitive
-                    require(choice.isString)
-                    AccentChoice.entries.first { it.key == choice.content }
-                }
-                else -> return Appearance()
-            }
-            val saveData = value.optionalBoolean("saveMobileData", default = false)
-            if (version == JsonPrimitive(3)) {
-                val coverRadius = clampCoverRadius(value.optionalInt("coverRadius", DEFAULT_COVER_RADIUS_DP))
-                val playerBackdrop = value.optionalBoolean("playerBackdropFromCover", default = true)
-                val glass = value.optionalBoolean("glass", default = true)
-                val animationKey = (value["animation"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-                val animation = AnimationSpeed.entries.firstOrNull { it.key == animationKey } ?: AnimationSpeed.Normal
-                val fullViewKey = (value["fullViewTheme"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-                val languageTag = (value["language"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-                Appearance(
-                    mode = mode,
-                    accent = accent,
-                    saveMobileData = saveData,
-                    autoplay = value.optionalBoolean("autoplay", default = true),
-                    crossfadeSeconds = clampCrossfadeSeconds(value.optionalInt("crossfadeSeconds", 0)),
-                    skipUnavailable = value.optionalBoolean("skipUnavailable", default = true),
-                    trimLongOutros = value.optionalBoolean("trimLongOutros", default = false),
-                    coverRadius = coverRadius,
-                    playerBackdropFromCover = playerBackdrop,
-                    glass = glass,
-                    animation = animation,
-                    lyricsAppearance = lyricsAppearanceFromJson(value["lyricsAppearance"]),
-                    fullViewTheme = FullViewTheme.entries.firstOrNull { it.key == fullViewKey } ?: FullViewTheme.Standard,
-                    language = AppLanguage.fromTag(languageTag),
-                )
-            } else {
-                Appearance(mode = mode, accent = accent, saveMobileData = saveData)
+            when (value["version"]) {
+                JsonPrimitive(1), JsonPrimitive(2) ->
+                    Appearance(saveMobileData = value.optionalBoolean("saveMobileData", default = false))
+                JsonPrimitive(3), JsonPrimitive(4) -> loadCurrentSettings(value)
+                else -> Appearance()
             }
         } catch (_: Exception) {
             Appearance()
         }
     }
 
+    private fun loadCurrentSettings(value: JsonObject): Appearance {
+        val animationKey = value.optionalString("animation")
+        val fullViewKey = value.optionalString("fullViewTheme")
+        return Appearance(
+            saveMobileData = value.optionalBoolean("saveMobileData", default = false),
+            autoplay = value.optionalBoolean("autoplay", default = true),
+            crossfadeSeconds = clampCrossfadeSeconds(value.optionalInt("crossfadeSeconds", 0)),
+            skipUnavailable = value.optionalBoolean("skipUnavailable", default = true),
+            trimLongOutros = value.optionalBoolean("trimLongOutros", default = false),
+            coverRadius = clampCoverRadius(value.optionalInt("coverRadius", DEFAULT_COVER_RADIUS_DP)),
+            playerBackdropFromCover = value.optionalBoolean("playerBackdropFromCover", default = true),
+            glass = value.optionalBoolean("glass", default = true),
+            animation = AnimationSpeed.entries.firstOrNull { it.key == animationKey } ?: AnimationSpeed.Normal,
+            lyricsAppearance = lyricsAppearanceFromJson(value["lyricsAppearance"]),
+            fullViewTheme = FullViewTheme.entries.firstOrNull { it.key == fullViewKey } ?: FullViewTheme.Standard,
+            language = AppLanguage.fromTag(value.optionalString("language")),
+        )
+    }
+
     fun save(settings: Appearance) = write(buildJsonObject {
-        put("version", 3)
-        put("mode", settings.mode.name)
-        put("accent", settings.accent.key)
+        put("version", 4)
         put("saveMobileData", settings.saveMobileData)
         put("autoplay", settings.autoplay)
         put("crossfadeSeconds", clampCrossfadeSeconds(settings.crossfadeSeconds))
@@ -174,6 +134,9 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
 internal const val MAX_CROSSFADE_SECONDS = 12
 
 internal fun clampCrossfadeSeconds(seconds: Int): Int = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS)
+
+private fun JsonObject.optionalString(key: String): String? =
+    (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 private fun JsonObject.optionalBoolean(key: String, default: Boolean): Boolean =
     (this[key] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull ?: default

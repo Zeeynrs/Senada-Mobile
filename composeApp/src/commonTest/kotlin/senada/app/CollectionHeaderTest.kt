@@ -1,6 +1,5 @@
 package senada.app
 
-import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import senada.app.tabs.PlaylistSaveStatus
-import senada.app.theme.AccentChoice
 import senada.app.theme.senadaColorScheme
 import senada.catalog.AlbumDetail
 import senada.catalog.PlaylistDetail
@@ -436,46 +434,20 @@ class CollectionHeaderTest {
     }
 
     @Test
-    fun playButtonIconHasAccessibleContrastForEveryThemeAndAccent() {
-        val coverSample = Color(0xFFE0B84C)
-        for (dark in listOf(true, false)) {
-            for (choice in AccentChoice.entries) {
-                val scheme = senadaColorScheme(dark = dark, accent = choice.source(coverSample))
-                val iconTint = textOnAccent(scheme.primary)
-                assertTrue(
-                    contrastRatio(scheme.primary, iconTint) >= 4.5f,
-                    "Contrast failed for dark=$dark choice=${choice.key}",
-                )
-            }
-        }
+    fun playButtonIconHasAccessibleContrast() {
+        val scheme = senadaColorScheme()
+        val iconTint = textOnAccent(scheme.primary)
+
+        assertTrue(contrastRatio(scheme.primary, iconTint) >= 4.5f)
     }
 
     @Test
-    fun browseV2MonochromePillsAndCardsMeetAccessibleContrastInDarkAndLightThemes() {
-        val coverSample = Color(0xFF4C8AE0)
-        for (dark in listOf(true, false)) {
-            for (choice in AccentChoice.entries) {
-                val scheme = senadaColorScheme(dark = dark, accent = choice.source(coverSample))
-                // Pil filter aktif: latar onSurface, teks background.
-                assertTrue(
-                    contrastRatio(scheme.onSurface, scheme.background) >= 4.5f,
-                    "Active pill contrast failed for dark=$dark choice=${choice.key}",
-                )
-                // Pil filter nonaktif & tombol kembali: latar surfaceContainerHigh, teks/ikon onSurface.
-                assertTrue(
-                    contrastRatio(scheme.surfaceContainerHigh, scheme.onSurface) >= 4.5f,
-                    "Inactive pill contrast failed for dark=$dark choice=${choice.key}",
-                )
-                // Kartu SenadaCard: latar surfaceContainer dengan teks utama dan sekunder.
-                assertTrue(
-                    contrastRatio(scheme.surfaceContainer, scheme.onSurface) >= 4.5f,
-                    "Card title contrast failed for dark=$dark choice=${choice.key}",
-                )
-                assertTrue(
-                    contrastRatio(scheme.surfaceContainer, scheme.onSurfaceVariant) >= 4.5f,
-                    "Card subtitle contrast failed for dark=$dark choice=${choice.key}",
-                )
-            }
-        }
+    fun browsePillsAndCardsMeetAccessibleContrast() {
+        val scheme = senadaColorScheme()
+
+        assertTrue(contrastRatio(scheme.onSurface, scheme.background) >= 4.5f, "Active pill")
+        assertTrue(contrastRatio(scheme.surfaceContainerHigh, scheme.onSurface) >= 4.5f, "Inactive pill")
+        assertTrue(contrastRatio(scheme.surfaceContainer, scheme.onSurface) >= 4.5f, "Card title")
+        assertTrue(contrastRatio(scheme.surfaceContainer, scheme.onSurfaceVariant) >= 4.5f, "Card subtitle")
     }
 }
