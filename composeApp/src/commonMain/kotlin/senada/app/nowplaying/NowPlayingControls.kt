@@ -106,6 +106,9 @@ internal fun Modifier.playerGlass(shape: Shape, borderWidth: Dp = 1.dp): Modifie
         .border(borderWidth, style.borderColor, shape)
 }
 
+internal fun playerActiveMarkerColor(active: Boolean, accent: Color): Color =
+    if (active && accent == Color.White) Color.White.copy(alpha = 0.2f) else Color.Transparent
+
 @Composable
 internal fun PlayerGlassButton(
     icon: ImageVector,
@@ -120,7 +123,7 @@ internal fun PlayerGlassButton(
     Box(
         Modifier.size((44.dp * scale).coerceAtLeast(48.dp))
             .clip(CircleShape)
-            .background(if (active && iconTint == Color.White) Color.White.copy(alpha = 0.2f) else Color.Transparent)
+            .background(playerActiveMarkerColor(active, iconTint))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
