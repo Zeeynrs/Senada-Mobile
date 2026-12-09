@@ -63,11 +63,17 @@ private fun CompactTabs(current: AppDestination, profileName: String, profilePho
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (current == AppDestination.Search) {
-                Icon(SenadaIcons.More, null, Modifier.size(22.dp).glassIconShadow())
+                Icon(SenadaIcons.More, null, Modifier.size(22.dp).glassIconShadow(SenadaIcons.More))
             } else {
                 DockTabIcon(current, true, Color.White, profileName, profilePhoto)
             }
-            Icon(SenadaIcons.ChevronUp, null, Modifier.size(13.dp).glassIconShadow(), tint = Color.White.copy(alpha = 0.6f))
+            val chevronTint = Color.White.copy(alpha = 0.6f)
+            Icon(
+                SenadaIcons.ChevronUp,
+                null,
+                Modifier.size(13.dp).glassIconShadow(SenadaIcons.ChevronUp, chevronTint),
+                tint = chevronTint,
+            )
         }
     }
 }
@@ -76,18 +82,23 @@ private fun CompactTabs(current: AppDestination, profileName: String, profilePho
 internal fun DockSearchButton(selected: Boolean, onClick: () -> Unit) {
     val label = AppDestination.Search.label(LocalAppLanguage.current)
     GlassIconButton(onClick, label, Modifier.fillMaxSize(), selected) {
-        Icon(SenadaIcons.Search, null, Modifier.size(24.dp).glassIconShadow(), tint = dockTabTint(selected))
+        val tint = dockTabTint(selected)
+        Icon(SenadaIcons.Search, null, Modifier.size(24.dp).glassIconShadow(SenadaIcons.Search, tint), tint = tint)
     }
 }
 
 @Composable
 private fun DockTabIcon(destination: AppDestination, selected: Boolean, tint: Color, profileName: String, profilePhoto: Any?) {
-    val icon = Modifier.size(22.dp).glassIconShadow()
-    when (destination) {
-        AppDestination.Home -> Icon(if (selected) SenadaIcons.HomeFilled else SenadaIcons.Home, null, icon, tint)
-        AppDestination.Library -> Icon(SenadaIcons.NavLibrary, null, icon, tint)
-        AppDestination.Profile -> ProfileAvatar(profileName, selected, size = 24.dp, photoModel = profilePhoto)
-        AppDestination.Search -> Icon(SenadaIcons.Search, null, icon, tint)
+    val icon = when (destination) {
+        AppDestination.Home -> if (selected) SenadaIcons.HomeFilled else SenadaIcons.Home
+        AppDestination.Library -> SenadaIcons.NavLibrary
+        AppDestination.Profile -> null
+        AppDestination.Search -> SenadaIcons.Search
+    }
+    if (icon == null) {
+        ProfileAvatar(profileName, selected, size = 24.dp, photoModel = profilePhoto)
+    } else {
+        Icon(icon, null, Modifier.size(22.dp).glassIconShadow(icon, tint), tint)
     }
 }
 

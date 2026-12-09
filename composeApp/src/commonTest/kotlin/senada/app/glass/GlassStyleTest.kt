@@ -3,6 +3,8 @@ package senada.app.glass
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class GlassStyleTest {
     @Test
@@ -25,5 +27,15 @@ class GlassStyleTest {
     @Test
     fun liquidWhenAllowed() {
         assertEquals(GlassRendering.Liquid, glassRendering(transparencyOn = true, hasLiquidState = true))
+    }
+
+    @Test
+    fun textShadowAppliesOnlyToLiquidPanelAndLens() {
+        assertTrue(glassUsesTextShadow(GlassRendering.Liquid, GlassKind.Panel))
+        assertTrue(glassUsesTextShadow(GlassRendering.Liquid, GlassKind.Lens))
+        assertFalse(glassUsesTextShadow(GlassRendering.Liquid, GlassKind.Sheet))
+        assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Panel))
+        assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Lens))
+        assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Sheet))
     }
 }
