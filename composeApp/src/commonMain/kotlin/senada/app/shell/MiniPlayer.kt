@@ -125,7 +125,8 @@ internal fun MiniPlayer(
                 onClick = onPlayPause,
                 modifier = Modifier.semantics { contentDescription = playPauseLabel },
             ) {
-                Icon(if (playing) SenadaIcons.Pause else SenadaIcons.Play, null, Modifier.size(20.dp).glassIconShadow())
+                val icon = if (playing) SenadaIcons.Pause else SenadaIcons.Play
+                Icon(icon, null, Modifier.size(20.dp).glassIconShadow(icon))
             }
             if (onNext != null && !compact) {
                 IconButton(
@@ -133,7 +134,7 @@ internal fun MiniPlayer(
                     enabled = state.canGoNext,
                     modifier = Modifier.semantics { contentDescription = nextLabel },
                 ) {
-                    Icon(SenadaIcons.MiniNext, null, Modifier.size(22.dp).glassIconShadow())
+                    Icon(SenadaIcons.MiniNext, null, Modifier.size(22.dp).glassIconShadow(SenadaIcons.MiniNext))
                 }
             }
         }

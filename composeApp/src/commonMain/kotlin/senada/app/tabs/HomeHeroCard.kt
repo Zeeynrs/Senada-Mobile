@@ -543,7 +543,7 @@ private fun HeroGlassButton(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        modifier = Modifier.size(14.dp).glassIconShadow(),
+                        modifier = Modifier.size(14.dp).glassIconShadow(leadingIcon),
                     )
                 }
                 Text(
