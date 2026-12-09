@@ -25,6 +25,8 @@ import senada.catalog.youtube.YouTubePlaylistSource
 import senada.library.LibraryRepository
 import senada.library.PlaylistImporter
 import senada.lyrics.LyricsRepository
+import senada.lyrics.searchLyricMatches
+import senada.lyrics.sources.NetEaseSource
 import senada.lyrics.sources.defaultLyricsSources
 
 /** Sumber katalog dan audio bersama untuk seluruh proses, termasuk pemutaran di latar belakang. */
@@ -63,6 +65,14 @@ internal object SenadaSources {
     }
     val streams: StreamResolver by lazy { YouTubeMusicResolver(innertube) }
     val lyrics by lazy { LyricsRepository(http, wordSources = defaultLyricsSources(http)) }
+    private val lyricSearchIndex by lazy { NetEaseSource(http) }
+
+    suspend fun findByLyrics(fragment: String) = searchLyricMatches(
+        fragment,
+        searchIndex = lyricSearchIndex::searchByLyrics,
+        searchCatalog = { youTubeMusic.search(it).items },
+        loadLyrics = lyrics::getForLyricSearch,
+    )
 
     fun playlistImporter(library: LibraryRepository) = PlaylistImporter(
         library = library,

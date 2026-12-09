@@ -510,6 +510,7 @@
     <string name="search_placeholder">Search songs, artists, albums, playlists…</string>
     <string name="search_filter_all">All</string>
     <string name="search_filter_songs">Songs</string>
+    <string name="search_filter_lyrics">Lyrics</string>
     <string name="search_filter_artists">Artists</string>
     <string name="search_filter_albums">Albums</string>
     <string name="search_filter_playlists">Playlists</string>
@@ -847,6 +848,12 @@
     <string name="label_playlist_count_subtitle">Playlist · %1$s</string>
 
     <string name="search_field_placeholder">Search song title or artist</string>
+    <string name="search_lyrics_field_placeholder">Enter the lyrics you remember</string>
+    <string name="search_lyrics_prompt">Type a few words you remember from the song.</string>
+    <string name="search_lyrics_empty">No matching lyrics. Try another fragment of the song.</string>
+    <string name="search_lyrics_failed">Could not search the lyrics. Try again.</string>
+    <string name="search_lyrics_unplayable">No playable version of this song was found.</string>
+    <string name="search_lyrics_play_failed">Could not load this song. Tap it to try again.</string>
     <string name="search_clear_a11y">Clear search</string>
     <string name="search_heading_demo">Sample catalog</string>
     <string name="search_heading_ytm">YouTube Music</string>

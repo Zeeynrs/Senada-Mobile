@@ -488,6 +488,7 @@
     <string name="search_placeholder">Cari lagu, artis, album, playlist…</string>
     <string name="search_filter_all">Semua</string>
     <string name="search_filter_songs">Lagu</string>
+    <string name="search_filter_lyrics">Lirik</string>
     <string name="search_filter_artists">Artis</string>
     <string name="search_filter_albums">Album</string>
     <string name="search_filter_playlists">Playlist</string>
@@ -822,6 +823,12 @@
     <string name="label_playlist_count_subtitle">Playlist · %1$s</string>
 
     <string name="search_field_placeholder">Cari judul atau artis</string>
+    <string name="search_lyrics_field_placeholder">Ketik potongan lirik</string>
+    <string name="search_lyrics_prompt">Ketik beberapa kata dari lirik yang kamu ingat.</string>
+    <string name="search_lyrics_empty">Lirik yang cocok belum ditemukan. Coba potongan lain dari lagunya.</string>
+    <string name="search_lyrics_failed">Pencarian lirik gagal. Coba lagi.</string>
+    <string name="search_lyrics_unplayable">Versi lagu ini yang bisa diputar belum tersedia.</string>
+    <string name="search_lyrics_play_failed">Lagu gagal dimuat. Ketuk lagi untuk mencoba.</string>
     <string name="search_clear_a11y">Hapus pencarian</string>
     <string name="search_heading_demo">Katalog contoh</string>
     <string name="search_heading_ytm">YouTube Music</string>

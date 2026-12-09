@@ -293,7 +293,7 @@ internal fun AppShell(
     var reorderingPlaylist by remember(openedPlaylistId) { mutableStateOf(false) }
     var librarySection by rememberSaveable { mutableStateOf(LibraryFilter.All) }
 
-    val search = rememberSearchTabState()
+    val search = rememberSearchTabState(active = navigator.destination == AppDestination.Search)
     val catalogStore = remember { CatalogDetailStore() }
     val currentCatalogRoute = navigator.currentCatalogRoute
     val libraryRoot = navigator.destination == AppDestination.Library && currentCatalogRoute == null && openedPlaylistId == null

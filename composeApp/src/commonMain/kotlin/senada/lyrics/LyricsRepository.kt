@@ -106,6 +106,14 @@ internal class LyricsRepository(
         }
     }
 
+    // Search only needs the text, so candidates can be checked in parallel without the karaoke cache lock.
+    suspend fun getForLyricSearch(track: Track): LyricsDocument = withContext(Dispatchers.Default) {
+        val document = fetchLrclib(track)
+        if (document != LyricsDocument.Unavailable || track.artists.isEmpty()) return@withContext document
+        // Catalog and lyric providers can list the same artist under different names.
+        fetchByTitle(track.copy(title = cleanTitle(track.title), artists = emptyList()), track, verifyMetadata = true)
+    }
+
     /** Which providers have lyrics that fit [track], in preference order, and which one is picked automatically. */
     suspend fun sourceChoices(track: Track): LyricsSourceChoices {
         val searched = wordSources.map { it.id } + LRCLIB_SOURCE_ID
@@ -234,7 +242,11 @@ internal class LyricsRepository(
         }
     }
 
-    private suspend fun fetchByTitle(queryTrack: Track, referenceTrack: Track): LyricsDocument {
+    private suspend fun fetchByTitle(
+        queryTrack: Track,
+        referenceTrack: Track,
+        verifyMetadata: Boolean = false,
+    ): LyricsDocument {
         val exact = if (queryTrack.artists.firstOrNull().isNullOrBlank()) {
             null
         } else {
@@ -268,6 +280,7 @@ internal class LyricsRepository(
 
         for (match in matches) {
             val obj = match as? JsonObject ?: continue
+            if (verifyMetadata && !obj.matchesLyricSearchMetadata(referenceTrack)) continue
             when (val candidate = obj.evaluateCandidate(referenceTrack)) {
                 is CandidateEvaluation.CompatibleSynced -> {
                     val current = bestSynced
@@ -451,6 +464,17 @@ private fun cleanTitle(title: String): String {
         val suffix = titleSuffix.find(cleaned) ?: return cleaned
         cleaned = cleaned.substring(0, suffix.range.first).trimEnd()
         if (cleaned.isBlank()) return title
+    }
+}
+
+private fun JsonObject.matchesLyricSearchMetadata(track: Track): Boolean {
+    val title = (this["trackName"] as? JsonPrimitive)?.content ?: return false
+    if (normalizeMatchText(cleanTitle(title)) != normalizeMatchText(cleanTitle(track.title))) return false
+    val artist = (this["artistName"] as? JsonPrimitive)?.content?.let(::normalizeMatchText).orEmpty()
+    if (artist.isBlank()) return false
+    return track.artists.any { name ->
+        val reference = normalizeMatchText(name)
+        reference.isNotBlank() && (" $artist " in " $reference " || " $reference " in " $artist ")
     }
 }
 
