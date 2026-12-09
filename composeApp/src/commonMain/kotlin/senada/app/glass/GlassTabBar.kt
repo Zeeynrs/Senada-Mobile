@@ -47,6 +47,9 @@ internal fun GlassTabBar(
     val state = LocalLiquidState.current
     val look = LocalSenadaLook.current
     val rendering = glassRendering(look.glass, state != null)
+    val source = remember(state, rendering) {
+        if (state != null && rendering == GlassRendering.Liquid) Modifier.liquefiable(state) else Modifier
+    }
     val alpha = animateFloatAsState(
         lensAlphaTarget(selectedIndex, compact), look.tweenOrSnap(GlassStyle.lensFadeMillis), label = "Dock lens alpha",
     )
@@ -67,10 +70,8 @@ internal fun GlassTabBar(
         val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !center.isRunning) {
             GlassRendering.Solid
         } else rendering
-        val source = if (state != null && lensRendering == GlassRendering.Liquid && showLens) {
-            Modifier.liquefiable(state)
-        } else Modifier
-        GlassPanel(CircleShape, Modifier.fillMaxSize().then(source)) {
+        val barModifier = remember(source) { Modifier.fillMaxSize().then(source) }
+        GlassPanel(CircleShape, barModifier) {
             if (compact) {
                 if (compactContent != null) compactContent() else selectedIndex?.let { tab(it, true) }
             } else {
