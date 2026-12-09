@@ -115,7 +115,6 @@ import senada.app.shell.NowPlayingPanelState
 import senada.app.shell.PlatformBackHandler
 import senada.app.shell.SenadaIcons
 import senada.app.shell.backSwipe
-import senada.app.shell.flightActive
 import senada.app.shell.nowPlayingSwipe
 import senada.app.tabs.unclippedBoundsInWindow
 import senada.app.theme.LocalSenadaLook
@@ -248,7 +247,7 @@ internal fun NowPlayingScreen(
     }
     val flightTarget = LocalNowPlayingTarget.current
     LaunchedEffect(sheet) {
-        if (sheet != null) flightTarget?.clearSource()
+        flightTarget?.suppressed = sheet != null
     }
     LaunchedEffect(track?.id, canSyncLyrics, sheet, fullViewTheme) {
         val inLyricsContext = (fullViewTheme == FullViewTheme.Vinyl && sheet == null) || sheet == PlayerSheet.Lyrics
@@ -721,7 +720,7 @@ private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanel
                 .graphicsLayer {
                     val hide = flight != null &&
                         flight.kind == FlightKind.Cover &&
-                        flightActive(flight.source, flight.target, panel.progress, motionEnabled, flight.window)
+                        flight.isActive(panel.progress, motionEnabled)
                     alpha = if (hide) 0f else 1f
                 }
                 .shadow(

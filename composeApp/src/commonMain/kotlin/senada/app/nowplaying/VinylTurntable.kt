@@ -63,7 +63,6 @@ import senada.app.shell.FlightKind
 import senada.app.shell.LocalNowPlayingTarget
 import senada.app.shell.NowPlayingPanelState
 import senada.app.shell.SenadaIcons
-import senada.app.shell.flightActive
 import senada.app.theme.LocalSenadaLook
 import senada.app.appString
 import senada.catalog.youtube.resizeGoogleArtwork
@@ -126,7 +125,7 @@ internal fun VinylTurntable(
             flight != null &&
                 panel != null &&
                 flight.kind == FlightKind.Disc &&
-                flightActive(flight.source, flight.target, panel.progress, motionEnabled, flight.window)
+                flight.isActive(panel.progress, motionEnabled)
         }
         Canvas(
             Modifier.fillMaxSize()

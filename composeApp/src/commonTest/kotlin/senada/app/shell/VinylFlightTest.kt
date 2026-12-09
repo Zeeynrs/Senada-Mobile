@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import senada.app.tabs.FlightHidden
 
 class VinylFlightTest {
     private val window = Rect(0f, 0f, 1080f, 2400f)
@@ -96,5 +97,61 @@ class VinylFlightTest {
 
         state.clearSource()
         assertNull(state.source)
+    }
+
+    @Test
+    fun targetStateLifecycleArmsUpdatesClearsAndHidesHomePart() {
+        val disc = Rect(200f, 100f, 500f, 400f)
+        val sleeve = Rect(50f, 80f, 390f, 420f)
+        val movedDisc = Rect(200f, 40f, 500f, 340f)
+        val movedSleeve = Rect(50f, 20f, 390f, 360f)
+        val state = NowPlayingTargetState(FlightKind.Disc).apply { window = this@VinylFlightTest.window }
+
+        // armFromHome does nothing before bounds are recorded.
+        state.armFromHome()
+        assertNull(state.source)
+
+        // updateHomeBounds caches bounds without arming source.
+        state.updateHomeBounds(disc, sleeve)
+        assertNull(state.source)
+
+        // armFromHome selects the rect matching kind; updateHomeBounds keeps armed source in sync.
+        state.armFromHome()
+        assertEquals(disc, state.source)
+        state.updateHomeBounds(movedDisc, movedSleeve)
+        assertEquals(movedDisc, state.source)
+
+        state.reportTarget(target, progress = 1f, panelHeightPx = 2400f)
+        assertEquals(FlightHidden.Disc, state.hiddenHomePart(progress = 0.5f, motionEnabled = true))
+        assertEquals(FlightHidden.None, state.hiddenHomePart(progress = 1f, motionEnabled = true))
+        assertEquals(FlightHidden.None, state.hiddenHomePart(progress = 0.5f, motionEnabled = false))
+
+        // Opening a sheet suppresses flight without clearing source, so closing the sheet preserves return flight.
+        state.suppressed = true
+        assertFalse(state.isActive(progress = 0.5f, motionEnabled = true))
+        assertEquals(FlightHidden.None, state.hiddenHomePart(progress = 0.5f, motionEnabled = true))
+        assertEquals(movedDisc, state.source)
+        state.suppressed = false
+        assertTrue(state.isActive(progress = 0.5f, motionEnabled = true))
+        assertEquals(FlightHidden.Disc, state.hiddenHomePart(progress = 0.5f, motionEnabled = true))
+
+        // Changing kind clears source and target; re-arming uses sleeve and hides Sleeve.
+        state.updateKind(FlightKind.Cover)
+        assertEquals(FlightKind.Cover, state.kind)
+        assertNull(state.source)
+        assertNull(state.target)
+        state.armFromHome()
+        state.reportTarget(target, progress = 1f, panelHeightPx = 2400f)
+        assertEquals(movedSleeve, state.source)
+        assertEquals(FlightHidden.Sleeve, state.hiddenHomePart(progress = 0.5f, motionEnabled = true))
+
+        // Closing panel clears source, target, and suppression.
+        state.suppressed = true
+        state.onPanelVisibilityChanged(visible = true)
+        assertEquals(movedSleeve, state.source)
+        state.onPanelVisibilityChanged(visible = false)
+        assertNull(state.source)
+        assertNull(state.target)
+        assertFalse(state.suppressed)
     }
 }
