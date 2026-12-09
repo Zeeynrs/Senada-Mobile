@@ -139,9 +139,11 @@ import senada.lyrics.lyricsSourceStore
 import senada.lyrics.LyricsSettingsSection
 import senada.lyrics.lyricsOffsetStore
 import senada.platform.importedAudioStorage
+import senada.playback.OutroKeepController
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.SleepTimerState
+import senada.playback.outroKeepStore
 import senada.updater.updateController
 
 /** Ruang kosong di atas navigasi dan mini player yang mengambang setelah baris terakhir isi tab. */
@@ -214,6 +216,8 @@ internal fun AppShell(
     LaunchedEffect(lyricsOffsets) { lyricsOffsets.restore() }
     val lyricsSources = remember(platformContext) { LyricsSourceController(lyricsSourceStore(platformContext)) }
     LaunchedEffect(lyricsSources) { lyricsSources.restore() }
+    val outroKeep = remember(platformContext) { OutroKeepController(outroKeepStore(platformContext)) }
+    LaunchedEffect(outroKeep) { outroKeep.restore() }
     val profile by profileController.state.collectAsState()
     val profilePhoto = remember(platformContext, profile.photoPath) {
         profile.photoPath?.let { profilePhotoModel(platformContext, it) }
@@ -828,6 +832,7 @@ internal fun AppShell(
                     appearance = appearance,
                     lyricsOffsets = lyricsOffsets,
                     lyricsSources = lyricsSources,
+                    outroKeep = outroKeep,
                     screenVisible = screenVisible,
                     onClose = navigator::closeNowPlaying,
                     onOpenAudioLab = {

@@ -84,12 +84,14 @@ import senada.app.TrackMenu
 import senada.app.appString
 import senada.resources.Res
 import senada.resources.action_close
+import senada.resources.action_keep_outro
 import senada.resources.action_more_options
 import senada.resources.action_retry
 import senada.resources.appearance_full_view_theme_title
 import senada.resources.player_audiolab_button
 import senada.resources.player_close_lyrics
 import senada.resources.player_close_queue
+import senada.resources.player_keep_outro
 import senada.resources.player_like
 import senada.resources.player_lyrics_button
 import senada.resources.player_lyrics_sync
@@ -102,6 +104,8 @@ import senada.resources.player_open_full_lyrics
 import senada.resources.player_queue_button
 import senada.resources.player_unlike
 import senada.resources.queue_empty
+import senada.resources.state_off
+import senada.resources.state_on
 import senada.app.shell.NowPlayingPanelState
 import senada.app.shell.PlatformBackHandler
 import senada.app.shell.SenadaIcons
@@ -131,6 +135,7 @@ import senada.lyrics.rememberActiveLyricIndex
 import senada.lyrics.rememberLyrics
 import senada.lyrics.lyricRomanization
 import senada.model.Track
+import senada.playback.OutroKeepController
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.SampleAudioStatus
@@ -182,6 +187,7 @@ internal fun NowPlayingScreen(
     appearance: AppearancePreferences,
     lyricsOffsets: LyricsOffsetController,
     lyricsSources: LyricsSourceController,
+    outroKeep: OutroKeepController,
     screenVisible: Boolean,
     onClose: () -> Unit,
     onOpenAudioLab: () -> Unit,
@@ -210,6 +216,7 @@ internal fun NowPlayingScreen(
     val downloads = actions.downloads
     val localLyrics = remember(downloads) { downloads?.let { it::lyrics } }
     val lyricsAppearance = appearance.settings?.lyricsAppearance ?: LyricsAppearance()
+    val trimLongOutros = appearance.settings?.trimLongOutros == true
     val lyrics = rememberLyrics(
         track, SenadaSources.lyrics, screenVisible && immersive, lyricsAttempt, localLyrics,
         showRomanization = lyricsAppearance.romanization,
@@ -284,12 +291,16 @@ internal fun NowPlayingScreen(
                                     }
                                 },
                                 trackInfo = { trackScale ->
-                                    PlayerTrack(state, playback, track, library, actions, onOpenAudioLab, trackScale, Modifier)
+                                    PlayerTrack(
+                                        state, playback, track, library, actions, outroKeep, trimLongOutros,
+                                        onOpenAudioLab, trackScale, Modifier,
+                                    )
                                 },
                             )
                         } else if (currentSheet == null) {
                             PlayerMainContent(
                                 state = state, playback = playback, track = track, library = library, actions = actions,
+                                outroKeep = outroKeep, trimLongOutros = trimLongOutros,
                                 coverUrl = coverUrl,
                                 sourceLabel = source.playerLabel().takeIf { track != null },
                                 synced = synced, accent = accent, panel = panel, onClose = onClose,
@@ -370,6 +381,8 @@ private fun PlayerMainContent(
     coverUrl: String?,
     library: LibraryState,
     actions: LibraryActions,
+    outroKeep: OutroKeepController,
+    trimLongOutros: Boolean,
     sourceLabel: String?,
     synced: LyricsDocument.Synced?,
     accent: Color?,
@@ -403,7 +416,7 @@ private fun PlayerMainContent(
             Cover(coverUrl, accent, coverSize)
             Spacer(Modifier.height(372.dp * scale - coverSize))
             PlayerTrack(
-                state, playback, track, library, actions, onOpenAudioLab, scale,
+                state, playback, track, library, actions, outroKeep, trimLongOutros, onOpenAudioLab, scale,
                 Modifier.padding(start = inset, end = (inset - glassTouchInset).coerceAtLeast(0.dp)),
             )
             Spacer(Modifier.height(4.dp * scale))
@@ -474,6 +487,8 @@ private fun PlayerTrack(
     track: Track?,
     library: LibraryState,
     actions: LibraryActions,
+    outroKeep: OutroKeepController,
+    trimLongOutros: Boolean,
     onOpenAudioLab: () -> Unit,
     scale: Float,
     modifier: Modifier,
@@ -528,7 +543,7 @@ private fun PlayerTrack(
                 appString(if (favorite) Res.string.player_unlike else Res.string.player_like),
                 scale, enabled = track != null, tint = if (favorite) SenadaPalette.Favorite else PlayerWhite,
             ) { if (track != null) actions.toggleFavorite(track) }
-            PlayerTrackMenu(track, library, actions, state, playback, onOpenAudioLab, scale)
+            PlayerTrackMenu(track, library, actions, state, playback, outroKeep, trimLongOutros, onOpenAudioLab, scale)
         }
         if (state.audio.status == SampleAudioStatus.Failed && status != null) {
             Text(status, color = PlayerWhite, fontSize = playerSp(13, scale))
@@ -538,12 +553,31 @@ private fun PlayerTrack(
             }
         } else {
             state.noticeText?.let { notice ->
-                Text(
-                    notice.resolve(language),
-                    color = PlayerWhite.copy(alpha = .78f),
-                    fontSize = playerSp(13, scale),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        notice.resolve(language),
+                        color = PlayerWhite.copy(alpha = .78f),
+                        fontSize = playerSp(13, scale),
+                        modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    state.trimmedOutroTrack?.let { trimmed ->
+                        TextButton(
+                            onClick = {
+                                outroKeep.setKept(trimmed.id, true)
+                                playback.dismissNotice()
+                            },
+                            modifier = Modifier.minTouchTarget(),
+                        ) {
+                            Text(
+                                appString(Res.string.action_keep_outro), color = PlayerWhite,
+                                fontSize = playerSp(14, scale), fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -562,13 +596,24 @@ private fun PlayerTrack(
 @Composable
 private fun PlayerTrackMenu(
     track: Track?, library: LibraryState, actions: LibraryActions,
-    state: PlaybackState, playback: PlaybackController, onOpenAudioLab: () -> Unit, scale: Float,
+    state: PlaybackState, playback: PlaybackController, outroKeep: OutroKeepController,
+    trimLongOutros: Boolean, onOpenAudioLab: () -> Unit, scale: Float,
 ) {
     val trigger: @Composable (() -> Unit) -> Unit = { open ->
         PlayerGlassButton(NowPlayingIcons.More, appString(Res.string.action_more_options), scale, onClick = open)
     }
     val playbackItems: @Composable ((() -> Unit) -> Unit) -> Unit = { select ->
         PlayerPlaybackMenu(state, playback, select)
+        if (trimLongOutros && track != null) {
+            val keptTracks by outroKeep.state.collectAsState()
+            val kept = track.id in keptTracks
+            val label = appString(Res.string.player_keep_outro)
+            val keepState = appString(if (kept) Res.string.state_on else Res.string.state_off)
+            OverflowActionItem(
+                label = "$label · $keepState",
+                icon = if (kept) SenadaIcons.Check else SenadaIcons.MusicNote,
+            ) { select { outroKeep.setKept(track.id, !outroKeep.isKept(track.id)) } }
+        }
     }
     val audioLabItem: @Composable ((() -> Unit) -> Unit) -> Unit = { select ->
         OverflowActionItem(appString(Res.string.player_open_audiolab), SenadaIcons.AudioLab) { select(onOpenAudioLab) }

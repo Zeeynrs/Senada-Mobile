@@ -146,6 +146,21 @@ class AppLanguageTest {
     }
 
     @Test
+    fun outroTrimControlsAreTranslatedInBothLanguages() = runTest {
+        AppStrings.ensureLoadedAsync()
+
+        val labels = listOf(
+            Triple("crossfade_trim_outros_label", "Trim long outros", "Potong outro panjang"),
+            Triple("action_keep_outro", "Keep it whole", "Biarkan utuh"),
+            Triple("player_keep_outro", "Play full outro", "Putar outro utuh"),
+        )
+        for ((key, english, indonesian) in labels) {
+            assertEquals(english, AppStrings.rawTemplate(key, AppLanguage.English))
+            assertEquals(indonesian, AppStrings.rawTemplate(key, AppLanguage.Indonesian))
+        }
+    }
+
+    @Test
     fun englishAndIndonesianResourceKeysAndPlaceholdersHaveFullParity() = runTest {
         AppStrings.ensureLoadedAsync()
 
