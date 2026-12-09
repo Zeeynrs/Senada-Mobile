@@ -271,7 +271,7 @@ private fun FlyingDisc(
                         modifier = Modifier.fillMaxSize(0.34f),
                     )
                     val model = remember(artwork) {
-                        artwork?.takeIf(String::isNotBlank)?.let { resizeGoogleArtwork(it, 384) }
+                        artwork?.takeIf(String::isNotBlank)?.let { resizeGoogleArtwork(it, 544) }
                     }
                     if (model != null) {
                         AsyncImage(
@@ -307,7 +307,7 @@ private fun FlyingCover(artwork: String?) {
             modifier = Modifier.fillMaxSize(),
             icon = SenadaIcons.MusicNote,
             artworkUrl = artwork,
-            imageSize = 960,
+            imageSize = 544,
             iconSize = 48.dp,
         )
     }
