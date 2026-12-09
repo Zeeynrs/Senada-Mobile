@@ -110,6 +110,7 @@ import senada.app.tabs.mostPlayedScreen
 import senada.app.tabs.rememberCatalogPageState
 import senada.app.tabs.rememberDailyMixes
 import senada.app.tabs.rememberSearchTabState
+import senada.app.tabs.searchMoodChips
 import senada.app.tabs.searchTab
 import senada.app.tabs.ProfileTab
 import senada.app.tabs.profileHeader
@@ -651,7 +652,6 @@ internal fun AppShell(
                         actions = actions,
                         hero = hero,
                         recentItems = recentHome,
-                        discover = discoverController.state,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,
                         screenVisible = screenVisible,
@@ -676,7 +676,6 @@ internal fun AppShell(
                         },
                         onOpenMostPlayed = { navigator.openProfileRoute(ProfileRoute.MostPlayed) },
                         onOpenDailyMix = navigator::openDailyMix,
-                        onRefreshDiscover = refreshDiscover,
                         onRefreshHomeShelves = refreshHomeShelves,
                         onOpenArtist = { artist ->
                             navigator.openArtist(artist.id, artist.name, artist.artworkUrl)
@@ -692,12 +691,12 @@ internal fun AppShell(
                                 playlist.artworkUrl,
                             )
                         },
-                        onOpenMood = navigator::openMood,
                     )
                     AppDestination.Search -> searchTab(
                         tab = search,
                         searchHistory = searchHistory,
                         discover = discoverController.state,
+                        moods = searchMoodChips(homeShelvesController.state),
                         library = libraryState,
                         actions = actions,
                         onRecordSearch = recordSearch,
@@ -718,6 +717,7 @@ internal fun AppShell(
                                 playlist.artworkUrl,
                             )
                         },
+                        onOpenMood = navigator::openMood,
                     )
                     AppDestination.Library -> libraryTab(
                         section = librarySection,

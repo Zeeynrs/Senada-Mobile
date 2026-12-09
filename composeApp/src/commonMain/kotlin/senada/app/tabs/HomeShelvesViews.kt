@@ -101,10 +101,9 @@ internal const val SONG_LIST_MAX_ITEMS = 5
 
 /** Susunan bagian Beranda dari atas ke bawah agar urutannya tetap konsisten dan mudah diuji. */
 internal sealed interface HomeSection {
-    data object Hero : HomeSection
+    data object Lanjutkan : HomeSection
     data class Recent(val items: List<RecentHomeItem>) : HomeSection
-    data class Personal(val state: DiscoverUiState) : HomeSection
-    data class Moods(val chips: List<MoodChip>, val showRefresh: Boolean = false) : HomeSection
+    data object DailyMix : HomeSection
     data object YouTubeLoading : HomeSection
     data object YouTubeDataSaver : HomeSection
     data class YouTubeError(val messageText: UiText) : HomeSection {
@@ -114,29 +113,24 @@ internal sealed interface HomeSection {
 
         val message: String get() = message()
     }
+    data object YouTubeRefresh : HomeSection
     data class YouTubeShelf(val shelf: HomeShelf, val index: Int, val showRefresh: Boolean) : HomeSection
 }
 
 /**
  * Menyusun urutan bagian Beranda:
- * 1. Hero penuh lebar, 2. Baru diputar (selalu tampil dengan kartu Favorit di depan),
- * 3. Pribadi ("Untuk kamu"), 4. Chip mood & genre, 5. Rak YouTube Music sesuai urutan feed.
+ * 1. Lanjutkan, 2. Baru saja diputar (dengan kartu Favorit di depan),
+ * 3. Daily Mix, 4. Rak YouTube Music sesuai urutan feed.
  */
 internal fun buildHomeSections(
     recentItems: List<RecentHomeItem>,
-    discover: DiscoverUiState,
     homeShelves: HomeShelvesUiState,
 ): List<HomeSection> = buildList {
-    add(HomeSection.Hero)
+    add(HomeSection.Lanjutkan)
     add(HomeSection.Recent(recentItems))
+    add(HomeSection.DailyMix)
 
     val homeDeferred = homeShelves.deferredByDataSaver && homeShelves.feed == null
-    val discoverDeferredOnly = discover.deferredByDataSaver && discover.result == null
-    // Saat Hemat data menunda keduanya, cukup tampilkan satu tombol tenang di Beranda tanpa kartu ganda.
-    if (!(homeDeferred && discoverDeferredOnly)) {
-        add(HomeSection.Personal(discover))
-    }
-
     if (homeDeferred) {
         add(HomeSection.YouTubeDataSaver)
         return@buildList
@@ -154,11 +148,10 @@ internal fun buildHomeSections(
 
     if (feed == null) return@buildList
 
-    val moods = feed.moods.filter { it.title.isNotBlank() && it.browseId.isNotBlank() }
     val shelves = feed.shelves.filter { it.title.isNotBlank() && it.hasRenderableItems() }
-
-    if (moods.isNotEmpty()) {
-        add(HomeSection.Moods(chips = moods, showRefresh = shelves.isEmpty()))
+    if (shelves.isEmpty()) {
+        add(HomeSection.YouTubeRefresh)
+        return@buildList
     }
     shelves.forEachIndexed { index, shelf ->
         add(HomeSection.YouTubeShelf(shelf = shelf, index = index, showRefresh = index == 0))

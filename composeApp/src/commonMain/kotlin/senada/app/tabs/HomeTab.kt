@@ -61,7 +61,6 @@ import senada.app.trackAccessibilityLabel
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.HomeItem
-import senada.catalog.MoodChip
 import senada.catalog.dailymix.DailyMix
 import senada.catalog.dailymix.DailyMixState
 import senada.catalog.youtube.resizeGoogleArtwork
@@ -74,7 +73,6 @@ import senada.resources.action_loading
 import senada.resources.action_refresh
 import senada.resources.action_retry
 import senada.resources.home_favorites_subtitle
-import senada.resources.home_moods_title
 import senada.resources.home_recent_title
 import senada.resources.home_refresh_ytm_a11y
 import senada.resources.home_retry_ytm_a11y
@@ -101,15 +99,14 @@ private val HomeFavoritesHeartIcon: ImageVector =
     }.build()
 
 /**
- * Tab Beranda v2: hero penuh lebar sampai tepi atas, "Baru diputar ›" dengan kartu Favorit
- * di depan, mix harian, rekomendasi pribadi "Untuk kamu", chip mood & genre, lalu rak YouTube Music.
+ * Tab Beranda: Lanjutkan di atas, "Baru saja diputar" dengan kartu Favorit di depan,
+ * Daily Mix, lalu rak YouTube Music.
  */
 internal fun LazyListScope.homeTab(
     library: LibraryState,
     actions: LibraryActions,
     hero: HomeHero,
     recentItems: List<RecentHomeItem>,
-    discover: DiscoverUiState,
     homeShelves: HomeShelvesUiState,
     dailyMixes: DailyMixState,
     screenVisible: Boolean,
@@ -122,25 +119,22 @@ internal fun LazyListScope.homeTab(
     onOpenPlaylist: (String) -> Unit,
     onOpenMostPlayed: () -> Unit,
     onOpenDailyMix: (DailyMix) -> Unit,
-    onRefreshDiscover: () -> Unit,
     onRefreshHomeShelves: () -> Unit,
     onOpenArtist: (ArtistSummary) -> Unit,
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenCatalogPlaylist: (HomeItem.Playlist) -> Unit,
-    onOpenMood: (MoodChip) -> Unit,
     profileName: String = "",
     profilePhoto: String? = null,
 ) {
     val sections = buildHomeSections(
         recentItems = recentItems,
-        discover = discover,
         homeShelves = homeShelves,
     )
 
     for (section in sections) {
         when (section) {
-            HomeSection.Hero -> {
-                item(key = "home-hero") {
+            HomeSection.Lanjutkan -> {
+                item(key = "home-lanjutkan") {
                     HomeHeroCard(
                         hero = hero,
                         screenVisible = screenVisible,
@@ -226,55 +220,30 @@ internal fun LazyListScope.homeTab(
                         }
                     }
                 }
+            }
+            HomeSection.DailyMix -> {
                 dailyMixShelf(dailyMixes, horizontalPadding = HomeContentPadding, onOpen = onOpenDailyMix)
             }
-            is HomeSection.Personal -> {
-                discoverSection(
-                    state = section.state,
-                    library = library,
-                    actions = actions,
-                    onRefresh = onRefreshDiscover,
-                    onOpenArtist = onOpenArtist,
-                    onOpenAlbum = onOpenAlbum,
-                    horizontalPadding = HomeContentPadding,
-                    sectionTopSpacing = 16.dp,
-                    itemSpacing = 12.dp,
-                )
-            }
-            is HomeSection.Moods -> {
-                item(key = "home-moods-title") {
-                    ShelfTitle(
-                        title = appString(Res.string.home_moods_title),
+            HomeSection.YouTubeRefresh -> {
+                item(key = "home-yt-refresh") {
+                    Row(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(top = 16.dp, start = HomeContentPadding, end = HomeContentPadding),
-                        trailing = if (section.showRefresh) {
-                            {
-                                val refreshDesc = appString(Res.string.home_refresh_ytm_a11y)
-                                TextButton(
-                                    onClick = onRefreshHomeShelves,
-                                    enabled = !homeShelves.loading,
-                                    modifier = Modifier.minTouchTarget().semantics {
-                                        contentDescription = refreshDesc
-                                    },
-                                ) {
-                                    Text(appString(if (homeShelves.loading) Res.string.action_loading else Res.string.action_refresh))
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                }
-                item(key = "home-moods-row") {
-                    MoodChipsRow(
-                        chips = section.chips,
-                        onOpenMood = onOpenMood,
-                        contentPadding = PaddingValues(horizontal = HomeContentPadding),
-                        modifier = Modifier
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(top = 12.dp),
-                    )
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        val refreshDesc = appString(Res.string.home_refresh_ytm_a11y)
+                        TextButton(
+                            onClick = onRefreshHomeShelves,
+                            enabled = !homeShelves.loading,
+                            modifier = Modifier.minTouchTarget().semantics {
+                                contentDescription = refreshDesc
+                            },
+                        ) {
+                            Text(appString(if (homeShelves.loading) Res.string.action_loading else Res.string.action_refresh))
+                        }
+                    }
                 }
             }
             HomeSection.YouTubeDataSaver -> {
@@ -285,14 +254,7 @@ internal fun LazyListScope.homeTab(
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             .padding(top = 20.dp, start = HomeContentPadding, end = HomeContentPadding),
                     ) {
-                        HomeDataSaverCard(
-                            onLoad = {
-                                onRefreshHomeShelves()
-                                if (discover.deferredByDataSaver && discover.result == null) {
-                                    onRefreshDiscover()
-                                }
-                            },
-                        )
+                        HomeDataSaverCard(onLoad = onRefreshHomeShelves)
                     }
                 }
             }

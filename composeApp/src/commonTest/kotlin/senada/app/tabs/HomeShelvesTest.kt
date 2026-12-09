@@ -30,7 +30,6 @@ import senada.catalog.MoodChip
 import senada.catalog.PlaylistDetail
 import senada.catalog.PlaylistPage
 import senada.catalog.TrackPage
-import senada.catalog.youtube.DiscoverResult
 import senada.catalog.youtube.YOUTUBE_MUSIC_SOURCE
 import senada.library.RecentHomeItem
 import senada.model.Track
@@ -316,11 +315,8 @@ class HomeShelvesTest {
     }
 
     @Test
-    fun berandaSectionOrderMatchesSpecAndKeepsPersonalPartsWhenYouTubeFailsOrDefers() {
+    fun homeOrderIsLanjutkanRecentDailyMixThenShelves() {
         val recent = listOf(RecentHomeItem.Song(song("r1", "Baru"), playedAtMs = 100L))
-        val personalLoaded = DiscoverUiState(
-            result = DiscoverResult(tracks = listOf(song("p1", "Personal 1")), personal = true),
-        )
         val feedWithEmptyShelf = HomeFeed(
             shelves = listOf(
                 HomeShelf("Pilihan cepat", HomeShelfSource.Home, listOf(HomeItem.Song(song("y1", "Y1"))), HomeShelfLayout.QuickPicks),
@@ -330,75 +326,106 @@ class HomeShelvesTest {
             ),
             moods = listOf(
                 MoodChip("Santai", "FEmusic_moods_and_genres_category", "p1"),
-                MoodChip("  ", "FEmusic_moods_and_genres_category", "p2"),
             ),
         )
 
-        // Urutan penuh: Hero -> Baru diputar (dengan kartu Favorit) -> Untuk kamu -> Mood -> Rak YouTube Music.
-        val full = buildHomeSections(
+        val sections = buildHomeSections(
             recentItems = recent,
-            discover = personalLoaded,
             homeShelves = HomeShelvesUiState(feed = feedWithEmptyShelf),
         )
-        assertEquals(6, full.size)
-        assertIs<HomeSection.Hero>(full[0])
-        assertIs<HomeSection.Recent>(full[1])
-        assertIs<HomeSection.Personal>(full[2])
-        val moods = assertIs<HomeSection.Moods>(full[3])
-        assertEquals(listOf("Santai"), moods.chips.map { it.title })
-        assertFalse(moods.showRefresh)
-        val shelf0 = assertIs<HomeSection.YouTubeShelf>(full[4])
+        assertEquals(5, sections.size)
+        assertIs<HomeSection.Lanjutkan>(sections[0])
+        assertEquals(recent, assertIs<HomeSection.Recent>(sections[1]).items)
+        assertIs<HomeSection.DailyMix>(sections[2])
+        val shelf0 = assertIs<HomeSection.YouTubeShelf>(sections[3])
+        assertEquals(0, shelf0.index)
         assertEquals("Pilihan cepat", shelf0.shelf.title)
         assertTrue(shelf0.showRefresh)
-        val shelf1 = assertIs<HomeSection.YouTubeShelf>(full[5])
+        val shelf1 = assertIs<HomeSection.YouTubeShelf>(sections[4])
+        assertEquals(1, shelf1.index)
         assertEquals("Tangga lagu", shelf1.shelf.title)
         assertFalse(shelf1.showRefresh)
+    }
 
-        // Bila YouTube Music gagal, bagian pribadi (Hero, Baru diputar, Untuk kamu) tetap tampil.
-        val ytFailed = buildHomeSections(
-            recentItems = recent,
-            discover = personalLoaded,
-            homeShelves = HomeShelvesUiState(feed = null, loading = false, error = "Offline", deferredByDataSaver = false),
-        )
-        assertEquals(4, ytFailed.size)
-        assertIs<HomeSection.Hero>(ytFailed[0])
-        assertIs<HomeSection.Recent>(ytFailed[1])
-        assertIs<HomeSection.Personal>(ytFailed[2])
-        assertEquals("Offline", assertIs<HomeSection.YouTubeError>(ytFailed[3]).message)
-
-        // Hemat data menunda keduanya -> bagian pribadi lokal + satu tombol "Muat rekomendasi YouTube Music".
-        val bothDeferred = buildHomeSections(
-            recentItems = recent,
-            discover = DiscoverUiState(deferredByDataSaver = true),
-            homeShelves = HomeShelvesUiState(deferredByDataSaver = true),
-        )
-        assertEquals(3, bothDeferred.size)
-        assertIs<HomeSection.Hero>(bothDeferred[0])
-        assertIs<HomeSection.Recent>(bothDeferred[1])
-        assertIs<HomeSection.YouTubeDataSaver>(bothDeferred[2])
-
-        // Hemat data dengan Untuk kamu yang sudah termuat sebelumnya -> Baru diputar (kartu Favorit) + Untuk kamu + tombol Hemat data.
-        val homeOnlyDeferred = buildHomeSections(
+    @Test
+    fun homeHasNoPersonalOrMoods() {
+        val sections = buildHomeSections(
             recentItems = emptyList(),
-            discover = personalLoaded,
+            homeShelves = HomeShelvesUiState(feed = sampleFeed()),
+        )
+        val names = sections.mapNotNull { it::class.simpleName }
+        assertFalse("Personal" in names)
+        assertFalse("Moods" in names)
+        assertFalse("Hero" in names)
+        assertEquals(
+            listOf("Lanjutkan", "Recent", "DailyMix", "YouTubeShelf", "YouTubeShelf", "YouTubeShelf", "YouTubeShelf"),
+            names,
+        )
+    }
+
+    @Test
+    fun dataSaverShowsSingleNotice() {
+        val sections = buildHomeSections(
+            recentItems = emptyList(),
             homeShelves = HomeShelvesUiState(deferredByDataSaver = true),
         )
-        assertEquals(4, homeOnlyDeferred.size)
-        assertIs<HomeSection.Hero>(homeOnlyDeferred[0])
-        assertEquals(emptyList(), assertIs<HomeSection.Recent>(homeOnlyDeferred[1]).items)
-        assertIs<HomeSection.Personal>(homeOnlyDeferred[2])
-        assertIs<HomeSection.YouTubeDataSaver>(homeOnlyDeferred[3])
+        assertEquals(4, sections.size)
+        assertIs<HomeSection.Lanjutkan>(sections[0])
+        assertIs<HomeSection.Recent>(sections[1])
+        assertIs<HomeSection.DailyMix>(sections[2])
+        assertIs<HomeSection.YouTubeDataSaver>(sections[3])
+    }
 
-        // Pemuatan awal YouTube Music menampilkan skeleton tanpa menunda bagian pribadi.
+    @Test
+    fun loadingAndErrorKeepTheirPlace() {
         val loading = buildHomeSections(
             recentItems = emptyList(),
-            discover = personalLoaded,
             homeShelves = HomeShelvesUiState(loading = true),
         )
         assertEquals(4, loading.size)
+        assertIs<HomeSection.Lanjutkan>(loading[0])
         assertIs<HomeSection.Recent>(loading[1])
-        assertIs<HomeSection.Personal>(loading[2])
+        assertIs<HomeSection.DailyMix>(loading[2])
         assertIs<HomeSection.YouTubeLoading>(loading[3])
+
+        val errorWithFeed = buildHomeSections(
+            recentItems = emptyList(),
+            homeShelves = HomeShelvesUiState(
+                feed = HomeFeed(
+                    shelves = listOf(
+                        HomeShelf("Pilihan cepat", HomeShelfSource.Home, listOf(HomeItem.Song(song("y1", "Y1"))), HomeShelfLayout.QuickPicks),
+                    ),
+                    moods = emptyList(),
+                ),
+                loading = false,
+                error = "Offline",
+                deferredByDataSaver = false,
+            ),
+        )
+        assertEquals(5, errorWithFeed.size)
+        assertIs<HomeSection.Lanjutkan>(errorWithFeed[0])
+        assertIs<HomeSection.Recent>(errorWithFeed[1])
+        assertIs<HomeSection.DailyMix>(errorWithFeed[2])
+        assertEquals("Offline", assertIs<HomeSection.YouTubeError>(errorWithFeed[3]).message)
+        assertIs<HomeSection.YouTubeShelf>(errorWithFeed[4])
+    }
+
+    @Test
+    fun moodsOnlyFeedShowsRefresh() {
+        val sections = buildHomeSections(
+            recentItems = emptyList(),
+            homeShelves = HomeShelvesUiState(
+                feed = HomeFeed(
+                    shelves = emptyList(),
+                    moods = listOf(MoodChip("Santai", "FEmusic_moods_and_genres_category", "p1")),
+                ),
+            ),
+        )
+        assertEquals(4, sections.size)
+        assertIs<HomeSection.Lanjutkan>(sections[0])
+        assertIs<HomeSection.Recent>(sections[1])
+        assertIs<HomeSection.DailyMix>(sections[2])
+        assertIs<HomeSection.YouTubeRefresh>(sections[3])
     }
 
     @Test
