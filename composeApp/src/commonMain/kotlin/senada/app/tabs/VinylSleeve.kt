@@ -82,7 +82,12 @@ internal fun VinylSleeve(
         if (disc != null && sleeve != null) onSourceBounds(disc, sleeve)
     }
 
-    Box(modifier = modifier.size(width = totalWidth, height = sleeveSize)) {
+    Box(
+        modifier = modifier
+            .size(width = totalWidth, height = sleeveSize)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = openDesc },
+    ) {
         VinylDisc(
             accent = accent,
             spinning = spinning,
@@ -96,9 +101,7 @@ internal fun VinylSleeve(
                     }
                 }
                 .graphicsLayer { alpha = if (hidden == FlightHidden.Disc) 0f else 1f }
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = openDesc },
+                .clip(CircleShape),
         )
         Box(
             modifier = Modifier
@@ -116,9 +119,7 @@ internal fun VinylSleeve(
                     ambientColor = Color.Black.copy(alpha = 0.55f),
                     spotColor = Color.Black.copy(alpha = 0.55f),
                 )
-                .clip(coverShape)
-                .clickable(role = Role.Button, onClick = onOpen)
-                .semantics { contentDescription = openDesc },
+                .clip(coverShape),
         ) {
             HomeCover(
                 modifier = Modifier.fillMaxSize(),
