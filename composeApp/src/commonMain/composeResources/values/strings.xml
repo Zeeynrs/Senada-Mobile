@@ -70,26 +70,11 @@
     <string name="language_active_label">Active: %1$s</string>
 
     <!-- Theme / Appearance / Motion -->
-    <string name="theme_system">Follow system</string>
-    <string name="theme_light">Light</string>
-    <string name="theme_dark">Dark</string>
     <string name="motion_slow">Slow</string>
     <string name="motion_normal">Normal</string>
     <string name="motion_fast">Fast</string>
     <string name="motion_off">Off</string>
-    <string name="accent_follow_cover">Follow cover</string>
-    <string name="accent_sunset">Senada Red</string>
-    <string name="accent_ember">Warm Ember</string>
-    <string name="accent_teal">Teal</string>
-    <string name="accent_cobalt">Cobalt Blue</string>
-    <string name="accent_plum">Plum</string>
-    <string name="accent_amber">Amber</string>
-    <string name="accent_rose">Dusty Rose</string>
     <string name="appearance_loading_note">Loading appearance settings…</string>
-    <string name="appearance_theme_title">Theme</string>
-    <string name="appearance_accent_title">Accent color</string>
-    <string name="appearance_accent_follow_title">Color follows cover</string>
-    <string name="appearance_accent_follow_subtitle">Accent changes with the playing track</string>
     <string name="appearance_cover_corner_label">Cover\ncorners</string>
     <string name="appearance_cover_radius_decrease">Decrease cover radius</string>
     <string name="appearance_cover_radius_increase">Increase cover radius</string>
@@ -97,8 +82,8 @@
     <string name="appearance_player_effects_heading">Player &amp; effects</string>
     <string name="appearance_player_backdrop_title">Player backdrop from cover</string>
     <string name="appearance_player_backdrop_subtitle">Blurs track cover colors in Now Playing</string>
-    <string name="appearance_glass_title">Glass effect</string>
-    <string name="appearance_glass_subtitle">Turn off if device feels sluggish</string>
+    <string name="appearance_glass_title">Reduce transparency</string>
+    <string name="appearance_glass_subtitle">Glass becomes solid panels</string>
     <string name="appearance_animation_speed_title">Animation speed</string>
     <string name="appearance_animation_system_controlled">Managed by system</string>
     <string name="appearance_full_view_theme_title">Full View theme</string>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -112,11 +113,14 @@ internal fun PlayerGlassButton(
     scale: Float,
     enabled: Boolean = true,
     tint: Color = PlayerWhite,
+    active: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val iconTint = if (active) MaterialTheme.colorScheme.primary else tint
     Box(
         Modifier.size((44.dp * scale).coerceAtLeast(48.dp))
             .clip(CircleShape)
+            .background(if (active && iconTint == Color.White) Color.White.copy(alpha = 0.2f) else Color.Transparent)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -126,7 +130,7 @@ internal fun PlayerGlassButton(
                 .playerGlass(CircleShape, borderWidth = 1.dp * scale),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, Modifier.size(20.dp * scale), tint = if (enabled) tint else tint.copy(alpha = .38f))
+            Icon(icon, null, Modifier.size(20.dp * scale), tint = if (enabled) iconTint else iconTint.copy(alpha = .38f))
         }
     }
 }

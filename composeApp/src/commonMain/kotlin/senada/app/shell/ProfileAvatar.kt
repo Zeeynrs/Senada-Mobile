@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import senada.app.theme.SenadaPalette
 
 private val avatarColors = listOf(Color(0xFF8FE0C9), Color(0xFFAFA6DE), Color(0xFFC9A86A))
 
@@ -74,7 +73,7 @@ internal fun ProfileAvatar(
                 style = MaterialTheme.typography.headlineSmall.copy(
                     fontSize = textSize, lineHeight = textSize * 1.2f, fontWeight = FontWeight.ExtraBold,
                 ),
-                color = SenadaPalette.LightText,
+                color = Color(0xFF17181A),
                 maxLines = 1,
             )
         }

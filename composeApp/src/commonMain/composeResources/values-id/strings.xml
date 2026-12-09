@@ -70,26 +70,11 @@
     <string name="language_active_label">Aktif: %1$s</string>
 
     <!-- Theme / Appearance / Motion -->
-    <string name="theme_system">Ikuti sistem</string>
-    <string name="theme_light">Terang</string>
-    <string name="theme_dark">Gelap</string>
     <string name="motion_slow">Pelan</string>
     <string name="motion_normal">Normal</string>
     <string name="motion_fast">Cepat</string>
     <string name="motion_off">Mati</string>
-    <string name="accent_follow_cover">Ikuti sampul</string>
-    <string name="accent_sunset">Merah Senada</string>
-    <string name="accent_ember">Bara Hangat</string>
-    <string name="accent_teal">Hijau Teal</string>
-    <string name="accent_cobalt">Biru Kobalt</string>
-    <string name="accent_plum">Ungu Plum</string>
-    <string name="accent_amber">Kuning Amber</string>
-    <string name="accent_rose">Mawar Senja</string>
     <string name="appearance_loading_note">Memuat pengaturan tampilan…</string>
-    <string name="appearance_theme_title">Tema</string>
-    <string name="appearance_accent_title">Warna aksen</string>
-    <string name="appearance_accent_follow_title">Warna mengikuti sampul</string>
-    <string name="appearance_accent_follow_subtitle">Aksen berubah sesuai lagu yang diputar</string>
     <string name="appearance_cover_corner_label">Sudut\nsampul</string>
     <string name="appearance_cover_radius_decrease">Kurangi sudut sampul</string>
     <string name="appearance_cover_radius_increase">Tambah sudut sampul</string>
@@ -97,8 +82,8 @@
     <string name="appearance_player_effects_heading">Pemutar &amp; efek</string>
     <string name="appearance_player_backdrop_title">Latar pemutar dari sampul</string>
     <string name="appearance_player_backdrop_subtitle">Warna sampul diblur di layar Sedang diputar</string>
-    <string name="appearance_glass_title">Efek kaca</string>
-    <string name="appearance_glass_subtitle">Matikan bila HP terasa berat</string>
+    <string name="appearance_glass_title">Kurangi transparansi</string>
+    <string name="appearance_glass_subtitle">Kaca menjadi panel padat</string>
     <string name="appearance_animation_speed_title">Kecepatan animasi</string>
     <string name="appearance_animation_system_controlled">Diatur oleh sistem</string>
     <string name="appearance_full_view_theme_title">Tema Full View</string>

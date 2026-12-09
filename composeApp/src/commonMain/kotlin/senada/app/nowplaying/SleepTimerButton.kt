@@ -3,7 +3,6 @@ package senada.app.nowplaying
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,7 +49,6 @@ internal fun SleepTimerState.statusText(
 @Composable
 internal fun SleepTimerButton(state: SleepTimerState, canStopAfterTrack: Boolean, playback: PlaybackController, scale: Float) {
     var expanded by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
     val running = state != SleepTimerState.Off
     val language = LocalAppLanguage.current
     val label = state.statusText(language)?.let { appString(Res.string.sleep_timer_a11y_active, it) }
@@ -61,7 +59,7 @@ internal fun SleepTimerButton(state: SleepTimerState, canStopAfterTrack: Boolean
             icon = NowPlayingIcons.Moon,
             label = label,
             scale = scale,
-            tint = if (running) colors.primary else PlayerWhite,
+            active = running,
         ) { expanded = true }
         SleepTimerMenu(
             expanded = expanded,

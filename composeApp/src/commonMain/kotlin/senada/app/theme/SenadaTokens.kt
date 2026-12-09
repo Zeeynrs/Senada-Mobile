@@ -7,7 +7,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,7 +27,7 @@ import senada.resources.plus_jakarta_sans_extrabold
 import senada.resources.plus_jakarta_sans_medium
 import senada.resources.plus_jakarta_sans_semibold
 
-/** Warna Senada dari dokumen desain; gelap adalah tampilan utama, terang memakai palet "Siang". */
+/** Palet gelap Senada. */
 internal object SenadaPalette {
     val DarkBackground = Color(0xFF0B0C0E)
     val DarkSurface = Color(0xFF17181B)
@@ -38,58 +37,29 @@ internal object SenadaPalette {
     val DarkText = Color(0xFFF2F2F3)
     val DarkTextMuted = Color(0xFFA3A6AD)
 
-    val LightBackground = Color(0xFFF7F6F3)
-    val LightSurface = Color(0xFFFFFFFF)
-    val LightSurfaceHigh = Color(0xFFECEAE5)
-    val LightOutline = Color(0xFFC9C6BF)
-    val LightText = Color(0xFF17181A)
-    val LightTextMuted = Color(0xFF5D6168)
-
     val Favorite = Color(0xFFFF5A6E)
-
-    /** Teal desktop; terlalu terang untuk teks di latar terang, jadi tema terang memakai versi gelapnya. */
-    val AccentDark = Color(0xFF67CDB1)
-    val AccentLight = Color(0xFF0F7B67)
 }
 
-/**
- * Skema Material 3 Senada. [accent] disesuaikan agar kontras terhadap latar.
- * Jika tidak ada warna aksen, teal Senada dipakai.
- */
-internal fun senadaColorScheme(dark: Boolean, accent: Color?): ColorScheme {
+/** Warna sampul opsional digunakan untuk Sedang diputar. */
+internal fun senadaColorScheme(accent: Color? = null): ColorScheme {
     val p = SenadaPalette
-    val background = if (dark) p.DarkBackground else p.LightBackground
-    val primary = accent?.let { accessibleAccent(it, background) } ?: if (dark) p.AccentDark else p.AccentLight
-    val onPrimary = textOnAccent(primary)
-    return if (dark) {
-        darkColorScheme(
-            primary = primary, onPrimary = onPrimary,
-            primaryContainer = primary.copy(alpha = 0.24f).compositeOver(p.DarkSurface), onPrimaryContainer = p.DarkText,
-            secondary = primary, onSecondary = onPrimary,
-            secondaryContainer = p.DarkOutline, onSecondaryContainer = p.DarkText,
-            background = p.DarkBackground, onBackground = p.DarkText,
-            surface = p.DarkBackground, onSurface = p.DarkText,
-            surfaceVariant = p.DarkSurfaceHigh, onSurfaceVariant = p.DarkTextMuted,
-            surfaceContainerLowest = p.DarkBackground, surfaceContainerLow = p.DarkSurface,
-            surfaceContainer = p.DarkSurface, surfaceContainerHigh = p.DarkSurfaceHigh,
-            surfaceContainerHighest = p.DarkOutline,
-            outline = p.DarkOutline, outlineVariant = p.DarkOutline,
-        )
-    } else {
-        lightColorScheme(
-            primary = primary, onPrimary = onPrimary,
-            primaryContainer = primary.copy(alpha = 0.18f).compositeOver(p.LightSurface), onPrimaryContainer = p.LightText,
-            secondary = primary, onSecondary = onPrimary,
-            secondaryContainer = p.LightSurfaceHigh, onSecondaryContainer = p.LightText,
-            background = p.LightBackground, onBackground = p.LightText,
-            surface = p.LightBackground, onSurface = p.LightText,
-            surfaceVariant = p.LightSurfaceHigh, onSurfaceVariant = p.LightTextMuted,
-            surfaceContainerLowest = p.LightSurface, surfaceContainerLow = p.LightSurface,
-            surfaceContainer = p.LightSurface, surfaceContainerHigh = p.LightSurfaceHigh,
-            surfaceContainerHighest = p.LightSurfaceHigh,
-            outline = p.LightOutline, outlineVariant = p.LightSurfaceHigh,
-        )
-    }
+    val primary = accent?.let { accessibleAccent(it, p.DarkBackground) } ?: Color.White
+    val mutedMarker = Color.White.copy(alpha = 0.7f)
+    return darkColorScheme(
+        primary = primary, onPrimary = textOnAccent(primary),
+        primaryContainer = primary.copy(alpha = 0.24f).compositeOver(p.DarkSurface), onPrimaryContainer = p.DarkText,
+        secondary = mutedMarker, onSecondary = Color.Black,
+        secondaryContainer = p.DarkOutline, onSecondaryContainer = p.DarkText,
+        tertiary = mutedMarker, onTertiary = Color.Black,
+        tertiaryContainer = p.DarkOutline, onTertiaryContainer = p.DarkText,
+        background = p.DarkBackground, onBackground = p.DarkText,
+        surface = p.DarkBackground, onSurface = p.DarkText,
+        surfaceVariant = p.DarkSurfaceHigh, onSurfaceVariant = p.DarkTextMuted,
+        surfaceContainerLowest = p.DarkBackground, surfaceContainerLow = p.DarkSurface,
+        surfaceContainer = p.DarkSurface, surfaceContainerHigh = p.DarkSurfaceHigh,
+        surfaceContainerHighest = p.DarkOutline,
+        outline = p.DarkOutline, outlineVariant = p.DarkOutline,
+    )
 }
 
 internal object SenadaType {

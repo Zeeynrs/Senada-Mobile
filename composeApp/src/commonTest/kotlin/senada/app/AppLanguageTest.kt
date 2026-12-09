@@ -21,7 +21,6 @@ import senada.app.tabs.artistCardAccessibilityLabel
 import senada.app.tabs.heroCopy
 import senada.app.tabs.moodChipAccessibilityLabel
 import senada.app.tabs.playlistCardAccessibilityLabel
-import senada.app.theme.AccentChoice
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.HomeItem
@@ -65,10 +64,6 @@ class AppLanguageTest {
             val loaded = AppearanceStore({ payload }, {}).load()
             assertEquals(AppLanguage.English, loaded.language, payload)
         }
-        assertEquals(
-            ThemeMode.Dark,
-            AppearanceStore({ legacyPayloads[2] }, {}).load().mode,
-        )
         assertEquals(12, AppearanceStore({ legacyPayloads[2] }, {}).load().coverRadius)
     }
 
@@ -93,8 +88,6 @@ class AppLanguageTest {
         for (jsonText in invalidJsonVariants) {
             val loaded = AppearanceStore({ jsonText }, {}).load()
             assertEquals(AppLanguage.English, loaded.language, jsonText)
-            assertEquals(ThemeMode.Dark, loaded.mode, jsonText)
-            assertEquals(AccentChoice.Mint, loaded.accent, jsonText)
         }
     }
 

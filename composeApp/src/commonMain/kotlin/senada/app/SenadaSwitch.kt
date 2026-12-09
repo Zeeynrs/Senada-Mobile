@@ -42,21 +42,16 @@ internal data class SenadaSwitchColors(
     val thumb: Color,
 )
 
-/**
- * Warna trek dan bulatan sakelar Senada: mengikuti [ColorScheme.primary] saat menyala dengan bulatan
- * berkontras tinggi (#0B0C0E di tema gelap, #FFFFFF di aksen gelap tema terang), dan pasangan warna
- * netral saat mati agar tetap kontras di tema gelap maupun terang.
- */
 internal fun senadaSwitchColors(colors: ColorScheme, checked: Boolean): SenadaSwitchColors {
     if (checked) {
         val track = colors.primary
         val thumb = if (
             contrastRatio(track, SenadaPalette.DarkBackground) >=
-            contrastRatio(track, SenadaPalette.LightSurface)
+            contrastRatio(track, Color.White)
         ) {
             SenadaPalette.DarkBackground
         } else {
-            SenadaPalette.LightSurface
+            Color.White
         }
         return SenadaSwitchColors(track = track, thumb = thumb)
     }
