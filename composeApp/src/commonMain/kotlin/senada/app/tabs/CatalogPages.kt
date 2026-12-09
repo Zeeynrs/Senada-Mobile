@@ -162,6 +162,7 @@ import senada.resources.search_artists_prompt_title
 import senada.resources.search_empty_eyebrow
 import senada.resources.search_filter_albums
 import senada.resources.search_filter_artists
+import senada.resources.search_filter_lyrics
 import senada.resources.search_filter_playlists
 import senada.resources.search_filter_songs
 import senada.resources.search_playlists_failed
@@ -170,12 +171,14 @@ import senada.resources.song_count
 /** Pilihan filter jenis hasil di tab Cari. */
 internal enum class SearchFilter {
     Songs,
+    Lyrics,
     Artists,
     Albums,
     Playlists;
 
     fun label(language: AppLanguage = AppStrings.currentLanguage): String = when (this) {
         Songs -> AppStrings.get(Res.string.search_filter_songs, language)
+        Lyrics -> AppStrings.get(Res.string.search_filter_lyrics, language)
         Artists -> AppStrings.get(Res.string.search_filter_artists, language)
         Albums -> AppStrings.get(Res.string.search_filter_albums, language)
         Playlists -> AppStrings.get(Res.string.search_filter_playlists, language)

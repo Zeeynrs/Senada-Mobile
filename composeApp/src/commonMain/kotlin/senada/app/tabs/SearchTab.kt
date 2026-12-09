@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,17 +46,28 @@ import kotlinx.coroutines.launch
 import senada.app.LibraryActions
 import senada.app.LibraryState
 import senada.app.SenadaSources
+import senada.app.UiText
 import senada.app.appString
 import senada.app.minTouchTarget
+import senada.app.nowplaying.PlaySource
 import senada.app.searchHistoryItems
 import senada.app.shell.SenadaIcons
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.CatalogBrowser
+import senada.catalog.CatalogException
+import senada.catalog.ExternalTrack
 import senada.catalog.PlaylistSummary
+import senada.catalog.matchExternalTrack
+import senada.lyrics.LyricSearchHit
+import senada.lyrics.lyricSearchQuery
+import senada.model.Track
 import senada.resources.Res
 import senada.resources.search_clear_a11y
 import senada.resources.search_field_placeholder
+import senada.resources.search_lyrics_field_placeholder
+import senada.resources.search_lyrics_play_failed
+import senada.resources.search_lyrics_unplayable
 
 /** Kueri, filter, dan hasil tab Cari; hasil terbaru menang, mengetik lagi membatalkan pencarian sebelumnya. */
 internal class SearchTabState(
@@ -64,6 +76,10 @@ internal class SearchTabState(
     private val scope: CoroutineScope,
     private val catalog: CatalogBrowser = SenadaSources.youTubeMusic,
     private val debounceMs: Long = SEARCH_DEBOUNCE_MS,
+    private val findLyrics: suspend (String) -> List<LyricSearchHit> = SenadaSources::findByLyrics,
+    private val resolveMatch: suspend (ExternalTrack) -> Track? = {
+        matchExternalTrack(it, SenadaSources.candidateSearcher, strictMetadata = true)
+    },
 ) {
     var query by queryState
     var filter by filterState
@@ -75,9 +91,17 @@ internal class SearchTabState(
         private set
     var playlistSearch by mutableStateOf(PlaylistSearchState())
         private set
+    var lyricSearch by mutableStateOf(LyricSearchState())
+        private set
+    var resolvingLyricId by mutableStateOf<String?>(null)
+        private set
+    var lyricPlaybackError by mutableStateOf<UiText?>(null)
+        private set
     var attempt by mutableStateOf(0)
         private set
     private var moreJob: Job? = null
+    private var lyricPlaybackJob: Job? = null
+    private var lyricPlaybackRequest = 0
     private var lastRefreshedQuery: String = ""
     private var lastAttempt: Int = 0
 
@@ -90,6 +114,7 @@ internal class SearchTabState(
                     search = search.copy(loading = true, errorText = null)
                     search = loadSearchPage(search, catalog)
                 }
+                SearchFilter.Lyrics -> Unit
                 SearchFilter.Artists -> {
                     artistSearch = artistSearch.copy(loading = true, errorText = null)
                     artistSearch = loadArtistSearchPage(artistSearch, catalog)
@@ -110,6 +135,7 @@ internal class SearchTabState(
     fun retry() {
         val hasNext = when (filter) {
             SearchFilter.Songs -> search.nextPageToken != null
+            SearchFilter.Lyrics -> false
             SearchFilter.Artists -> artistSearch.nextPageToken != null
             SearchFilter.Albums -> albumSearch.nextPageToken != null
             SearchFilter.Playlists -> playlistSearch.nextPageToken != null
@@ -117,8 +143,41 @@ internal class SearchTabState(
         if (hasNext) loadMore() else attempt++
     }
 
+    fun cancelLyricPlayback() {
+        lyricPlaybackRequest++
+        lyricPlaybackJob?.cancel()
+        resolvingLyricId = null
+        lyricPlaybackError = null
+    }
+
+    fun playLyricResult(hit: LyricSearchHit, onPlay: (Track) -> Unit) {
+        val currentQuery = query.trim()
+        if (filter != SearchFilter.Lyrics || lyricSearch.query != currentQuery || resolvingLyricId != null) return
+        val request = ++lyricPlaybackRequest
+        resolvingLyricId = hit.song.id
+        lyricPlaybackError = null
+        lyricPlaybackJob = scope.launch {
+            try {
+                val track = hit.playableTrack ?: resolveMatch(hit.song)
+                if (request != lyricPlaybackRequest || filter != SearchFilter.Lyrics || currentQuery != query.trim()) return@launch
+                if (track != null) onPlay(track)
+                else lyricPlaybackError = UiText.Resource(Res.string.search_lyrics_unplayable)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (request == lyricPlaybackRequest) {
+                    lyricPlaybackError = (error as? CatalogException)?.uiText
+                        ?: UiText.Resource(Res.string.search_lyrics_play_failed)
+                }
+            } finally {
+                if (request == lyricPlaybackRequest) resolvingLyricId = null
+            }
+        }
+    }
+
     suspend fun refresh() {
         moreJob?.cancel()
+        cancelLyricPlayback()
         val trimmed = query.trim()
         val queryChanged = trimmed != lastRefreshedQuery
         val retried = attempt != lastAttempt
@@ -130,6 +189,7 @@ internal class SearchTabState(
             artistSearch = ArtistSearchState()
             albumSearch = AlbumSearchState()
             playlistSearch = PlaylistSearchState()
+            lyricSearch = LyricSearchState()
             return
         }
         if (queryChanged) {
@@ -137,6 +197,7 @@ internal class SearchTabState(
             if (artistSearch.query != trimmed) artistSearch = ArtistSearchState()
             if (albumSearch.query != trimmed) albumSearch = AlbumSearchState()
             if (playlistSearch.query != trimmed) playlistSearch = PlaylistSearchState()
+            if (lyricSearch.query != trimmed) lyricSearch = LyricSearchState()
         }
         when (filter) {
             SearchFilter.Songs -> {
@@ -144,6 +205,19 @@ internal class SearchTabState(
                 search = SearchState(query = trimmed, tracks = emptyList(), loading = true)
                 if (queryChanged && debounceMs > 0) delay(debounceMs)
                 search = loadSearchPage(search, catalog)
+            }
+            SearchFilter.Lyrics -> {
+                val fragment = lyricSearchQuery(trimmed) ?: return
+                if (!queryChanged && !retried && lyricSearch.query == trimmed && !lyricSearch.failed && !lyricSearch.loading) return
+                lyricSearch = LyricSearchState(query = trimmed, loading = true)
+                if (queryChanged && debounceMs > 0) delay(maxOf(650L, debounceMs))
+                lyricSearch = try {
+                    LyricSearchState(query = trimmed, hits = findLyrics(fragment))
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    LyricSearchState(query = trimmed, failed = true)
+                }
             }
             SearchFilter.Artists -> {
                 if (!queryChanged && !retried && artistSearch.query == trimmed && artistSearch.error == null && !artistSearch.loading) return
@@ -168,16 +242,17 @@ internal class SearchTabState(
 }
 
 @Composable
-internal fun rememberSearchTabState(): SearchTabState {
+internal fun rememberSearchTabState(active: Boolean): SearchTabState {
     val query = rememberSaveable { mutableStateOf("") }
     val filter = rememberSaveable { mutableStateOf(SearchFilter.Songs) }
     val scope = rememberCoroutineScope()
     val state = remember(query, filter, scope) { SearchTabState(query, filter, scope) }
     LaunchedEffect(state.query, state.filter, state.attempt) { state.refresh() }
+    LaunchedEffect(active) { if (!active) state.cancelLyricPlayback() }
     return state
 }
 
-/** Tab Cari: kolom cari, chip filter Lagu/Artis/Album/Playlist, riwayat dan rekomendasi saat kosong, lalu hasil. */
+/** Tab Cari dengan filter hasil, riwayat, dan rekomendasi. */
 internal fun LazyListScope.searchTab(
     tab: SearchTabState,
     searchHistory: List<String>,
@@ -196,6 +271,7 @@ internal fun LazyListScope.searchTab(
         val focusManager = LocalFocusManager.current
         SearchPillField(
             query = tab.query,
+            searchLyrics = tab.filter == SearchFilter.Lyrics,
             onQueryChange = { tab.query = it },
             onSearch = {
                 onRecordSearch()
@@ -223,6 +299,16 @@ internal fun LazyListScope.searchTab(
             onLoadMore = tab::loadMore,
             onResultUsed = onRecordSearch,
         )
+        SearchFilter.Lyrics -> lyricSearchResults(
+            state = tab.lyricSearch,
+            resolvingId = tab.resolvingLyricId,
+            playbackError = tab.lyricPlaybackError,
+            onRetry = tab::retry,
+            onPlay = { hit ->
+                onRecordSearch()
+                tab.playLyricResult(hit) { actions.playAll(listOf(it), PlaySource.Search) }
+            },
+        )
         SearchFilter.Artists -> artistSearchResults(
             state = tab.artistSearch,
             onOpenArtist = onOpenArtist,
@@ -245,7 +331,7 @@ internal fun LazyListScope.searchTab(
             onResultUsed = onRecordSearch,
         )
     }
-    if (tab.query.isBlank()) {
+    if (tab.query.isBlank() && tab.filter != SearchFilter.Lyrics) {
         discoverSection(
             state = discover,
             library = library,
@@ -261,6 +347,7 @@ internal fun LazyListScope.searchTab(
 @Composable
 private fun SearchPillField(
     query: String,
+    searchLyrics: Boolean,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
 ) {
@@ -306,7 +393,7 @@ private fun SearchPillField(
                     ) {
                         if (query.isEmpty()) {
                             Text(
-                                appString(Res.string.search_field_placeholder),
+                                appString(if (searchLyrics) Res.string.search_lyrics_field_placeholder else Res.string.search_field_placeholder),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurfaceVariant,
                                 maxLines = 1,

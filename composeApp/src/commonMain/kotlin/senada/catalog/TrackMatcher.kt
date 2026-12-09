@@ -28,11 +28,12 @@ internal data class RankedCandidate(
 /**
  * Mencocokkan satu lagu dari sumber lain ke lagu YouTube Music terbaik.
  * Pertama mencari tab Lagu; bila belum meyakinkan (< [MATCHER_ACCEPT]), mencari tab Video juga.
- * Mengembalikan null bila tidak ada kandidat yang memenuhi ambang [MATCHER_MINIMUM].
+ * Mode ketat juga memerlukan kecocokan judul dan artis sebelum membuka hasil lirik.
  */
 internal suspend fun matchExternalTrack(
     source: ExternalTrack,
     searcher: CandidateSearcher,
+    strictMetadata: Boolean = false,
 ): Track? {
     val query = searchQuery(source)
     if (query.isEmpty() || source.title.isBlank()) return null
@@ -40,6 +41,12 @@ internal suspend fun matchExternalTrack(
     var songsError: CatalogException? = null
     var videosError: CatalogException? = null
     val combined = mutableListOf<MatchCandidate>()
+    val minimumScore = if (strictMetadata) MATCHER_ACCEPT else MATCHER_MINIMUM
+
+    fun bestMatch(): RankedCandidate? = rankCandidates(source, combined).firstOrNull { (candidate, match) ->
+        match.score >= minimumScore &&
+            (!strictMetadata || (match.title >= 0.85 && sharesArtistCredit(source.artists, candidate.track.artists)))
+    }
 
     try {
         combined += searcher.search(query, includeVideos = false)
@@ -49,12 +56,11 @@ internal suspend fun matchExternalTrack(
         songsError = e
     }
 
-    var ranked = rankCandidates(source, combined)
-    val bestAfterSongs = ranked.firstOrNull()?.match?.score ?: 0
-    if (bestAfterSongs < MATCHER_ACCEPT) {
+    var best = bestMatch()
+    if ((best?.match?.score ?: 0) < MATCHER_ACCEPT) {
         try {
             combined += searcher.search(query, includeVideos = true)
-            ranked = rankCandidates(source, combined)
+            best = bestMatch()
         } catch (e: CancellationException) {
             throw e
         } catch (e: CatalogException) {
@@ -67,8 +73,7 @@ internal suspend fun matchExternalTrack(
         return null
     }
 
-    val best = ranked.firstOrNull() ?: return null
-    return if (best.match.score >= MATCHER_MINIMUM) best.candidate.track else null
+    return best?.candidate?.track
 }
 
 internal fun searchQuery(source: ExternalTrack): String {
@@ -203,6 +208,17 @@ internal fun splitArtists(text: String): List<String> =
 
 private fun splitArtistEntries(artists: List<String>): List<String> =
     artists.flatMap(::splitArtists)
+
+internal fun sharesArtistCredit(reference: List<String>, candidate: List<String>): Boolean {
+    val candidateNames = splitArtistEntries(candidate)
+    return splitArtistEntries(reference).any { expected ->
+        candidateNames.any { actual ->
+            val alias = minOf(expected.length, actual.length) >= 4 &&
+                (" $expected " in " $actual " || " $actual " in " $expected ")
+            expected == actual || alias
+        }
+    }
+}
 
 internal fun featuredArtists(text: String): List<String> {
     val folded = foldText(text)

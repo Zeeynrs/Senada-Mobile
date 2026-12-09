@@ -7,9 +7,17 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import senada.catalog.ExternalTrack
 import senada.lyrics.LrcParser
 import senada.lyrics.LyricLine
+import senada.lyrics.LyricSearchHit
 import senada.lyrics.LyricWord
+import senada.lyrics.lyricSearchExcerpt
+import senada.lyrics.lyricSearchQuery
+import senada.lyrics.lyricSearchSongKey
 import senada.lyrics.parseLrcTranslations
 import senada.lyrics.withTimestampTranslations
 import senada.model.Track
@@ -22,6 +30,23 @@ import senada.model.Track
  */
 internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
     override val id: String = "netease"
+
+    suspend fun searchByLyrics(input: String): List<LyricSearchHit> {
+        val fragment = lyricSearchQuery(input) ?: return emptyList()
+        return searchEntries(fragment, LYRICS_SEARCH_TYPE).mapNotNull { element ->
+            val obj = element.asJsonObjectOrNull() ?: return@mapNotNull null
+            val song = obj.toSong() ?: return@mapNotNull null
+            if (song.name.isBlank() || song.artists.isEmpty()) return@mapNotNull null
+            val lyrics = obj.obj("lyrics")?.str("txt") ?: obj.arr("lyrics")?.mapNotNull {
+                (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content
+            }?.joinToString("\n") ?: return@mapNotNull null
+            val excerpt = lyricSearchExcerpt(fragment, lyrics) ?: return@mapNotNull null
+            LyricSearchHit(
+                song = ExternalTrack("netease:${song.id}", song.name, song.artists, durationMs = song.durationMs),
+                excerpt = excerpt,
+            )
+        }.distinctBy { lyricSearchSongKey(it.song) }
+    }
 
     override suspend fun search(track: Track): List<LyricsCandidate> {
         if (track.title.isBlank()) return emptyList()
@@ -68,11 +93,15 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
                 append(artist)
             }
         }
+        return searchEntries(query, SONG_SEARCH_TYPE).mapNotNull { it.asJsonObjectOrNull()?.toSong() }
+    }
+
+    private suspend fun searchEntries(query: String, type: Int): JsonArray {
         val body = withCnSourceRequest(id) {
             val response = http.get(SEARCH_URL) {
                 applyCnSourceDefaults(http)
                 parameter("s", query)
-                parameter("type", 1)
+                parameter("type", type)
                 parameter("limit", SEARCH_LIMIT)
             }
             if (response.status == HttpStatusCode.NotFound) return@withCnSourceRequest null
@@ -80,37 +109,25 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
                 throw LyricsSourceException(id, "NetEase search failed with HTTP ${response.status.value}")
             }
             response.bodyAsText()
-        } ?: return emptyList()
+        } ?: return JsonArray(emptyList())
 
         val root = parseCnJsonObject(id, body)
         val code = root.intVal("code")
         if (code != null && code != 200 && code != 404) {
             throw LyricsSourceException(id, "NetEase search returned error code $code")
         }
-        val songArray = root.obj("result")?.arr("songs") ?: return emptyList()
-        return songArray.mapNotNull { element ->
-            val obj = element.asJsonObjectOrNull() ?: return@mapNotNull null
-            val songId = obj.longVal("id") ?: return@mapNotNull null
-            val name = obj.str("name").orEmpty().trim()
-            val durationMs = obj.longVal("duration")?.takeIf { it > 0L }
-            val artists = obj.arr("artists").orEmpty().mapNotNull { artistEl ->
-                artistEl.asJsonObjectOrNull()?.str("name")?.trim()?.takeIf { it.isNotEmpty() }
-            }
-            val aliases = obj.arr("alias").orEmpty().mapNotNull { aliasEl ->
-                (aliasEl as? kotlinx.serialization.json.JsonPrimitive)
-                    ?.takeIf { it.isString }
-                    ?.content
-                    ?.trim()
-                    ?.takeIf { it.isNotEmpty() }
-            }
-            NetEaseSong(
-                id = songId,
-                name = name,
-                artists = artists,
-                aliases = aliases,
-                durationMs = durationMs,
-            )
+        return root.obj("result")?.arr("songs") ?: JsonArray(emptyList())
+    }
+
+    private fun JsonObject.toSong(): NetEaseSong? {
+        val songId = longVal("id") ?: return null
+        val artists = arr("artists").orEmpty().mapNotNull { artist ->
+            artist.asJsonObjectOrNull()?.str("name")?.trim()?.takeIf { it.isNotEmpty() }
         }
+        val aliases = arr("alias").orEmpty().mapNotNull { alias ->
+            (alias as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        return NetEaseSong(songId, str("name").orEmpty().trim(), artists, aliases, longVal("duration")?.takeIf { it > 0L })
     }
 
     private suspend fun fetchSongLyrics(songId: Long): List<LyricLine>? {
@@ -196,6 +213,8 @@ internal class NetEaseSource(private val http: HttpClient) : LyricsSource {
         private const val SEARCH_URL = "https://music.163.com/api/search/get"
         private const val LYRIC_URL = "https://music.163.com/api/song/lyric"
         private const val SEARCH_LIMIT = 10
+        private const val SONG_SEARCH_TYPE = 1
+        private const val LYRICS_SEARCH_TYPE = 1006
 
         private val YRC_LINE_REGEX = Regex("""^\[(\d+),(\d+)](.*)$""")
         private val YRC_WORD_REGEX = Regex("""\((\d+),(\d+),-?\d+\)(.*?)(?=\(\d+,\d+,-?\d+\)|$)""")
