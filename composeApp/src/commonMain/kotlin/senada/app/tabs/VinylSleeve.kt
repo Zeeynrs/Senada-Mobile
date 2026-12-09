@@ -2,9 +2,9 @@ package senada.app.tabs
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -72,7 +73,6 @@ internal fun VinylSleeve(
     val discSize = sleeveSize * DISC_DIAMETER_RATIO
     val discOffsetX = sleeveSize * DISC_OFFSET_X_RATIO
     val discOffsetY = (sleeveSize - discSize) / 2f
-    val totalWidth = discOffsetX + discSize
     val coverShape = RoundedCornerShape(LocalSenadaLook.current.coverRadius)
     val openDesc = appString(Res.string.a11y_open_now_playing)
     val latestBounds = remember { arrayOfNulls<Rect>(2) }
@@ -84,51 +84,71 @@ internal fun VinylSleeve(
 
     Box(
         modifier = modifier
-            .size(width = totalWidth, height = sleeveSize)
+            .size(width = discOffsetX + discSize, height = sleeveSize)
             .clickable(role = Role.Button, onClick = onOpen)
             .semantics(mergeDescendants = true) { contentDescription = openDesc },
     ) {
-        VinylDisc(
-            accent = accent,
-            spinning = spinning,
-            modifier = Modifier
-                .offset(x = discOffsetX, y = discOffsetY)
-                .size(discSize)
-                .onGloballyPositioned { coords ->
-                    coords.unclippedBoundsInWindow()?.let {
-                        latestBounds[0] = it
-                        reportBounds()
-                    }
-                }
-                .graphicsLayer { alpha = if (hidden == FlightHidden.Disc) 0f else 1f }
-                .clip(CircleShape),
-        )
-        Box(
-            modifier = Modifier
-                .size(sleeveSize)
-                .onGloballyPositioned { coords ->
-                    coords.unclippedBoundsInWindow()?.let {
-                        latestBounds[1] = it
-                        reportBounds()
-                    }
-                }
-                .graphicsLayer { alpha = if (hidden == FlightHidden.Sleeve) 0f else 1f }
-                .shadow(
-                    elevation = 14.dp,
-                    shape = coverShape,
-                    ambientColor = Color.Black.copy(alpha = 0.55f),
-                    spotColor = Color.Black.copy(alpha = 0.55f),
-                )
-                .clip(coverShape),
-        ) {
-            HomeCover(
-                modifier = Modifier.fillMaxSize(),
-                icon = SenadaIcons.MusicNote,
-                artworkUrl = artworkUrl,
-                imageSize = SLEEVE_ARTWORK_SIZE_PX,
-                iconSize = 44.dp,
-            )
+        VinylSleeveDisc(accent, spinning, hidden == FlightHidden.Disc, discSize, discOffsetX, discOffsetY) {
+            latestBounds[0] = it
+            reportBounds()
         }
+        VinylSleeveCover(artworkUrl, sleeveSize, coverShape, hidden == FlightHidden.Sleeve) {
+            latestBounds[1] = it
+            reportBounds()
+        }
+    }
+}
+
+@Composable
+private fun VinylSleeveDisc(
+    accent: Color?,
+    spinning: Boolean,
+    hidden: Boolean,
+    discSize: Dp,
+    offsetX: Dp,
+    offsetY: Dp,
+    onBounds: (Rect) -> Unit,
+) {
+    VinylDisc(
+        accent = accent,
+        spinning = spinning,
+        modifier = Modifier
+            .offset(x = offsetX, y = offsetY)
+            .size(discSize)
+            .onGloballyPositioned { coords -> coords.unclippedBoundsInWindow()?.let(onBounds) }
+            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .clip(CircleShape),
+    )
+}
+
+@Composable
+private fun VinylSleeveCover(
+    artworkUrl: String?,
+    sleeveSize: Dp,
+    coverShape: Shape,
+    hidden: Boolean,
+    onBounds: (Rect) -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(sleeveSize)
+            .onGloballyPositioned { coords -> coords.unclippedBoundsInWindow()?.let(onBounds) }
+            .graphicsLayer { alpha = if (hidden) 0f else 1f }
+            .shadow(
+                elevation = 14.dp,
+                shape = coverShape,
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.55f),
+            )
+            .clip(coverShape),
+    ) {
+        HomeCover(
+            modifier = Modifier.fillMaxSize(),
+            icon = SenadaIcons.MusicNote,
+            artworkUrl = artworkUrl,
+            imageSize = SLEEVE_ARTWORK_SIZE_PX,
+            iconSize = 44.dp,
+        )
     }
 }
 
@@ -144,9 +164,7 @@ internal fun VinylDisc(
     val liveAngle = remember { FloatArray(1) }
     val spinDelta = if (spinning) rememberVinylSpinDelta(durationMs) else null
     if (spinning) {
-        DisposableEffect(durationMs) {
-            onDispose { savedAngle = liveAngle[0] }
-        }
+        DisposableEffect(durationMs) { onDispose { savedAngle = liveAngle[0] } }
     }
     Box(
         modifier = modifier
@@ -155,30 +173,36 @@ internal fun VinylDisc(
                 liveAngle[0] = angle
                 rotationZ = angle
             }
-            .drawWithCache {
-                val radius = minOf(size.width, size.height) / 2f
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val bodyBrush = if (radius > 0f) {
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
-                        center = center,
-                        radius = radius,
-                    )
-                } else null
-                val grooveStroke = Stroke(0.65.dp.toPx())
-                val rimStroke = Stroke(1.dp.toPx())
-                onDrawBehind {
-                    drawVinylDisc(
-                        accent = accent,
-                        center = center,
-                        radius = radius,
-                        bodyBrush = bodyBrush,
-                        grooveStroke = grooveStroke,
-                        rimStroke = rimStroke,
-                    )
-                }
-            },
+            .drawCachedVinylDisc(accent = accent),
     )
+}
+
+internal fun Modifier.drawCachedVinylDisc(
+    accent: Color?,
+    labelRadiusRatio: () -> Float = { VINYL_LABEL_RADIUS_RATIO },
+): Modifier = drawWithCache {
+    val radius = minOf(size.width, size.height) / 2f
+    val center = Offset(size.width / 2f, size.height / 2f)
+    val bodyBrush = if (radius > 0f) {
+        Brush.radialGradient(
+            colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
+            center = center,
+            radius = radius,
+        )
+    } else null
+    val grooveStroke = Stroke(0.65.dp.toPx())
+    val rimStroke = Stroke(1.dp.toPx())
+    onDrawBehind {
+        drawVinylDisc(
+            accent = accent,
+            center = center,
+            radius = radius,
+            labelRadiusRatio = labelRadiusRatio(),
+            bodyBrush = bodyBrush,
+            grooveStroke = grooveStroke,
+            rimStroke = rimStroke,
+        )
+    }
 }
 
 @Composable
@@ -213,36 +237,47 @@ internal fun DrawScope.drawVinylDisc(
     )
     val groove = grooveStroke ?: Stroke(0.65.dp.toPx())
     val rim = rimStroke ?: Stroke(1.dp.toPx())
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.45f),
-        radius = radius,
-        center = center + Offset(0f, 3.dp.toPx()),
-    )
+    drawCircle(Color.Black.copy(alpha = 0.45f), radius, center + Offset(0f, 3.dp.toPx()))
     drawCircle(brush = body, radius = radius, center = center)
-    val grooveStart = (labelRadiusRatio + 0.09f).coerceAtMost(0.55f)
-    val grooveStep = (0.95f - grooveStart) / 18f
-    for (index in 0..18) {
-        val inset = radius * (grooveStart + index * grooveStep)
-        val reflectance = if (index % 5 == 0) 0.14f else 0.06f
-        drawCircle(
-            color = Color.White.copy(alpha = reflectance),
-            radius = inset,
-            center = center,
-            style = groove,
-        )
-    }
+    drawVinylGrooves(center, radius, labelRadiusRatio, groove)
     drawCircle(
         color = Color.White.copy(alpha = 0.21f),
         radius = (radius - 0.8.dp.toPx()).coerceAtLeast(1f),
         center = center,
         style = rim,
     )
+    drawVinylCenterLabel(center, radius, labelRadiusRatio, accent, rim)
+}
+
+private fun DrawScope.drawVinylGrooves(
+    center: Offset,
+    radius: Float,
+    labelRadiusRatio: Float,
+    groove: Stroke,
+) {
+    val grooveStart = (labelRadiusRatio + 0.09f).coerceAtMost(0.55f)
+    val grooveStep = (0.95f - grooveStart) / 18f
+    for (index in 0..18) {
+        val inset = radius * (grooveStart + index * grooveStep)
+        val reflectance = if (index % 5 == 0) 0.14f else 0.06f
+        drawCircle(Color.White.copy(alpha = reflectance), inset, center, style = groove)
+    }
+}
+
+private fun DrawScope.drawVinylCenterLabel(
+    center: Offset,
+    radius: Float,
+    labelRadiusRatio: Float,
+    accent: Color?,
+    rim: Stroke,
+) {
     val labelRadius = radius * labelRadiusRatio
     drawCircle(Color(0xFF08090B), labelRadius + 2.dp.toPx(), center)
     drawCircle(accent ?: DefaultVinylLabelColor, labelRadius, center)
     val arcRadius = labelRadius * 0.68f
     val arcBox = Size(arcRadius * 2f, arcRadius * 2f)
     val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
+    val arcStroke = Stroke(width = (labelRadius * 0.09f).coerceAtLeast(1.2.dp.toPx()), cap = StrokeCap.Round)
     drawArc(
         color = Color.White.copy(alpha = 0.24f),
         startAngle = -35f,
@@ -250,7 +285,7 @@ internal fun DrawScope.drawVinylDisc(
         useCenter = false,
         topLeft = arcTopLeft,
         size = arcBox,
-        style = Stroke(width = (labelRadius * 0.09f).coerceAtLeast(1.2.dp.toPx()), cap = StrokeCap.Round),
+        style = arcStroke,
     )
     drawArc(
         color = Color.White.copy(alpha = 0.14f),
@@ -259,14 +294,9 @@ internal fun DrawScope.drawVinylDisc(
         useCenter = false,
         topLeft = arcTopLeft,
         size = arcBox,
-        style = Stroke(width = (labelRadius * 0.09f).coerceAtLeast(1.2.dp.toPx()), cap = StrokeCap.Round),
+        style = arcStroke,
     )
-    drawCircle(
-        color = Color.Black.copy(alpha = 0.22f),
-        radius = labelRadius * 0.34f,
-        center = center,
-        style = Stroke(1.dp.toPx()),
-    )
+    drawCircle(Color.Black.copy(alpha = 0.22f), labelRadius * 0.34f, center, style = rim)
     val holeRadius = (radius * 0.07f).coerceAtLeast(3.dp.toPx())
     drawCircle(SenadaPalette.DarkBackground, holeRadius, center)
 }

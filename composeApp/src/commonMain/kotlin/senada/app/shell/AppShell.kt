@@ -95,28 +95,21 @@ import senada.app.nowplaying.PlaySourceState
 import senada.app.tabs.CatalogDetailStore
 import senada.app.tabs.CatalogPlaylistSaveOutcome
 import senada.app.tabs.DiscoverController
-import senada.app.tabs.HomeShelvesController
-import senada.app.tabs.HomeTopScrim
 import senada.app.tabs.LanjutkanState
 import senada.app.tabs.LibraryFilter
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.tabs.SearchFilter
 import senada.app.tabs.catalogDetailScreen
-import senada.app.tabs.homeTab
-import senada.app.tabs.homeTopScrimProgress
 import senada.app.tabs.libraryTab
 import senada.app.tabs.listeningStatsScreen
 import senada.app.tabs.mostPlayedScreen
 import senada.app.tabs.rememberCatalogPageState
-import senada.app.tabs.rememberDailyMixes
-import senada.app.tabs.rememberLanjutkanState
 import senada.app.tabs.rememberSearchTabState
 import senada.app.tabs.searchMoodChips
 import senada.app.tabs.searchTab
 import senada.app.tabs.ProfileTab
 import senada.app.tabs.profileHeader
 import senada.app.tabs.shouldRefreshDiscover
-import senada.app.tabs.shouldRefreshHomeShelves
 import senada.app.tabs.unclippedBoundsInWindow
 import senada.app.theme.LocalSenadaLook
 import senada.audio.AudioEffects
@@ -127,12 +120,10 @@ import senada.catalog.canOpenArtist
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
 import senada.library.Playlist
-import senada.library.RecentHomeItem
 import senada.library.discoverSeeds
 import senada.library.listeningStats
 import senada.library.mostPlayed
 import senada.library.oldestListeningStartedAt
-import senada.library.recentHomeItems
 import senada.lyrics.LyricsOffsetController
 import senada.lyrics.LyricsSourceController
 import senada.lyrics.lyricsSourceStore
@@ -148,28 +139,8 @@ import senada.updater.updateController
 import senada.liquid.liquefiable
 import senada.liquid.rememberLiquidState
 
-/** Ruang kosong di atas navigasi dan mini player yang mengambang setelah baris terakhir isi tab. */
-private val BelowContentGap = 16.dp
-
 private fun PlaybackState.withoutPosition(): PlaybackState =
     copy(audio = audio.copy(positionMs = 0L, sampledAtMs = null, discontinuityVersion = 0L))
-
-internal data class BottomOverlayVisibility(
-    val showNavBar: Boolean,
-    val showMiniPlayer: Boolean,
-) {
-    val visible: Boolean get() = showNavBar || showMiniPlayer
-}
-
-internal fun bottomOverlayVisibility(
-    imeVisible: Boolean,
-    profileDetail: Boolean,
-    miniPlayerVisible: Boolean,
-): BottomOverlayVisibility = if (imeVisible) {
-    BottomOverlayVisibility(showNavBar = false, showMiniPlayer = false)
-} else {
-    BottomOverlayVisibility(showNavBar = !profileDetail, showMiniPlayer = miniPlayerVisible)
-}
 
 /**
  * Kerangka aplikasi: isi tab yang aktif, mini player dan navigasi yang mengambang di bawah, serta
@@ -265,11 +236,6 @@ internal fun AppShell(
             followedArtistIds = followedArtistIds,
         )
     }
-    val recentHome = if (navigator.destination == AppDestination.Home) {
-        remember(library) { library.recentHomeItems() }.collectAsState(emptyList()).value
-    } else {
-        emptyList()
-    }
     val profileRoute = navigator.currentProfileRoute
     val mostPlayedOpen = profileRoute == ProfileRoute.MostPlayed
     val listeningStatsOpen = profileRoute == ProfileRoute.Stats
@@ -332,12 +298,8 @@ internal fun AppShell(
     } else null
     val discoverSeeds by remember(library) { library.discoverSeeds() }.collectAsState(null)
     val discoverController = remember(uiScope) { DiscoverController(SenadaSources.discover, uiScope) }
-    val homeShelvesController = remember(uiScope) { HomeShelvesController(SenadaSources.homeCatalog, uiScope) }
     val refreshDiscover: () -> Unit = {
         discoverController.refreshIfNeeded(discoverSeeds ?: DiscoverSeeds(), saveData = saveData, force = true)
-    }
-    val refreshHomeShelves: () -> Unit = {
-        homeShelvesController.refresh(saveData = saveData)
     }
     LaunchedEffect(
         navigator.destination,
@@ -364,26 +326,6 @@ internal fun AppShell(
             discoverController.refreshIfNeeded(seeds, saveData = saveData)
         }
     }
-    LaunchedEffect(
-        navigator.destination,
-        mostPlayedOpen,
-        listeningStatsOpen,
-        currentCatalogRoute,
-        saveData,
-        screenVisible,
-    ) {
-        if (
-            shouldRefreshHomeShelves(
-                screenVisible = screenVisible,
-                destination = navigator.destination,
-                hasCatalogRoute = currentCatalogRoute != null,
-                mostPlayedOpen = mostPlayedOpen,
-                listeningStatsOpen = listeningStatsOpen,
-            )
-        ) {
-            homeShelvesController.refreshIfNeeded(saveData = saveData)
-        }
-    }
     val searchHistory by remember(library) { library.searchHistory() }.collectAsState(emptyList())
     // Dicatat saat pengguna menekan cari atau memakai hasilnya, bukan setiap ketikan yang sempat dicari.
     val recordSearch: () -> Unit = {
@@ -407,13 +349,6 @@ internal fun AppShell(
     val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
         rememberLazyListState()
     }
-    val lanjutkan = rememberLanjutkanState(playback, active = homePage && screenVisible)
-    val dailyMixes = rememberDailyMixes(
-        library = library,
-        homeVisible = homePage && screenVisible,
-        saveData = saveData || appearance.settings == null,
-        hasListeningSignal = recentHome.any { it is RecentHomeItem.Song },
-    )
     val profilePage = navigator.destination == AppDestination.Profile && currentCatalogRoute == null
     val profileDetail = profilePage && profileRoute != null
     val audioLabRoute = profileRoute == ProfileRoute.AudioLab ||
@@ -434,20 +369,10 @@ internal fun AppShell(
     }
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-    val paddingOverlay = bottomOverlayVisibility(
-        imeVisible = imeVisible,
-        profileDetail = profileDetail,
-        miniPlayerVisible = hasQueue,
-    )
+    val paddingOverlay = bottomOverlayVisibility(imeVisible, profileDetail, hasQueue)
     val dockBottomInset = maxOf(24.dp, safeBottom)
     val dockHeight = dockRowHeight()
-    val bottomPadding = when {
-        imeVisible -> BelowContentGap
-        !paddingOverlay.visible -> maxOf(40.dp, safeBottom)
-        // Reserve the expanded footprint so hiding the mini player or shrinking the dock can't move the list while scrolling.
-        paddingOverlay.showNavBar && paddingOverlay.showMiniPlayer -> dockBottomInset + dockHeight * 2 + DockRowGap + BelowContentGap
-        else -> dockBottomInset + dockHeight + BelowContentGap
-    }
+    val bottomPadding = shellBottomPadding(imeVisible, paddingOverlay, safeBottom, dockBottomInset, dockHeight)
     val dockScroll = remember(listState, imeVisible) { DockScrollState() }
     val dockScrollConnection = rememberDockScrollConnection(dockScroll, listState)
     LaunchedEffect(profileRoute, focusSoundFxSpeed) {
@@ -476,8 +401,24 @@ internal fun AppShell(
         theme = appearance.settings?.fullViewTheme ?: FullViewTheme.Standard,
         panelVisible = nowPlayingPanel.visible,
     )
-    val homeFlightHidden = rememberHomeFlightHidden(flightState, nowPlayingPanel, look.animationScale > 0f)
-    val homeCovered = rememberHomeCoveredByPanel(nowPlayingPanel)
+    val homeState = rememberShellHomeState(
+        playback = playback,
+        library = library,
+        navigator = navigator,
+        flightState = flightState,
+        nowPlayingPanel = nowPlayingPanel,
+        uiScope = uiScope,
+        visibility = ShellHomeVisibility(
+            homePage = homePage,
+            hasCatalogRoute = currentCatalogRoute != null,
+            mostPlayedOpen = mostPlayedOpen,
+            listeningStatsOpen = listeningStatsOpen,
+            saveData = saveData,
+            settingsReady = appearance.settings != null,
+            screenVisible = screenVisible,
+            motionEnabled = look.animationScale > 0f,
+        ),
+    )
     val pageKey = ShellPageKey(
         destination = navigator.destination,
         profileDepth = navigator.profileStack.size,
@@ -506,16 +447,6 @@ internal fun AppShell(
                 }
                 .clipToBounds(),
         ) {
-            val onLanjutkanPlayPause = remember(playback) {
-                { if (playback.state.value.audio.isActive) playback.pause() else playback.resume() }
-            }
-            val onLanjutkanOpen = remember(flightState, navigator) {
-                {
-                    flightState.armFromHome()
-                    navigator.openNowPlaying()
-                }
-            }
-            val onSourceBounds = remember(flightState) { flightState::updateHomeBounds }
             val appLanguage = LocalAppLanguage.current
             LazyColumn(
                 state = listState,
@@ -660,54 +591,18 @@ internal fun AppShell(
                     }
                 }
                 when (navigator.destination) {
-                    AppDestination.Home -> homeTab(
+                    AppDestination.Home -> shellHomeTab(
                         library = libraryState,
                         actions = actions,
-                        lanjutkan = { lanjutkan.value },
-                        flightHidden = { homeFlightHidden.value },
-                        homeCovered = { homeCovered.value },
-                        recentItems = recentHome,
-                        homeShelves = homeShelvesController.state,
-                        dailyMixes = dailyMixes,
-                        onLanjutkanPlayPause = onLanjutkanPlayPause,
-                        onLanjutkanOpen = onLanjutkanOpen,
-                        onSourceBounds = onSourceBounds,
-                        onOpenFavorites = {
-                            librarySection = LibraryFilter.Favorites
-                            navigator.select(AppDestination.Library)
-                        },
-                        onOpenHistory = {
-                            librarySection = LibraryFilter.History
-                            navigator.select(AppDestination.Library)
-                        },
-                        onSearch = { navigator.select(AppDestination.Search) },
-                        onOpenPlaylist = { id ->
-                            librarySection = LibraryFilter.Playlists
-                            navigator.select(AppDestination.Library)
-                            navigator.openPlaylist(id)
-                        },
-                        onOpenDailyMix = navigator::openDailyMix,
-                        onRefreshHomeShelves = refreshHomeShelves,
-                        onOpenArtist = { artist ->
-                            navigator.openArtist(artist.id, artist.name, artist.artworkUrl)
-                        },
-                        onOpenAlbum = { album ->
-                            navigator.openAlbum(album.id, album.title, album.subtitle, album.artworkUrl)
-                        },
-                        onOpenCatalogPlaylist = { playlist ->
-                            navigator.openCatalogPlaylist(
-                                playlist.id,
-                                playlist.title,
-                                playlist.subtitle,
-                                playlist.artworkUrl,
-                            )
-                        },
+                        home = homeState,
+                        navigator = navigator,
+                        onSelectLibrarySection = { librarySection = it },
                     )
                     AppDestination.Search -> searchTab(
                         tab = search,
                         searchHistory = searchHistory,
                         discover = discoverController.state,
-                        moods = searchMoodChips(homeShelvesController.state),
+                        moods = searchMoodChips(homeState.shelvesController.state),
                         library = libraryState,
                         actions = actions,
                         onRecordSearch = recordSearch,
@@ -777,49 +672,22 @@ internal fun AppShell(
                 }
             }
 
-            if (homePage) {
-                HomeTopScrim(
-                    progress = {
-                        homeTopScrimProgress(
-                            firstVisibleItemIndex = listState.firstVisibleItemIndex,
-                            firstVisibleItemScrollOffsetDp = listState.firstVisibleItemScrollOffset / density.density,
-                        )
-                    },
-                    modifier = Modifier.align(Alignment.TopCenter),
-                )
-            }
+            ShellHomeTopScrim(visible = homePage, listState = listState)
 
-            val miniPlayer: @Composable (Boolean) -> Unit = { compact ->
-                MiniPlayer(
-                    state = state,
-                    rowHeight = dockHeight,
-                    onOpen = {
-                        flightState.clearSource()
-                        navigator.openNowPlaying()
-                    },
-                    onPlayPause = { if (state.audio.isActive) playback.pause() else playback.resume() },
-                    onNext = if (profilePage) null else playback::next,
-                    modifier = Modifier.nowPlayingSwipe(nowPlayingPanel, opening = true),
-                    compact = compact,
-                )
-            }
             ShellBottomOverlay(
-                hasQueue = hasQueue,
+                state = state,
+                playback = playback,
+                navigator = navigator,
+                flightState = flightState,
                 homePage = homePage,
-                hasLanjutkanResume = { lanjutkan.value is LanjutkanState.Resume },
+                hasLanjutkanResume = { homeState.lanjutkan.value is LanjutkanState.Resume },
                 imeVisible = imeVisible,
+                profilePage = profilePage,
                 profileDetail = profileDetail,
                 listState = listState,
-                dockScroll = dockScroll,
-                dockHeight = dockHeight,
-                dockBottomInset = dockBottomInset,
-                current = navigator.destination,
-                onSelect = navigator::select,
-                profileName = profile.name,
-                profilePhoto = profilePhoto,
+                dock = ShellDockConfig(dockScroll, dockHeight, dockBottomInset, profile.name, profilePhoto),
                 nowPlayingPanel = nowPlayingPanel,
                 look = look,
-                miniPlayer = miniPlayer,
             )
 
             if (nowPlayingPanel.visible) {

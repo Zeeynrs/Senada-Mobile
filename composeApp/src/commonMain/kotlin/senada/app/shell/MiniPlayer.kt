@@ -1,23 +1,15 @@
 package senada.app.shell
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -33,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +37,6 @@ import coil3.compose.AsyncImage
 import senada.app.appString
 import senada.app.glass.GlassPanel
 import senada.app.glass.glassIconShadow
-import senada.app.theme.SenadaLook
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.playback.PlaybackState
 import senada.resources.Res
@@ -110,68 +100,6 @@ internal fun rememberMiniPlayerShown(
         }
     }
     return shown
-}
-
-/**
- * Lapisan bawah (dock + mini player) dalam lingkup sempit agar perubahan visibilitas mini player
- * saat menggulir melewati kartu Lanjutkan tidak memicu recomposition seluruh AppShell.
- */
-@Composable
-internal fun BoxScope.ShellBottomOverlay(
-    hasQueue: Boolean,
-    homePage: Boolean,
-    hasLanjutkanResume: () -> Boolean,
-    imeVisible: Boolean,
-    profileDetail: Boolean,
-    listState: LazyListState,
-    dockScroll: DockScrollState,
-    dockHeight: Dp,
-    dockBottomInset: Dp,
-    current: AppDestination,
-    onSelect: (AppDestination) -> Unit,
-    profileName: String,
-    profilePhoto: Any?,
-    nowPlayingPanel: NowPlayingPanelState,
-    look: SenadaLook,
-    miniPlayer: @Composable (compact: Boolean) -> Unit,
-) {
-    val miniPlayerVisible = rememberMiniPlayerShown(hasQueue, homePage, hasLanjutkanResume, listState)
-    val overlay = bottomOverlayVisibility(
-        imeVisible = imeVisible,
-        profileDetail = profileDetail,
-        miniPlayerVisible = miniPlayerVisible,
-    )
-    AnimatedVisibility(
-        visible = overlay.visible,
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .graphicsLayer { alpha = 1f - nowPlayingPanel.progress }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                bottom = if (overlay.visible) dockBottomInset else 0.dp,
-            ),
-        enter = shellOverlayEnter(look),
-        exit = shellOverlayExit(look),
-    ) {
-        if (profileDetail) {
-            if (miniPlayerVisible) {
-                Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
-            }
-        } else {
-            AdaptiveBottomDock(
-                dock = dockScroll,
-                rowHeight = dockHeight,
-                current = current,
-                onSelect = onSelect,
-                profileName = profileName,
-                profilePhoto = profilePhoto,
-                showMiniPlayer = miniPlayerVisible,
-                miniPlayer = miniPlayer,
-            )
-        }
-    }
 }
 
 /**

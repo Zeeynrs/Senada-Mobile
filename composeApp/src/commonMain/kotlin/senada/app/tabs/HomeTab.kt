@@ -389,41 +389,13 @@ private fun HomeRecentTile(
             },
     ) {
         HomeCover(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(coverShape),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape),
             icon = fallbackIcon,
             artworkUrl = artworkUrl,
             imageSize = 256,
         )
         Spacer(Modifier.height(6.dp))
-        Column(modifier = Modifier.clearAndSetSemantics {}) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = if (largeFont) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                    ),
-                    color = Color.White.copy(alpha = 0.55f),
-                    maxLines = if (largeFont) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        HomeRecentTileLabels(title, subtitle, largeFont, Modifier.clearAndSetSemantics {})
     }
 }
 
@@ -456,28 +428,44 @@ private fun HomeFavoritesTile(
             )
         }
         Spacer(Modifier.height(6.dp))
+        HomeRecentTileLabels(
+            title = appString(Res.string.library_filter_favorites),
+            subtitle = appString(Res.string.home_favorites_subtitle),
+            largeFont = largeFont,
+        )
+    }
+}
+
+@Composable
+private fun HomeRecentTileLabels(
+    title: String,
+    subtitle: String,
+    largeFont: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val maxLines = if (largeFont) 2 else 1
+    Column(modifier = modifier) {
         Text(
-            text = appString(Res.string.library_filter_favorites),
+            text = title,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
             ),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = if (largeFont) 2 else 1,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = appString(Res.string.home_favorites_subtitle),
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-            ),
-            color = Color.White.copy(alpha = 0.55f),
-            maxLines = if (largeFont) 2 else 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                color = Color.White.copy(alpha = 0.55f),
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
