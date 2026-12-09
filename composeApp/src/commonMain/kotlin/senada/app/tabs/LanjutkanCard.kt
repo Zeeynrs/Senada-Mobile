@@ -175,44 +175,67 @@ internal fun LanjutkanCard(
     val look = LocalSenadaLook.current
     val cardLiquidState = if (look.glass) rememberLiquidState() else null
     val density = LocalDensity.current
-    val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
-    val topPadding = maxOf(safeTop + 14.dp, 50.dp)
-
+    val topPadding = maxOf(with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + 14.dp, 50.dp)
     Box(modifier = modifier.fillMaxWidth()) {
-        LanjutkanCoverGlow(
-            artworkUrl = artworkUrl,
-            liquidState = cardLiquidState,
-            modifier = Modifier.matchParentSize(),
-        )
+        LanjutkanCoverGlow(artworkUrl = artworkUrl, liquidState = cardLiquidState, modifier = Modifier.matchParentSize())
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(top = topPadding, start = LanjutkanHorizontalPadding, end = LanjutkanHorizontalPadding, bottom = 12.dp),
         ) {
-            val sleeveSize = lanjutkanSleeveSize(maxWidth)
-            val wide = lanjutkanWide(maxWidth)
-            when (state) {
-                is LanjutkanState.Resume -> LanjutkanResumeContent(
-                    state = state,
-                    accent = resolvedAccent,
-                    sleeveSize = sleeveSize,
-                    wide = wide,
-                    spinning = vinylSpins(state.playing, look.animationScale > 0f, covered),
-                    hidden = hidden,
-                    cardLiquidState = cardLiquidState,
-                    onPlayPause = onPlayPause,
-                    onOpen = onOpen,
-                    onSourceBounds = onSourceBounds,
-                )
-                LanjutkanState.Welcome -> LanjutkanWelcomeContent(
-                    sleeveSize = sleeveSize,
-                    wide = wide,
-                    cardLiquidState = cardLiquidState,
-                    onSearch = onSearch,
-                )
-            }
+            LanjutkanCardBody(
+                state = state,
+                accent = resolvedAccent,
+                sleeveSize = lanjutkanSleeveSize(maxWidth),
+                wide = lanjutkanWide(maxWidth),
+                motionEnabled = look.animationScale > 0f,
+                covered = covered,
+                hidden = hidden,
+                cardLiquidState = cardLiquidState,
+                onPlayPause = onPlayPause,
+                onOpen = onOpen,
+                onSearch = onSearch,
+                onSourceBounds = onSourceBounds,
+            )
         }
+    }
+}
+
+@Composable
+private fun LanjutkanCardBody(
+    state: LanjutkanState,
+    accent: Color?,
+    sleeveSize: Dp,
+    wide: Boolean,
+    motionEnabled: Boolean,
+    covered: Boolean,
+    hidden: FlightHidden,
+    cardLiquidState: LiquidState?,
+    onPlayPause: () -> Unit,
+    onOpen: () -> Unit,
+    onSearch: () -> Unit,
+    onSourceBounds: (disc: Rect, sleeve: Rect) -> Unit,
+) {
+    when (state) {
+        is LanjutkanState.Resume -> LanjutkanResumeContent(
+            state = state,
+            accent = accent,
+            sleeveSize = sleeveSize,
+            wide = wide,
+            spinning = vinylSpins(state.playing, motionEnabled, covered),
+            hidden = hidden,
+            cardLiquidState = cardLiquidState,
+            onPlayPause = onPlayPause,
+            onOpen = onOpen,
+            onSourceBounds = onSourceBounds,
+        )
+        LanjutkanState.Welcome -> LanjutkanWelcomeContent(
+            sleeveSize = sleeveSize,
+            wide = wide,
+            cardLiquidState = cardLiquidState,
+            onSearch = onSearch,
+        )
     }
 }
 
@@ -272,6 +295,20 @@ private fun LanjutkanCoverGlow(
 }
 
 @Composable
+private fun LanjutkanSectionLabel() {
+    Text(
+        text = appString(Res.string.home_continue_label),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+        ),
+        color = Color.White.copy(alpha = 0.75f),
+    )
+}
+
+@Composable
 private fun LanjutkanResumeContent(
     state: LanjutkanState.Resume,
     accent: Color?,
@@ -284,36 +321,8 @@ private fun LanjutkanResumeContent(
     onOpen: () -> Unit,
     onSourceBounds: (disc: Rect, sleeve: Rect) -> Unit,
 ) {
-    val label: @Composable () -> Unit = {
-        Text(
-            text = appString(Res.string.home_continue_label),
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-            ),
-            color = Color.White.copy(alpha = 0.75f),
-        )
-    }
     val sleeve: @Composable () -> Unit = {
-        VinylSleeve(
-            artworkUrl = state.track.artworkUrl,
-            accent = accent,
-            sleeveSize = sleeveSize,
-            spinning = spinning,
-            hidden = hidden,
-            onOpen = onOpen,
-            onSourceBounds = onSourceBounds,
-        )
-    }
-    val details: @Composable (Modifier) -> Unit = { detailsModifier ->
-        LanjutkanDetails(
-            state = state,
-            cardLiquidState = cardLiquidState,
-            onPlayPause = onPlayPause,
-            modifier = detailsModifier,
-        )
+        VinylSleeve(state.track.artworkUrl, accent, sleeveSize, spinning, hidden, onOpen, onSourceBounds)
     }
     if (wide) {
         Row(
@@ -323,18 +332,18 @@ private fun LanjutkanResumeContent(
         ) {
             sleeve()
             Column(modifier = Modifier.weight(1f)) {
-                label()
+                LanjutkanSectionLabel()
                 Spacer(Modifier.height(6.dp))
-                details(Modifier.fillMaxWidth())
+                LanjutkanDetails(state, cardLiquidState, onPlayPause, Modifier.fillMaxWidth())
             }
         }
     } else {
         Column(modifier = Modifier.fillMaxWidth()) {
-            label()
+            LanjutkanSectionLabel()
             Spacer(Modifier.height(12.dp))
             sleeve()
             Spacer(Modifier.height(16.dp))
-            details(Modifier.fillMaxWidth())
+            LanjutkanDetails(state, cardLiquidState, onPlayPause, Modifier.fillMaxWidth())
         }
     }
 }
@@ -346,10 +355,8 @@ private fun LanjutkanDetails(
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val language = LocalAppLanguage.current
-    val fromLabel = lanjutkanSourceLabel(state.source, language)
+    val fromLabel = lanjutkanSourceLabel(state.source, LocalAppLanguage.current)
     val subtitle = lanjutkanSubtitle(state.track, fromLabel)
-    val playPauseLabel = appString(if (state.playing) Res.string.action_pause else Res.string.action_play)
     Column(modifier = modifier) {
         Text(
             text = state.track.title,
@@ -381,20 +388,26 @@ private fun LanjutkanDetails(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LanjutkanProgress(state = state, modifier = Modifier.weight(1f))
-            CompositionLocalProvider(LocalLiquidState provides cardLiquidState) {
-                GlassIconButton(
-                    onClick = onPlayPause,
-                    contentDescription = playPauseLabel,
-                    size = 60.dp,
-                ) {
-                    val playPauseIcon = if (state.playing) SenadaIcons.Pause else SenadaIcons.Play
-                    Icon(
-                        imageVector = playPauseIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp).glassIconShadow(playPauseIcon),
-                    )
-                }
-            }
+            LanjutkanPlayPauseButton(state.playing, cardLiquidState, onPlayPause)
+        }
+    }
+}
+
+@Composable
+private fun LanjutkanPlayPauseButton(
+    playing: Boolean,
+    cardLiquidState: LiquidState?,
+    onPlayPause: () -> Unit,
+) {
+    val playPauseLabel = appString(if (playing) Res.string.action_pause else Res.string.action_play)
+    val playPauseIcon = if (playing) SenadaIcons.Pause else SenadaIcons.Play
+    CompositionLocalProvider(LocalLiquidState provides cardLiquidState) {
+        GlassIconButton(onClick = onPlayPause, contentDescription = playPauseLabel, size = 60.dp) {
+            Icon(
+                imageVector = playPauseIcon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).glassIconShadow(playPauseIcon),
+            )
         }
     }
 }
@@ -425,30 +438,20 @@ private fun LanjutkanProgress(
                 },
         )
         Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = playbackTime(state.positionMs),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    fontFeatureSettings = "tnum",
-                ),
-                color = Color.White.copy(alpha = 0.70f),
-            )
-            state.durationMs?.takeIf { it > 0L }?.let { total ->
-                Text(
-                    text = playbackTime(total),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = Color.White.copy(alpha = 0.70f),
-                )
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            LanjutkanTimeLabel(state.positionMs)
+            state.durationMs?.takeIf { it > 0L }?.let { LanjutkanTimeLabel(it) }
         }
     }
+}
+
+@Composable
+private fun LanjutkanTimeLabel(timeMs: Long) {
+    Text(
+        text = playbackTime(timeMs),
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+        color = Color.White.copy(alpha = 0.70f),
+    )
 }
 
 @Composable
@@ -462,35 +465,6 @@ private fun LanjutkanWelcomeContent(
     val disc: @Composable () -> Unit = {
         VinylDisc(accent = null, spinning = false, modifier = Modifier.size(discSize))
     }
-    val textAndAction: @Composable (Modifier) -> Unit = { blockModifier ->
-        Column(modifier = blockModifier) {
-            Text(
-                text = appString(Res.string.home_hero_welcome_reason),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                ),
-                color = Color.White.copy(alpha = 0.75f),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = appString(Res.string.home_hero_welcome_title),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 26.sp,
-                    lineHeight = 31.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.5).sp,
-                ),
-                color = Color.White,
-                modifier = Modifier.semantics { heading() },
-            )
-            Spacer(Modifier.height(14.dp))
-            CompositionLocalProvider(LocalLiquidState provides cardLiquidState) {
-                WelcomeSearchPill(onClick = onSearch)
-            }
-        }
-    }
     if (wide) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -498,13 +472,48 @@ private fun LanjutkanWelcomeContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             disc()
-            textAndAction(Modifier.weight(1f))
+            LanjutkanWelcomeBody(cardLiquidState, onSearch, Modifier.weight(1f))
         }
     } else {
         Column(modifier = Modifier.fillMaxWidth()) {
             disc()
             Spacer(Modifier.height(16.dp))
-            textAndAction(Modifier.fillMaxWidth())
+            LanjutkanWelcomeBody(cardLiquidState, onSearch, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun LanjutkanWelcomeBody(
+    cardLiquidState: LiquidState?,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = appString(Res.string.home_hero_welcome_reason),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+            ),
+            color = Color.White.copy(alpha = 0.75f),
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = appString(Res.string.home_hero_welcome_title),
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontSize = 26.sp,
+                lineHeight = 31.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+            ),
+            color = Color.White,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(14.dp))
+        CompositionLocalProvider(LocalLiquidState provides cardLiquidState) {
+            WelcomeSearchPill(onClick = onSearch)
         }
     }
 }

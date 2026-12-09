@@ -21,14 +21,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -41,7 +37,7 @@ import senada.app.rememberOfflineArtwork
 import senada.app.tabs.FlightHidden
 import senada.app.tabs.HomeCover
 import senada.app.tabs.VINYL_LABEL_RADIUS_RATIO
-import senada.app.tabs.drawVinylDisc
+import senada.app.tabs.drawCachedVinylDisc
 import senada.app.tabs.lanjutkanEntry
 import senada.app.tabs.rememberResolvedLanjutkanAccent
 import senada.app.theme.LocalSenadaLook
@@ -263,34 +259,7 @@ private fun FlyingDisc(
     accent: Color?,
 ) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val radius = minOf(size.width, size.height) / 2f
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val bodyBrush = if (radius > 0f) {
-                        Brush.radialGradient(
-                            colors = listOf(Color(0xFF29282C), Color(0xFF101014), Color(0xFF1D1C21)),
-                            center = center,
-                            radius = radius,
-                        )
-                    } else null
-                    val grooveStroke = Stroke(0.65.dp.toPx())
-                    val rimStroke = Stroke(1.dp.toPx())
-                    onDrawBehind {
-                        drawVinylDisc(
-                            accent = accent,
-                            center = center,
-                            radius = radius,
-                            labelRadiusRatio = labelRatio(),
-                            bodyBrush = bodyBrush,
-                            grooveStroke = grooveStroke,
-                            rimStroke = rimStroke,
-                        )
-                    }
-                },
-        )
+        Box(modifier = Modifier.fillMaxSize().drawCachedVinylDisc(accent = accent, labelRadiusRatio = labelRatio))
         FlyingDiscLabel(progress = progress, labelRatio = labelRatio, artwork = artwork)
     }
 }
