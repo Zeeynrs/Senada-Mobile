@@ -40,6 +40,10 @@ internal object GlassStyle {
     val lensFadeMillis = 120
     val iconPressScale = 1.06f
     val iconPressSpring = spring<Float>(dampingRatio = 0.6f)
+    val switchTrackOff = Color.White.copy(alpha = 0.16f)
+    val switchLensWidthScale = 1.3f
+    val sliderTrack = Color.White.copy(alpha = 0.2f)
+    val sliderLensWidthScale = 1.2f
 
     fun values(kind: GlassKind): GlassValues = when (kind) {
         GlassKind.Panel -> panel
