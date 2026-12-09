@@ -11,7 +11,11 @@ import senada.local.LOCAL_FILE_SOURCE
 import senada.local.LocalAudioException
 import senada.local.LocalAudioFiles
 import senada.local.localFileNameOf
+import senada.lyrics.fetchTrackLyrics
+import senada.lyrics.lyricsOffsetStore
+import senada.lyrics.lyricsSourceStore
 import senada.lyrics.sources.youtubeVideoId
+import senada.lyrics.vocalEndMs
 import senada.offline.canDownloadOffline
 import senada.playback.LoudnessMatchingOutput
 import senada.playback.PlaybackController
@@ -21,6 +25,7 @@ import senada.playback.QueueStore
 import senada.playback.SampleAudioOutput
 import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioSource
+import senada.playback.outroKeepStore
 import senada.playback.streamCacheKey
 
 /**
@@ -64,6 +69,9 @@ internal fun createPlayback(
     audioEffects: AudioEffectsController = AudioEffectsController(audioEffectsStore(context)),
 ): PlaybackComponents {
     val store = appearanceStore(context)
+    val keepStore = outroKeepStore(context)
+    val offsetStore = lyricsOffsetStore(context)
+    val sourceStore = lyricsSourceStore(context)
     val metered = meteredNetwork(context)
     val saveData: suspend () -> Boolean = {
         withContext(Dispatchers.Default) { dataSaverActive(store.load().saveMobileData, metered.value) }
@@ -75,6 +83,15 @@ internal fun createPlayback(
         normalizedOutput, scope,
         isDownloaded = { track -> offline.state.value.song(track.id) != null },
         crossfadeMs = { withContext(Dispatchers.Default) { store.load().crossfadeSeconds * 1_000L } },
+        trimOutros = { track ->
+            withContext(Dispatchers.Default) { store.load().trimLongOutros && track.id !in keepStore.loadAll() }
+        },
+        vocalEndFor = { track ->
+            withContext(Dispatchers.Default) {
+                val lyrics = fetchTrackLyrics(track, SenadaSources.lyrics::get, offline::lyrics, sourceStore.loadAll()[track.id])
+                vocalEndMs(lyrics, offsetStore.loadAll()[track.id] ?: 0)
+            }
+        },
         skipUnavailable = { withContext(Dispatchers.Default) { store.load().skipUnavailable } },
         offlineSelectionFor = { entry ->
             val snapshot = offline.state.value

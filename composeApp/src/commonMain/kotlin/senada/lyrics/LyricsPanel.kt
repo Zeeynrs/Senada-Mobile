@@ -135,24 +135,6 @@ internal suspend fun loadLyrics(track: Track, fetch: suspend (Track) -> LyricsDo
     return result
 }
 
-/**
- * A saved download wins for the automatic choice. A pinned source is fetched online, falling back to the
- * download when the network fails.
- */
-private suspend fun fetchLyrics(
-    track: Track,
-    repository: LyricsRepository,
-    offlineLyrics: (suspend (Track) -> LyricsDocument?)?,
-    sourceId: String?,
-): LyricsDocument {
-    if (sourceId == null) return offlineLyrics?.invoke(track) ?: repository.get(track)
-    return try {
-        repository.get(track, sourceId)
-    } catch (error: LyricsException) {
-        offlineLyrics?.invoke(track) ?: throw error
-    }
-}
-
 @Composable
 internal fun rememberLyrics(
     track: Track?,
@@ -168,7 +150,7 @@ internal fun rememberLyrics(
     var result by remember(track.id, attempt, sourceId) { mutableStateOf<LyricsPanelResult>(LyricsPanelResult.Loading) }
     LaunchedEffect(track.id, repository, enabled, attempt, offlineLyrics, sourceId) {
         if (enabled && result == LyricsPanelResult.Loading) {
-            result = loadLyrics(track) { fetchLyrics(it, repository, offlineLyrics, sourceId) }
+            result = loadLyrics(track) { fetchTrackLyrics(it, repository::get, offlineLyrics, sourceId) }
         }
     }
     val original = (result as? LyricsPanelResult.Ready)?.document
