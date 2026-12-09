@@ -42,6 +42,7 @@ import senada.app.tabs.FlightHidden
 import senada.app.tabs.HomeCover
 import senada.app.tabs.VINYL_LABEL_RADIUS_RATIO
 import senada.app.tabs.drawVinylDisc
+import senada.app.tabs.lanjutkanEntry
 import senada.app.tabs.rememberResolvedLanjutkanAccent
 import senada.app.theme.LocalSenadaLook
 import senada.catalog.youtube.resizeGoogleArtwork
@@ -209,11 +210,7 @@ internal fun ShellVinylFlightOverlay(
         derivedStateOf { state.isActive(panel.progress, motionEnabled) }
     }
     if (!active) return
-    val track = if (playbackState.audio.selection == null) {
-        playbackState.queue.playOrder.firstOrNull()?.track
-    } else {
-        playbackState.currentEntry?.track
-    }
+    val track = lanjutkanEntry(playbackState)?.track
     val artwork = rememberOfflineArtwork(track?.id, downloads) ?: track?.artworkUrl
     val resolvedAccent = rememberResolvedLanjutkanAccent(artwork, LocalArtworkAccent.current)
     VinylFlightOverlay(state = state, progress = { panel.progress }, artwork = artwork, accent = resolvedAccent)

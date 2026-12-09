@@ -155,4 +155,61 @@ class LanjutkanStateTest {
         assertEquals("Senada · dari Daily Mix 1", lanjutkanSubtitle(first, "dari Daily Mix 1"))
         assertEquals("Senada", lanjutkanSubtitle(first, null))
     }
+
+    @Test
+    fun staleSelectionFallsBackToFirstEntryWithTrackDuration() {
+        val queue = Queue().append(first).append(second)
+        val state = PlaybackState(
+            queue = queue,
+            audio = SampleAudioState(
+                selection = selectionFor(999L, second),
+                status = SampleAudioStatus.Playing,
+                positionMs = 50_000L,
+                durationMs = 999_000L,
+            ),
+        )
+
+        assertEquals(queue.playOrder.first(), lanjutkanEntry(state))
+        val resume = assertIs<LanjutkanState.Resume>(lanjutkanState(state, source = null))
+        assertEquals(first, resume.track)
+        assertEquals(0L, resume.positionMs)
+        assertEquals(first.durationMs, resume.durationMs)
+        assertFalse(resume.playing)
+    }
+
+    @Test
+    fun emptyQueueWithSampleSelectionIsWelcome() {
+        val sample = SampleAudioSelection("Selepas Hujan", SampleAudioSource.Local, "file:///contoh.m4a")
+        val state = PlaybackState(
+            audio = SampleAudioState(
+                selection = sample,
+                status = SampleAudioStatus.Playing,
+                positionMs = 4_000L,
+                durationMs = 12_000L,
+            ),
+        )
+
+        assertNull(lanjutkanEntry(state))
+        assertEquals(LanjutkanState.Welcome, lanjutkanState(state, source = null))
+    }
+
+    @Test
+    fun sameLanjutkanDisplayDeduplicatesWithinSecond() {
+        val base = LanjutkanState.Resume(
+            track = first,
+            positionMs = 10_100L,
+            durationMs = 200_000L,
+            playing = true,
+            source = PlaySource.Favorites,
+        )
+
+        assertTrue(sameLanjutkanDisplay(LanjutkanState.Welcome, LanjutkanState.Welcome))
+        assertFalse(sameLanjutkanDisplay(LanjutkanState.Welcome, base))
+        assertTrue(sameLanjutkanDisplay(base, base.copy(positionMs = 10_999L)))
+        assertFalse(sameLanjutkanDisplay(base, base.copy(positionMs = 11_000L)))
+        assertFalse(sameLanjutkanDisplay(base, base.copy(playing = false)))
+        assertFalse(sameLanjutkanDisplay(base, base.copy(track = second)))
+        assertFalse(sameLanjutkanDisplay(base, base.copy(durationMs = 180_000L)))
+        assertFalse(sameLanjutkanDisplay(base, base.copy(source = PlaySource.Search)))
+    }
 }

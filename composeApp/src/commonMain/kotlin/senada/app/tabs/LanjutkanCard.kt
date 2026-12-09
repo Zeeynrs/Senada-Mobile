@@ -118,7 +118,7 @@ internal fun rememberLanjutkanState(
     return flow.collectAsState(initial)
 }
 
-private fun sameLanjutkanDisplay(old: LanjutkanState, new: LanjutkanState): Boolean {
+internal fun sameLanjutkanDisplay(old: LanjutkanState, new: LanjutkanState): Boolean {
     if (old !is LanjutkanState.Resume || new !is LanjutkanState.Resume) return old == new
     return old.track == new.track &&
         old.durationMs == new.durationMs &&

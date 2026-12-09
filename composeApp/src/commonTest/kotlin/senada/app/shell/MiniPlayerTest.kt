@@ -108,4 +108,16 @@ class MiniPlayerTest {
         assertFalse(miniPlayerShown(hasQueue = false, onHomeRoot = false, lanjutkanVisibleFraction = 0f))
         assertFalse(miniPlayerShown(hasQueue = false, onHomeRoot = true, lanjutkanVisibleFraction = 0f))
     }
+
+    @Test
+    fun shownOnHomeWhenWelcomeShowsWithSampleSelection() {
+        assertTrue(
+            miniPlayerShown(
+                hasQueue = true,
+                onHomeRoot = true,
+                lanjutkanVisibleFraction = 1f,
+                hasLanjutkanResume = false,
+            ),
+        )
+    }
 }

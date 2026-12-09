@@ -97,6 +97,7 @@ import senada.app.tabs.CatalogPlaylistSaveOutcome
 import senada.app.tabs.DiscoverController
 import senada.app.tabs.HomeShelvesController
 import senada.app.tabs.HomeTopScrim
+import senada.app.tabs.LanjutkanState
 import senada.app.tabs.LibraryFilter
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.tabs.SearchFilter
@@ -805,6 +806,7 @@ internal fun AppShell(
             ShellBottomOverlay(
                 hasQueue = hasQueue,
                 homePage = homePage,
+                hasLanjutkanResume = { lanjutkan.value is LanjutkanState.Resume },
                 imeVisible = imeVisible,
                 profileDetail = profileDetail,
                 listState = listState,
