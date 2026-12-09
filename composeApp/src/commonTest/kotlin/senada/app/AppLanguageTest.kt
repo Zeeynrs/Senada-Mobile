@@ -18,15 +18,13 @@ import senada.app.shell.AppNavigator
 import senada.app.shell.ProfileRoute
 import senada.app.tabs.albumCardAccessibilityLabel
 import senada.app.tabs.artistCardAccessibilityLabel
-import senada.app.tabs.heroCopy
+import senada.app.tabs.lanjutkanSourceLabel
 import senada.app.tabs.moodChipAccessibilityLabel
 import senada.app.tabs.playlistCardAccessibilityLabel
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.HomeItem
 import senada.catalog.MoodChip
-import senada.library.HomeHero
-import senada.library.PlaylistSummary
 import senada.model.Track
 import senada.playback.FakeAudioOutput
 import senada.playback.PlaybackController
@@ -34,6 +32,7 @@ import senada.playback.SampleAudioSelection
 import senada.playback.SampleAudioSource
 import senada.playback.SampleAudioStatus
 import senada.resources.Res
+import senada.resources.home_continue_label
 import senada.resources.language_english
 import senada.resources.language_indonesian
 import senada.resources.nav_home
@@ -232,7 +231,8 @@ class AppLanguageTest {
             ProfileRoute.Language.label(lang),
             PlaySource.Favorites.label(lang)!!,
             AppStrings.get(Res.string.player_now_playing, lang),
-            heroCopy(HomeHero.FromPlaylist(PlaylistSummary("pl1", "Pagi", "", 0, 2), null, 3), lang).primaryAction,
+            AppStrings.get(Res.string.home_continue_label, lang),
+            lanjutkanSourceLabel(PlaySource.Playlist.fromCatalog("mix1", "Daily Mix 1"), lang)!!,
             albumCardAccessibilityLabel(AlbumSummary("a1", "Manusia", subtitle = "Tulus"), lang),
             artistCardAccessibilityLabel(ArtistSummary("ar1", "Tulus"), lang),
             playlistCardAccessibilityLabel(HomeItem.Playlist("pl1", "Mix"), lang),
@@ -246,7 +246,7 @@ class AppLanguageTest {
         assertEquals(
             listOf(
                 "Beranda", "Cari", "Library", "Profil", "Bahasa",
-                "Dari Favorit", "Sedang diputar", "Putar",
+                "Dari Favorit", "Sedang diputar", "LANJUTKAN", "dari Daily Mix 1",
                 "Album Manusia oleh Tulus", "Artis Tulus", "Playlist Mix", "Mood Chill",
                 "1 lagu", "3 lagu",
             ),
@@ -263,7 +263,7 @@ class AppLanguageTest {
         assertEquals(
             listOf(
                 "Home", "Search", "Library", "Profile", "Language",
-                "From Favorites", "Now playing", "Play",
+                "From Favorites", "Now playing", "CONTINUE", "from Daily Mix 1",
                 "Album Manusia by Tulus", "Artist Tulus", "Playlist Mix", "Mood Chill",
                 "1 song", "3 songs",
             ),

@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,19 +42,25 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import senada.app.LibraryActions
 import senada.app.LibraryState
 import senada.app.LocalAppLanguage
+import senada.app.LocalArtworkAccent
 import senada.app.appPlural
 import senada.app.appString
 import senada.app.minTouchTarget
+import senada.app.rememberOfflineArtwork
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.SenadaPalette
@@ -64,7 +71,6 @@ import senada.catalog.HomeItem
 import senada.catalog.dailymix.DailyMix
 import senada.catalog.dailymix.DailyMixState
 import senada.catalog.youtube.resizeGoogleArtwork
-import senada.library.HomeHero
 import senada.library.RecentHomeItem
 import senada.resources.Res
 import senada.resources.a11y_play_track
@@ -72,6 +78,7 @@ import senada.resources.a11y_playlist_named_count
 import senada.resources.action_loading
 import senada.resources.action_refresh
 import senada.resources.action_retry
+import senada.resources.action_see_all
 import senada.resources.home_favorites_subtitle
 import senada.resources.home_recent_title
 import senada.resources.home_refresh_ytm_a11y
@@ -84,8 +91,9 @@ import senada.resources.library_filter_favorites
 import senada.resources.song_count
 
 private val HomeContentPadding = 20.dp
+private val RecentTileSpacing = 10.dp
 
-/** Ikon hati garis 44 dp persis SVG mockup Main.dc.html (stroke 1.8). */
+/** Ikon hati garis untuk kartu Favorit di rak Baru saja diputar. */
 private val HomeFavoritesHeartIcon: ImageVector =
     ImageVector.Builder("HomeFavoritesHeart", 24.dp, 24.dp, 24f, 24f).apply {
         addPath(
@@ -99,32 +107,29 @@ private val HomeFavoritesHeartIcon: ImageVector =
     }.build()
 
 /**
- * Tab Beranda: Lanjutkan di atas, "Baru saja diputar" dengan kartu Favorit di depan,
- * Daily Mix, lalu rak YouTube Music.
+ * Tab Beranda: Lanjutkan (piringan hitam + sampul), "Baru saja diputar" dengan kartu Favorit
+ * di depan, Daily Mix, lalu rak YouTube Music.
  */
 internal fun LazyListScope.homeTab(
     library: LibraryState,
     actions: LibraryActions,
-    hero: HomeHero,
+    lanjutkan: () -> LanjutkanState,
+    flightHidden: () -> FlightHidden = { FlightHidden.None },
     recentItems: List<RecentHomeItem>,
     homeShelves: HomeShelvesUiState,
     dailyMixes: DailyMixState,
-    screenVisible: Boolean,
-    screenWidthDp: Float,
-    screenHeightDp: Float,
-    onOpenProfile: () -> Unit,
+    onLanjutkanPlayPause: () -> Unit,
+    onLanjutkanOpen: () -> Unit,
+    onSourceBounds: (disc: Rect, sleeve: Rect) -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenHistory: () -> Unit,
     onSearch: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
-    onOpenMostPlayed: () -> Unit,
     onOpenDailyMix: (DailyMix) -> Unit,
     onRefreshHomeShelves: () -> Unit,
     onOpenArtist: (ArtistSummary) -> Unit,
     onOpenAlbum: (AlbumSummary) -> Unit,
     onOpenCatalogPlaylist: (HomeItem.Playlist) -> Unit,
-    profileName: String = "",
-    profilePhoto: String? = null,
 ) {
     val sections = buildHomeSections(
         recentItems = recentItems,
@@ -135,49 +140,46 @@ internal fun LazyListScope.homeTab(
         when (section) {
             HomeSection.Lanjutkan -> {
                 item(key = "home-lanjutkan") {
-                    HomeHeroCard(
-                        hero = hero,
-                        screenVisible = screenVisible,
-                        screenWidthDp = screenWidthDp,
-                        screenHeightDp = screenHeightDp,
-                        profileName = profileName,
-                        profilePhoto = profilePhoto,
-                        onOpenProfile = onOpenProfile,
-                        onPrimary = {
-                            when (hero) {
-                                is HomeHero.FromPlaylist -> actions.playAllOf(hero.summary.id)
-                                is HomeHero.FromTrack -> actions.playAll(listOf(hero.track))
-                                HomeHero.Welcome -> onSearch()
-                            }
-                        },
-                        onSecondary = {
-                            when (hero) {
-                                is HomeHero.FromPlaylist -> onOpenPlaylist(hero.summary.id)
-                                is HomeHero.FromTrack -> onOpenMostPlayed()
-                                HomeHero.Welcome -> Unit
-                            }
-                        },
+                    val rawState = lanjutkan()
+                    val resolvedState = if (rawState is LanjutkanState.Resume) {
+                        val offlineCover = rememberOfflineArtwork(rawState.track.id, actions.downloads)
+                        if (offlineCover != null && offlineCover != rawState.track.artworkUrl) {
+                            rawState.copy(track = rawState.track.copy(artworkUrl = offlineCover))
+                        } else {
+                            rawState
+                        }
+                    } else {
+                        rawState
+                    }
+                    LanjutkanCard(
+                        state = resolvedState,
+                        accent = LocalArtworkAccent.current,
+                        hidden = flightHidden(),
+                        onPlayPause = onLanjutkanPlayPause,
+                        onOpen = onLanjutkanOpen,
+                        onSearch = onSearch,
+                        onSourceBounds = onSourceBounds,
                     )
                 }
             }
             is HomeSection.Recent -> {
                 item(key = "home-recent-title") {
-                    // 26 dp + 12 dp margin sentuh atas dalam target 48 dp = 38 dp dari bawah hero (top 478 dp).
                     HomeRecentHeader(
-                        onClick = onOpenHistory,
+                        onSeeAll = onOpenHistory,
                         modifier = Modifier
                             .fillMaxWidth()
                             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(top = 26.dp, start = HomeContentPadding, end = HomeContentPadding),
+                            .padding(top = 14.dp, start = HomeContentPadding, end = HomeContentPadding),
                     )
                 }
                 item(key = "home-recent") {
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(top = 10.dp),
                         contentPadding = PaddingValues(horizontal = HomeContentPadding),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(RecentTileSpacing),
                     ) {
                         item(key = "recent-favorites") {
                             HomeFavoritesTile(onClick = onOpenFavorites)
@@ -192,7 +194,7 @@ internal fun LazyListScope.homeTab(
                                         .filter { it.isNotBlank() }
                                         .joinToString()
                                         .ifEmpty { appString(Res.string.label_song_singular) }
-                                    ShelfSquareCard(
+                                    HomeRecentTile(
                                         title = track.title,
                                         subtitle = subtitle,
                                         artworkUrl = track.artworkUrl,
@@ -207,7 +209,7 @@ internal fun LazyListScope.homeTab(
                                 is RecentHomeItem.Playlist -> {
                                     val summary = item.summary
                                     val count = appPlural(Res.plurals.song_count, summary.trackCount, summary.trackCount)
-                                    ShelfSquareCard(
+                                    HomeRecentTile(
                                         title = summary.name,
                                         subtitle = appString(Res.string.label_playlist_count_subtitle, count),
                                         artworkUrl = item.artworkUrl,
@@ -318,30 +320,101 @@ internal fun LazyListScope.homeTab(
 
 @Composable
 private fun HomeRecentHeader(
-    onClick: () -> Unit,
+    onSeeAll: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier) {
-        Row(
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = appString(Res.string.home_recent_title),
+            style = homeSectionTitleStyle().copy(fontSize = 17.sp, letterSpacing = (-0.2).sp),
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Box(
             modifier = Modifier
                 .minTouchTarget()
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button, onClick = onClick),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .clickable(role = Role.Button, onClick = onSeeAll)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.CenterEnd,
         ) {
             Text(
-                text = appString(Res.string.home_recent_title),
-                style = homeSectionTitleStyle(),
+                text = appString(Res.string.action_see_all),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = Color.White.copy(alpha = 0.55f),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeRecentTile(
+    title: String,
+    subtitle: String,
+    artworkUrl: String?,
+    fallbackIcon: ImageVector,
+    accessibilityLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val largeFont = LocalDensity.current.fontScale >= 1.5f
+    val tileWidth = if (largeFont) 120.dp else 104.dp
+    val coverShape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius)
+    Column(
+        modifier = modifier
+            .width(tileWidth)
+            .minTouchTarget()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = accessibilityLabel
+                role = Role.Button
+            },
+    ) {
+        HomeCover(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(coverShape),
+            icon = fallbackIcon,
+            artworkUrl = artworkUrl,
+            imageSize = 256,
+        )
+        Spacer(Modifier.height(6.dp))
+        Column(modifier = Modifier.clearAndSetSemantics {}) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
+                maxLines = if (largeFont) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Icon(
-                imageVector = SenadaIcons.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.55f),
+                    maxLines = if (largeFont) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -352,7 +425,7 @@ private fun HomeFavoritesTile(
     modifier: Modifier = Modifier,
 ) {
     val largeFont = LocalDensity.current.fontScale >= 1.5f
-    val tileWidth = if (largeFont) 148.dp else 132.dp
+    val tileWidth = if (largeFont) 120.dp else 104.dp
     Column(
         modifier = modifier
             .width(tileWidth)
@@ -371,13 +444,17 @@ private fun HomeFavoritesTile(
                 imageVector = HomeFavoritesHeartIcon,
                 contentDescription = null,
                 tint = SenadaPalette.Favorite,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
         Spacer(Modifier.height(6.dp))
         Text(
             text = appString(Res.string.library_filter_favorites),
-            style = homeTileTitleStyle(),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Bold,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = if (largeFont) 2 else 1,
             overflow = TextOverflow.Ellipsis,
@@ -385,8 +462,11 @@ private fun HomeFavoritesTile(
         Spacer(Modifier.height(2.dp))
         Text(
             text = appString(Res.string.home_favorites_subtitle),
-            style = homeTileSubtitleStyle(),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+            ),
+            color = Color.White.copy(alpha = 0.55f),
             maxLines = if (largeFont) 2 else 1,
             overflow = TextOverflow.Ellipsis,
         )

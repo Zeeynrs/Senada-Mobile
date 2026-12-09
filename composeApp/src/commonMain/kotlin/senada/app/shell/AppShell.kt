@@ -109,6 +109,7 @@ import senada.app.tabs.listeningStatsScreen
 import senada.app.tabs.mostPlayedScreen
 import senada.app.tabs.rememberCatalogPageState
 import senada.app.tabs.rememberDailyMixes
+import senada.app.tabs.rememberLanjutkanState
 import senada.app.tabs.rememberSearchTabState
 import senada.app.tabs.searchMoodChips
 import senada.app.tabs.searchTab
@@ -122,13 +123,11 @@ import senada.audio.AudioEffectsController
 import senada.catalog.youtube.DiscoverSeeds
 import senada.catalog.ArtistResolveResult
 import senada.catalog.canOpenArtist
-import senada.library.HomeHero
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
 import senada.library.Playlist
 import senada.library.RecentHomeItem
 import senada.library.discoverSeeds
-import senada.library.homeHero
 import senada.library.listeningStats
 import senada.library.mostPlayed
 import senada.library.oldestListeningStartedAt
@@ -264,11 +263,6 @@ internal fun AppShell(
             followedArtists = followedArtists,
             followedArtistIds = followedArtistIds,
         )
-    }
-    val hero = if (navigator.destination == AppDestination.Home) {
-        remember(library, screenVisible) { library.homeHero() }.collectAsState(HomeHero.Welcome).value
-    } else {
-        HomeHero.Welcome
     }
     val recentHome = if (navigator.destination == AppDestination.Home) {
         remember(library) { library.recentHomeItems() }.collectAsState(emptyList()).value
@@ -408,9 +402,8 @@ internal fun AppShell(
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
     val imeVisible = imeInsets.getBottom(density) > 0
-    var shellWidthPx by remember { mutableStateOf(0) }
-    var shellHeightPx by remember { mutableStateOf(0) }
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
+    val lanjutkan = rememberLanjutkanState(playback, active = homePage && screenVisible)
     val dailyMixes = rememberDailyMixes(
         library = library,
         homeVisible = homePage && screenVisible,
@@ -437,8 +430,6 @@ internal fun AppShell(
     }
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-    val shellWidthDp = with(density) { shellWidthPx.toDp().value }
-    val shellHeightDp = with(density) { shellHeightPx.toDp().value }
     val overlay = bottomOverlayVisibility(
         imeVisible = imeVisible,
         profileDetail = profileDetail,
@@ -497,8 +488,6 @@ internal fun AppShell(
                     if (imeVisible) focusManager.clearFocus() else navigator.back()
                 }
                 .onSizeChanged { size ->
-                    shellWidthPx = size.width
-                    shellHeightPx = size.height
                     nowPlayingPanel.updateHeight(size.height)
                 }
                 .clipToBounds(),
@@ -650,16 +639,15 @@ internal fun AppShell(
                     AppDestination.Home -> homeTab(
                         library = libraryState,
                         actions = actions,
-                        hero = hero,
+                        lanjutkan = { lanjutkan.value },
                         recentItems = recentHome,
                         homeShelves = homeShelvesController.state,
                         dailyMixes = dailyMixes,
-                        screenVisible = screenVisible,
-                        screenWidthDp = shellWidthDp,
-                        screenHeightDp = shellHeightDp,
-                        profileName = profile.name,
-                        profilePhoto = profilePhoto,
-                        onOpenProfile = { navigator.select(AppDestination.Profile) },
+                        onLanjutkanPlayPause = {
+                            if (playback.state.value.audio.isActive) playback.pause() else playback.resume()
+                        },
+                        onLanjutkanOpen = navigator::openNowPlaying,
+                        onSourceBounds = { _, _ -> },
                         onOpenFavorites = {
                             librarySection = LibraryFilter.Favorites
                             navigator.select(AppDestination.Library)
@@ -674,7 +662,6 @@ internal fun AppShell(
                             navigator.select(AppDestination.Library)
                             navigator.openPlaylist(id)
                         },
-                        onOpenMostPlayed = { navigator.openProfileRoute(ProfileRoute.MostPlayed) },
                         onOpenDailyMix = navigator::openDailyMix,
                         onRefreshHomeShelves = refreshHomeShelves,
                         onOpenArtist = { artist ->
