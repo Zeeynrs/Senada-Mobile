@@ -40,6 +40,7 @@ internal object GlassStyle {
     val lensHeightStretchFactor = 0.25f
     val lensSpring = spring<Float>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
     val lensFadeMillis = 120
+    val lensRefractsOnlyWhileMoving = true
     val iconPressScale = 1.06f
     val iconPressSpring = spring<Float>(dampingRatio = 0.6f)
     val switchTrackOff = Color.White.copy(alpha = 0.16f)

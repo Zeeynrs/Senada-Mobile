@@ -18,7 +18,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,13 +55,19 @@ internal fun GlassTabBar(
         val tabWidth = (maxWidth - TabInset * 2) / tabCount.toFloat()
         val targetX = selectedIndex?.let { TabInset + tabWidth * (it + 0.5f) }
         val center = remember { Animatable((targetX ?: maxWidth / 2f).value) }
+        var lastTab by remember { mutableStateOf(selectedIndex) }
         LaunchedEffect(targetX, compact, look.animationScale) {
             if (targetX != null && !compact) {
-                if (look.animationScale == 0f) center.snapTo(targetX.value)
-                else center.animateTo(targetX.value, GlassStyle.lensSpring)
+                val movedBetweenTabs = lastTab != selectedIndex && look.animationScale != 0f
+                lastTab = selectedIndex
+                if (movedBetweenTabs) center.animateTo(targetX.value, GlassStyle.lensSpring)
+                else center.snapTo(targetX.value)
             }
         }
-        val source = if (state != null && rendering == GlassRendering.Liquid && showLens) {
+        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !center.isRunning) {
+            GlassRendering.Solid
+        } else rendering
+        val source = if (state != null && lensRendering == GlassRendering.Liquid && showLens) {
             Modifier.liquefiable(state)
         } else Modifier
         GlassPanel(CircleShape, Modifier.fillMaxSize().then(source)) {
@@ -70,7 +78,7 @@ internal fun GlassTabBar(
             }
         }
         if (showLens) {
-            TabLens(rendering, center, alpha, Modifier.matchParentSize())
+            TabLens(lensRendering, center, alpha, Modifier.matchParentSize())
         }
     }
 }
