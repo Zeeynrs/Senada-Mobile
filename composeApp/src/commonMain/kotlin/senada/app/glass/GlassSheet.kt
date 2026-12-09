@@ -1,0 +1,89 @@
+package senada.app.glass
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.dismiss
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GlassSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(topStart = GlassStyle.sheetCorner, topEnd = GlassStyle.sheetCorner)
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        shape = shape,
+        containerColor = Color.Transparent,
+        contentColor = Color.White,
+        tonalElevation = 0.dp,
+        scrimColor = scrimColor,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) {
+        // A separate sheet window makes the refracted tab content overlap the menu text.
+        CompositionLocalProvider(LocalLiquidState provides null) {
+            GlassPanel(shape, Modifier.fillMaxWidth(), GlassKind.Sheet) {
+                Column(Modifier.fillMaxWidth().windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
+                    GlassSheetHandle(sheetState, onDismissRequest, Modifier.align(Alignment.CenterHorizontally))
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GlassSheetHandle(sheetState: SheetState, onDismissRequest: () -> Unit, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    BottomSheetDefaults.DragHandle(
+        color = GlassStyle.sheetHandleColor,
+        modifier = modifier.semantics {
+            dismiss {
+                scope.launch {
+                    sheetState.hide()
+                    if (!sheetState.isVisible) onDismissRequest()
+                }
+                true
+            }
+            if (sheetState.currentValue == SheetValue.PartiallyExpanded && sheetState.hasExpandedState) {
+                expand {
+                    scope.launch { sheetState.expand() }
+                    true
+                }
+            } else if (sheetState.currentValue == SheetValue.Expanded && sheetState.hasPartiallyExpandedState) {
+                collapse {
+                    scope.launch { sheetState.partialExpand() }
+                    true
+                }
+            }
+        },
+    )
+}

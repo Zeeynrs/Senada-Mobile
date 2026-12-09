@@ -27,6 +27,8 @@ internal object GlassStyle {
     val solidBorder = Color.White.copy(alpha = 0.08f)
     val solidBorderWidth = 1.dp
     val solidSheetFill = solidFill.copy(alpha = 0.92f)
+    val sheetCorner = 32.dp
+    val sheetHandleColor = Color.White.copy(alpha = 0.4f)
     val backupTint = Color.Black.copy(alpha = 0.45f)
     val contentShadow = Shadow(color = Color.Black.copy(alpha = 0.35f), blurRadius = 6f)
     val solidLensFill = Color.White.copy(alpha = 0.12f)
