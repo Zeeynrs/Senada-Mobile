@@ -1,0 +1,41 @@
+package senada.app.glass
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.unit.dp
+import senada.app.theme.SenadaPalette
+
+internal enum class GlassKind { Panel, Lens, Sheet }
+
+internal data class GlassValues(
+    val refraction: Float,
+    val curve: Float,
+    val dispersion: Float,
+    val edge: Float,
+    val tint: Color,
+)
+
+internal object GlassStyle {
+    private val panel = GlassValues(0.2f, 0.5f, 0.1f, 0.55f, Color.Unspecified)
+    private val lens = GlassValues(0.22f, 0.6f, 0.12f, 0.7f, Color.Unspecified)
+    private val sheet = GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f))
+
+    val frost = 0.dp
+    val solidFill = SenadaPalette.DarkSurfaceHigh
+    val solidBorder = Color.White.copy(alpha = 0.08f)
+    val solidBorderWidth = 1.dp
+    val solidSheetFill = solidFill.copy(alpha = 0.92f)
+    val backupTint = Color.Black.copy(alpha = 0.45f)
+    val contentShadow = Shadow(color = Color.Black.copy(alpha = 0.35f), blurRadius = 6f)
+
+    fun values(kind: GlassKind): GlassValues = when (kind) {
+        GlassKind.Panel -> panel
+        GlassKind.Lens -> lens
+        GlassKind.Sheet -> sheet
+    }
+}
+
+internal enum class GlassRendering { Liquid, Solid }
+
+internal fun glassRendering(transparencyOn: Boolean, hasLiquidState: Boolean): GlassRendering =
+    if (transparencyOn && hasLiquidState) GlassRendering.Liquid else GlassRendering.Solid
