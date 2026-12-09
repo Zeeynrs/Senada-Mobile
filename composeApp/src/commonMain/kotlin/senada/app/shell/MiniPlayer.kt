@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -18,6 +19,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +45,59 @@ import senada.resources.action_pause
 import senada.resources.action_play
 import senada.resources.player_next
 
+internal const val LANJUTKAN_MINI_PLAYER_HIDE_THRESHOLD = 0.30f
+
 /** Mini player tampil bila ada yang bisa diputar: antrean berisi lagu, atau sampel uji sedang dipilih. */
 internal fun showsMiniPlayer(state: PlaybackState): Boolean =
     state.queue.entries.isNotEmpty() || state.audio.selection != null
+
+/** Pecahan tinggi item (0..1) yang terlihat di dalam viewport daftar. */
+internal fun itemVisibleFraction(
+    itemOffset: Int,
+    itemSize: Int,
+    viewportStart: Int,
+    viewportEnd: Int,
+): Float {
+    if (itemSize <= 0) return 0f
+    val visibleStart = maxOf(itemOffset, viewportStart)
+    val visibleEnd = minOf(itemOffset + itemSize, viewportEnd)
+    val visible = (visibleEnd - visibleStart).coerceAtLeast(0)
+    return (visible.toFloat() / itemSize.toFloat()).coerceIn(0f, 1f)
+}
+
+/** Mini player disembunyikan saat di akar Beranda dan kartu Lanjutkan masih terlihat lebih dari 30%. */
+internal fun miniPlayerShown(
+    hasQueue: Boolean,
+    onHomeRoot: Boolean,
+    lanjutkanVisibleFraction: Float,
+): Boolean = hasQueue && !(onHomeRoot && lanjutkanVisibleFraction > LANJUTKAN_MINI_PLAYER_HIDE_THRESHOLD)
+
+/** Menghitung tampilan mini player dengan derivedStateOf boolean agar guliran Beranda tidak memicu recomposition tiap frame. */
+@Composable
+internal fun rememberMiniPlayerShown(
+    hasQueue: Boolean,
+    onHomeRoot: Boolean,
+    listState: LazyListState,
+): Boolean {
+    val shown by remember(hasQueue, onHomeRoot, listState) {
+        derivedStateOf {
+            val fraction = if (!onHomeRoot) {
+                0f
+            } else {
+                val info = listState.layoutInfo
+                if (info.totalItemsCount == 0) {
+                    1f
+                } else {
+                    val item = info.visibleItemsInfo.firstOrNull { it.key == "home-lanjutkan" }
+                    if (item == null) 0f
+                    else itemVisibleFraction(item.offset, item.size, info.viewportStartOffset, info.viewportEndOffset)
+                }
+            }
+            miniPlayerShown(hasQueue, onHomeRoot, fraction)
+        }
+    }
+    return shown
+}
 
 /**
  * Mini player mengambang di atas navigasi. Ketuk atau geser ke atas untuk membuka Sedang diputar.

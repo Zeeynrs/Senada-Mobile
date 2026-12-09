@@ -398,11 +398,15 @@ internal fun AppShell(
     LaunchedEffect(nowPlayingPanel.visible) {
         if (nowPlayingPanel.visible) focusManager.clearFocus()
     }
-    val miniPlayerVisible = showsMiniPlayer(state)
+    val hasQueue = showsMiniPlayer(state)
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
     val imeVisible = imeInsets.getBottom(density) > 0
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
+    val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
+        rememberLazyListState()
+    }
+    val miniPlayerVisible = rememberMiniPlayerShown(hasQueue, homePage, listState)
     val lanjutkan = rememberLanjutkanState(playback, active = homePage && screenVisible)
     val dailyMixes = rememberDailyMixes(
         library = library,
@@ -435,17 +439,19 @@ internal fun AppShell(
         profileDetail = profileDetail,
         miniPlayerVisible = miniPlayerVisible,
     )
+    val paddingOverlay = bottomOverlayVisibility(
+        imeVisible = imeVisible,
+        profileDetail = profileDetail,
+        miniPlayerVisible = hasQueue,
+    )
     val dockBottomInset = maxOf(24.dp, safeBottom)
     val dockHeight = dockRowHeight()
     val bottomPadding = when {
         imeVisible -> BelowContentGap
-        !overlay.visible -> maxOf(40.dp, safeBottom)
-        // Reserve the expanded footprint so shrinking the dock can't move the list while scrolling.
-        overlay.showNavBar && overlay.showMiniPlayer -> dockBottomInset + dockHeight * 2 + DockRowGap + BelowContentGap
+        !paddingOverlay.visible -> maxOf(40.dp, safeBottom)
+        // Reserve the expanded footprint so hiding the mini player or shrinking the dock can't move the list while scrolling.
+        paddingOverlay.showNavBar && paddingOverlay.showMiniPlayer -> dockBottomInset + dockHeight * 2 + DockRowGap + BelowContentGap
         else -> dockBottomInset + dockHeight + BelowContentGap
-    }
-    val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
-        rememberLazyListState()
     }
     val dockScroll = remember(listState, imeVisible) { DockScrollState() }
     val dockScrollConnection = rememberDockScrollConnection(dockScroll, listState)
