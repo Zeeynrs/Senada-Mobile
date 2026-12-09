@@ -395,6 +395,7 @@
     <string name="autoplay_label">Lanjutkan dengan lagu serupa</string>
     <string name="autoplay_desc">Saat antrean habis, Senada menambahkan lagu dari radio lagu terakhir</string>
     <string name="player_skipped_unavailable">“%1$s” dilewati karena tidak tersedia.</string>
+    <string name="player_outro_trimmed">Outro “%1$s” dipotong.</string>
     <string name="skip_unavailable_label">Lewati lagu yang tidak tersedia</string>
     <string name="skip_unavailable_desc">Paling banyak 3 berturut-turut. Lagu tidak dilewati saat koneksi bermasalah.</string>
     <string name="crossfade_title">Transisi lagu</string>

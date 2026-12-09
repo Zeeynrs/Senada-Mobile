@@ -396,11 +396,14 @@ private class AvAudioOutput(initialEffects: AudioEffects) : SampleAudioOutput {
             if (seconds.isFinite()) (seconds * 1_000).roundToLong().coerceAtLeast(0L) else 0L
         }
 
+    override val reportedDurationMs: Long?
+        get() = player.currentItem()?.let { CMTimeGetSeconds(it.duration()) }
+            ?.takeIf { it.isFinite() && it > 0 }
+            ?.let { (it * 1_000).roundToLong() }
+
     override val durationMs: Long?
         get() {
-            val reported = player.currentItem()?.let { CMTimeGetSeconds(it.duration()) }
-                ?.takeIf { it.isFinite() && it > 0 }
-                ?.let { (it * 1_000).roundToLong() }
+            val reported = reportedDurationMs
             val known = knownEndMs
             return if (known != null && reported != null) minOf(known, reported) else known ?: reported
         }

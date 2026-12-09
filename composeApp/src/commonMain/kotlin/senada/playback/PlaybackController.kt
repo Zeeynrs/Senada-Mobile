@@ -4,9 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,7 @@ import senada.monotonicMillis
 import senada.model.Track
 import senada.resources.Res
 import senada.resources.error_playback_prepare_failed
+import senada.resources.player_outro_trimmed
 import senada.resources.player_skipped_unavailable
 
 internal data class PlaybackState(
@@ -30,6 +33,7 @@ internal data class PlaybackState(
     val problemText: UiText? = null,
     /** Kabar singkat yang bukan kegagalan, misalnya lagu yang dilewati otomatis. */
     val noticeText: UiText? = null,
+    val trimmedOutroTrack: Track? = null,
 ) {
     val currentEntry: QueueItem?
         get() = audio.selection?.queueEntryId?.let { id -> queue.entries.firstOrNull { it.id == id } }
@@ -65,6 +69,8 @@ internal class PlaybackController(
     private val offlineSelectionFor: suspend (QueueItem) -> SampleAudioSelection? = { null },
     /** Lama crossfade antarlagu yang dipilih pengguna; 0 berarti lagu berganti tanpa memudar. */
     private val crossfadeMs: suspend () -> Long = { 0L },
+    private val trimOutros: suspend (Track) -> Boolean = { false },
+    private val vocalEndFor: suspend (Track) -> Long? = { null },
     /** Lewati otomatis lagu yang dihapus atau dibatasi, alih-alih berhenti di sana. */
     private val skipUnavailable: suspend () -> Boolean = { false },
     private val selectionFor: suspend (QueueItem) -> SampleAudioSelection,
@@ -89,12 +95,14 @@ internal class PlaybackController(
     private var crossfade: Job? = null
     private var crossfadeKey: CrossfadeKey? = null
     private var prefetched: Prefetch? = null
+    private val vocalEnds = mutableMapOf<Long, Deferred<Long?>>()
     private var problemText: UiText? = null
 
     /** Entri stream yang boleh dicoba ulang sekali bila pemutar gagal, misalnya karena jaringan berganti. */
     private var retryEntryId: Long? = null
 
     private var noticeText: UiText? = null
+    private var trimmedOutroTrack: Track? = null
 
     /** Lagu tidak tersedia yang dilewati berturut-turut tanpa pemutaran sehat di antaranya. */
     private var autoSkips = 0
@@ -261,6 +269,11 @@ internal class PlaybackController(
 
     fun cancelSleepTimer() = sleepTimer.cancel()
 
+    fun dismissNotice() {
+        clearNotice()
+        publish()
+    }
+
     private fun pauseForSleep() {
         player.refresh()
         if (player.state.status == SampleAudioStatus.Ended) {
@@ -343,7 +356,7 @@ internal class PlaybackController(
         preparing?.cancel()
         cancelCrossfade()
         problemText = null
-        if (!keepNotice) noticeText = null
+        if (!keepNotice) clearNotice()
         retryEntryId = null
         val early = prefetched?.takeIf { it.entryId == entry.id }?.selection
         if (early != null) prefetched = null else dropPrefetch()
@@ -386,7 +399,12 @@ internal class PlaybackController(
 
     private fun clearSkipState() {
         autoSkips = 0
+        clearNotice()
+    }
+
+    private fun clearNotice() {
         noticeText = null
+        trimmedOutroTrack = null
     }
 
     /** Lagu dihapus atau dibatasi, atau file impornya hilang: mencoba ulang tidak akan menolong. */
@@ -399,6 +417,7 @@ internal class PlaybackController(
         if (player.state.selection?.queueEntryId != entry.id || autoSkips >= MAX_AUTO_SKIPS) return false
         val next = queue.adjacentTo(entry.id, 1)?.takeIf { it.id != entry.id } ?: return false
         autoSkips++
+        trimmedOutroTrack = null
         noticeText = UiText.Resource(Res.string.player_skipped_unavailable, entry.track.title)
         start(next, keepNotice = true)
         return true
@@ -408,6 +427,8 @@ internal class PlaybackController(
     private fun prefetchNext() {
         val currentId = player.state.selection?.queueEntryId
         val next = queue.afterEnd(currentId)
+        retainVocalEnds(currentId, next?.id)
+        if (next != null && next.id != currentId) requestVocalEnd(next)
         if (next == null || next.id == currentId || isDownloaded(next.track)) {
             dropPrefetch()
             return
@@ -433,6 +454,51 @@ internal class PlaybackController(
         prefetched?.selection?.cancel()
         prefetched = null
     }
+
+    /** Lirik dan alamat audio diminta terpisah, termasuk untuk lagu unduhan. */
+    private fun requestVocalEnd(entry: QueueItem) {
+        if (!output.supportsCrossfade || entry.id in vocalEnds) return
+        val request = scope.async(start = CoroutineStart.LAZY) {
+            try {
+                if (crossfadeMs() > 0 && trimOutros(entry.track)) {
+                    vocalEndFor(entry.track)
+                } else {
+                    ensureActive()
+                    // Entri berikutnya dapat mulai diputar setelah pengguna mengaktifkan fitur.
+                    vocalEnds.remove(entry.id)
+                    null
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+        }
+        vocalEnds[entry.id] = request
+        request.invokeOnCompletion { error ->
+            if (error == null) {
+                scope.launch {
+                    if (vocalEnds[entry.id] === request) scheduleCrossfade(player.state)
+                }
+            }
+        }
+        request.start()
+    }
+
+    private fun retainVocalEnds(currentId: Long?, nextId: Long?) {
+        val requests = vocalEnds.iterator()
+        while (requests.hasNext()) {
+            val (id, request) = requests.next()
+            if (id != currentId && id != nextId) {
+                requests.remove()
+                request.cancel()
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun completedVocalEnd(entryId: Long): Long? =
+        vocalEnds[entryId]?.takeIf { it.isCompleted && !it.isCancelled }?.getCompleted()
 
     private fun restartCurrent() {
         val audio = player.state
@@ -474,6 +540,13 @@ internal class PlaybackController(
 
     private fun publish() {
         val audio = player.state
+        val previous = mutableState.value.audio
+        val currentId = audio.selection?.queueEntryId
+        val changedEntry = currentId != previous.selection?.queueEntryId
+        if (changedEntry) retainVocalEnds(currentId, queue.afterEnd(currentId)?.id)
+        if (audio.status == SampleAudioStatus.Playing && (changedEntry || previous.status != audio.status)) {
+            currentId?.let(::entry)?.let(::requestVocalEnd)
+        }
         if (audio.status == SampleAudioStatus.Playing && audio.positionMs >= HEALTHY_PLAY_MS) autoSkips = 0
         val activeProblem = problemText?.takeIf { audio.status == SampleAudioStatus.Failed }
         val current = PlaybackState(
@@ -482,6 +555,7 @@ internal class PlaybackController(
             problem = activeProblem?.resolve(),
             problemText = activeProblem,
             noticeText = noticeText,
+            trimmedOutroTrack = trimmedOutroTrack,
         )
         mutableState.value = current
 
@@ -499,7 +573,7 @@ internal class PlaybackController(
 
     /**
      * Menjadwalkan crossfade ke entri berikutnya [crossfadeMs] sebelum lagu selesai. Jadwal dibuat ulang
-     * saat lagu, status, durasi, kecepatan, atau posisi (seek) berubah, dan juga berjalan di latar belakang.
+     * saat lagu, status, durasi, kecepatan, posisi (seek), atau waktu akhir vokal berubah.
      */
     private fun scheduleCrossfade(audio: SampleAudioState) {
         val selection = audio.selection
@@ -509,7 +583,11 @@ internal class PlaybackController(
             output.supportsCrossfade && audio.status == SampleAudioStatus.Playing &&
             entryId != null && duration != null && !selection.isPending
         ) {
-            CrossfadeKey(entryId, audio.discontinuityVersion, duration, audio.playbackSpeed)
+            val vocalEnd = completedVocalEnd(entryId)
+            CrossfadeKey(
+                entryId, audio.discontinuityVersion, duration, audio.playbackSpeed,
+                vocalEnd, vocalEnd?.let { output.reportedDurationMs },
+            )
         } else null
         if (key == crossfadeKey) return
         cancelCrossfade()
@@ -520,38 +598,59 @@ internal class PlaybackController(
             // Lagu pendek memakai fade yang lebih singkat agar tidak habis dalam transisi.
             val fadeMs = minOf(requested, key.durationMs / MIN_TRACK_TO_FADE_RATIO)
             if (fadeMs < MIN_FADE_MS) return@launch
-            while (true) {
-                val remaining = key.durationMs - output.positionMs
-                if (remaining <= fadeMs) break
-                val rate = key.speed.takeIf { it.isFinite() && it > 0f } ?: 1f
-                delay(((remaining - fadeMs) / rate).toLong().coerceAtLeast(1L))
+            val normalAt = key.durationMs - fadeMs
+            val track = entry(key.entryId)?.track
+            val cutAt = key.vocalEndMs?.let { vocalEnd ->
+                key.reportedDurationMs?.let { outroCutAtMs(vocalEnd, track?.durationMs, it) }
             }
-            crossfadeInto(key.entryId, fadeMs)
+            if (track != null && cutAt != null && cutAt < normalAt && output.positionMs < cutAt) {
+                waitForFadeAt(cutAt, key.speed)
+                if (crossfadeMs() > 0 && trimOutros(track) && crossfadeInto(key.entryId, fadeMs, track)) return@launch
+            }
+            waitForFadeAt(normalAt, key.speed)
+            crossfadeInto(key.entryId, fadeMs, trimmed = null)
         }
     }
 
-    private suspend fun crossfadeInto(currentId: Long, fadeMs: Long) {
-        if (queue.repeatMode == RepeatMode.One || sleepTimer.state.value == SleepTimerState.EndOfTrack) return
-        if (preparing?.isActive == true) return
-        val next = queue.afterEnd(currentId)?.takeIf { it.id != currentId } ?: return
+    private suspend fun waitForFadeAt(positionMs: Long, speed: Float) {
+        val rate = speed.takeIf { it.isFinite() && it > 0f } ?: 1f
+        while (true) {
+            val remaining = positionMs - output.positionMs
+            if (remaining <= 0L) return
+            delay((remaining / rate).toLong().coerceAtLeast(1L))
+        }
+    }
+
+    private fun canCrossfade() = queue.repeatMode != RepeatMode.One &&
+        sleepTimer.state.value != SleepTimerState.EndOfTrack && preparing?.isActive != true
+
+    private suspend fun crossfadeInto(currentId: Long, fadeMs: Long, trimmed: Track?): Boolean {
+        if (!canCrossfade()) return false
+        val next = queue.afterEnd(currentId)?.takeIf { it.id != currentId } ?: return false
         val prefetch = prefetched?.takeIf { it.entryId == next.id }
         val selection = offlineSelectionFor(next)
             ?: prefetch?.selection?.await()?.takeUnless { it.source == SampleAudioSource.Offline || it.isExpired(now()) }
-            ?: return
+            ?: return false
         // Selama alamat ditunggu, pengguna bisa saja menjeda atau berpindah lagu.
         val audio = player.state
-        if (audio.selection?.queueEntryId != currentId || audio.status != SampleAudioStatus.Playing) return
-        if (queue.afterEnd(currentId)?.id != next.id) return
+        if (audio.selection?.queueEntryId != currentId || audio.status != SampleAudioStatus.Playing) return false
+        if (!canCrossfade() || queue.afterEnd(currentId)?.id != next.id) return false
         if (prefetched === prefetch) prefetched = null
         crossfadeKey = null
         crossfade = null
         resumeAfterTrackEnd = false
         problemText = null
-        noticeText = null
+        clearNotice()
         retryEntryId = if (selection.source == SampleAudioSource.YouTubeMusic) next.id else null
+        val actuallyTrimmed = trimmed?.takeIf { output.positionMs < (audio.durationMs ?: 0L) - fadeMs }
         player.crossfadeTo(selection, fadeMs)
+        if (actuallyTrimmed != null && player.state.status != SampleAudioStatus.Failed) {
+            noticeText = UiText.Resource(Res.string.player_outro_trimmed, actuallyTrimmed.title)
+            trimmedOutroTrack = actuallyTrimmed
+        }
         prefetchNext()
         publish()
+        return true
     }
 
     private fun cancelCrossfade() {
@@ -578,7 +677,14 @@ internal class PlaybackController(
 
     private class Prefetch(val entryId: Long, val selection: Deferred<SampleAudioSelection?>)
 
-    private data class CrossfadeKey(val entryId: Long, val discontinuity: Long, val durationMs: Long, val speed: Float)
+    private data class CrossfadeKey(
+        val entryId: Long,
+        val discontinuity: Long,
+        val durationMs: Long,
+        val speed: Float,
+        val vocalEndMs: Long?,
+        val reportedDurationMs: Long?,
+    )
 
     private companion object {
         const val RESTART_THRESHOLD_MS = 3_000L
