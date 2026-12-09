@@ -216,7 +216,7 @@ internal fun LanjutkanCard(
 }
 
 @Composable
-private fun rememberResolvedLanjutkanAccent(artworkUrl: String?, externalAccent: Color?): Color? {
+internal fun rememberResolvedLanjutkanAccent(artworkUrl: String?, externalAccent: Color?): Color? {
     val context = LocalPlatformContext.current
     var loaded by remember(artworkUrl) { mutableStateOf<Color?>(null) }
     LaunchedEffect(artworkUrl, externalAccent, context) {

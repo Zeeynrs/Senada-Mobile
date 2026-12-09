@@ -52,7 +52,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -107,11 +109,15 @@ import senada.resources.player_unlike
 import senada.resources.queue_empty
 import senada.resources.state_off
 import senada.resources.state_on
+import senada.app.shell.FlightKind
+import senada.app.shell.LocalNowPlayingTarget
 import senada.app.shell.NowPlayingPanelState
 import senada.app.shell.PlatformBackHandler
 import senada.app.shell.SenadaIcons
 import senada.app.shell.backSwipe
+import senada.app.shell.flightActive
 import senada.app.shell.nowPlayingSwipe
+import senada.app.tabs.unclippedBoundsInWindow
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.SenadaLook
 import senada.app.theme.SenadaPalette
@@ -239,6 +245,10 @@ internal fun NowPlayingScreen(
         appString(Res.string.player_lyrics_sync_active_a11y, formatLyricsOffset(lyricsOffsetMs, language))
     } else {
         appString(Res.string.player_lyrics_sync)
+    }
+    val flightTarget = LocalNowPlayingTarget.current
+    LaunchedEffect(sheet) {
+        if (sheet != null) flightTarget?.clearSource()
     }
     LaunchedEffect(track?.id, canSyncLyrics, sheet, fullViewTheme) {
         val inLyricsContext = (fullViewTheme == FullViewTheme.Vinyl && sheet == null) || sheet == PlayerSheet.Lyrics
@@ -414,7 +424,7 @@ private fun PlayerMainContent(
     ) {
         Column(Modifier.fillMaxWidth()) {
             PlayerHeader(sourceLabel ?: appString(Res.string.player_now_playing), scale, safeTop, onClose, onTheme)
-            Cover(coverUrl, accent, coverSize)
+            Cover(coverUrl, accent, coverSize, panel)
             Spacer(Modifier.height(372.dp * scale - coverSize))
             PlayerTrack(
                 state, playback, track, library, actions, outroKeep, trimLongOutros, onOpenAudioLab, scale,
@@ -695,12 +705,25 @@ private fun ActiveLyric(line: String?, reading: String?, scale: Float, textScale
 }
 
 @Composable
-private fun Cover(url: String?, accent: Color?, size: Dp) {
+private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanelState) {
     val backdropState = LocalPlayerBackdrop.current
+    val flight = LocalNowPlayingTarget.current
+    val motionEnabled = LocalSenadaLook.current.animationScale > 0f
     val shape = largeCoverShape(LocalSenadaLook.current.coverRadius)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(
             Modifier.size(size)
+                .onGloballyPositioned { coords ->
+                    coords.unclippedBoundsInWindow()?.let { measured ->
+                        flight?.reportTarget(measured, panel.progress, panel.heightPx)
+                    }
+                }
+                .graphicsLayer {
+                    val hide = flight != null &&
+                        flight.kind == FlightKind.Cover &&
+                        flightActive(flight.source, flight.target, panel.progress, motionEnabled, flight.window)
+                    alpha = if (hide) 0f else 1f
+                }
                 .shadow(
                     elevation = 30.dp,
                     shape = shape,

@@ -21,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -55,7 +59,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import senada.app.playbackTime
+import senada.app.shell.FlightKind
+import senada.app.shell.LocalNowPlayingTarget
+import senada.app.shell.NowPlayingPanelState
 import senada.app.shell.SenadaIcons
+import senada.app.shell.flightActive
 import senada.app.theme.LocalSenadaLook
 import senada.app.appString
 import senada.catalog.youtube.resizeGoogleArtwork
@@ -71,6 +79,7 @@ internal fun VinylTurntable(
     audio: SampleAudioState,
     playback: PlaybackController,
     visible: Boolean,
+    panel: NowPlayingPanelState? = null,
     modifier: Modifier = Modifier,
 ) {
     val position = remember(playback) { playback.state.map { it.audio.positionMs }.distinctUntilChanged() }
@@ -92,11 +101,14 @@ internal fun VinylTurntable(
             lastFrame = frame
         }
     }
+    val flight = LocalNowPlayingTarget.current
+    val motionEnabled = LocalSenadaLook.current.animationScale > 0f
     BoxWithConstraints(modifier.clipToBounds()) {
         val density = LocalDensity.current
         val geometry = remember(maxWidth, maxHeight, density) {
             with(density) { VinylGeometry(maxWidth.toPx(), maxHeight.toPx()) }
         }
+        val latestGeometry = rememberUpdatedState(geometry)
         val preview = remember(geometry, selection, seekable, duration) { mutableStateOf<Float?>(null) }
         fun progress(): Float = preview.value ?: if (duration != null) {
             (position.value.toDouble() / duration).toFloat().coerceIn(0f, 1f)
@@ -110,11 +122,38 @@ internal fun VinylTurntable(
             return true
         }
 
-        Canvas(Modifier.fillMaxSize()) { drawRecord(geometry) }
+        val hideDisc = {
+            flight != null &&
+                panel != null &&
+                flight.kind == FlightKind.Disc &&
+                flightActive(flight.source, flight.target, panel.progress, motionEnabled, flight.window)
+        }
+        Canvas(
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    if (!coords.isAttached || panel == null || flight == null) return@onGloballyPositioned
+                    val g = latestGeometry.value
+                    if (g.radius <= 0f) return@onGloballyPositioned
+                    val origin = coords.positionInWindow()
+                    val discRect = Rect(
+                        left = origin.x + g.center.x - g.radius,
+                        top = origin.y + g.center.y - g.radius,
+                        right = origin.x + g.center.x + g.radius,
+                        bottom = origin.y + g.center.y + g.radius,
+                    )
+                    flight.reportTarget(discRect, panel.progress, panel.heightPx)
+                }
+                .graphicsLayer { alpha = if (hideDisc()) 0f else 1f },
+        ) { drawRecord(geometry) }
         val label = with(density) { (geometry.labelRadius * 2f).toDp() }
         val labelX = with(density) { (geometry.center.x - geometry.labelRadius).toDp() }
         val labelY = with(density) { (geometry.center.y - geometry.labelRadius).toDp() }
-        Box(Modifier.offset(labelX, labelY).size(label), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.offset(labelX, labelY)
+                .size(label)
+                .graphicsLayer { alpha = if (hideDisc()) 0f else 1f },
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     rotationZ = rotation.floatValue
