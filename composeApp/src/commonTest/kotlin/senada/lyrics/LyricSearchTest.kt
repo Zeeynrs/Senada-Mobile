@@ -3,13 +3,17 @@ package senada.lyrics
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodedPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import senada.catalog.ExternalTrack
+import senada.catalog.matchExternalTrack
+import senada.catalog.youtube.CandidateSearcher
+import senada.catalog.youtube.MatchCandidate
 import senada.lyrics.sources.LyricsSourceException
 import senada.lyrics.sources.NetEaseSource
 import senada.model.Track
@@ -87,13 +91,14 @@ class LyricSearchTest {
     @Test
     fun catalogLyricsAllowAnArtistAliasButRejectASongByAnUnrelatedArtist() = runTest {
         val track = Track("yt:track:real", "First Light", listOf("The Echo"), source = "ytmusic")
+        val unrelated = """{"trackName":"First Light","artistName":"Cloud","plainLyrics":"Wrong song."}"""
         val engine = MockEngine { request ->
             when {
-                request.url.encodedPath.endsWith("/get") -> respond("{}", HttpStatusCode.NotFound)
-                request.url.parameters["artist_name"] != null -> respond("[]")
+                request.url.encodedPath.endsWith("/get") -> respond(unrelated)
+                request.url.parameters["artist_name"] != null -> respond("[$unrelated]")
                 else -> respond("""
                     [
-                      {"trackName":"First Light","artistName":"Cloud","plainLyrics":"Wrong song."},
+                      $unrelated,
                       {"trackName":"First Light","artistName":"Echo","plainLyrics":"We met under the blue sky."}
                     ]
                 """.trimIndent())
@@ -103,6 +108,50 @@ class LyricSearchTest {
             assertEquals(
                 LyricsDocument.Plain(listOf("We met under the blue sky.")),
                 LyricsRepository(http).getForLyricSearch(track),
+            )
+        }
+    }
+
+    @Test
+    fun strictPlaybackMatchRejectsTheSameTitleByAnUnrelatedArtist() = runTest {
+        val cases = listOf(
+            Triple("First Light", "Echo", "Cloud"),
+            Triple("Frozen", "Madonna", "A"),
+            Triple("Black Sabbath", "Black Sabbath", "Another Band"),
+        )
+        for ((title, artist, otherArtist) in cases) {
+            val song = ExternalTrack("netease:1", title, listOf(artist), durationMs = 185_000)
+            val unrelated = Track("yt:track:other", title, listOf(otherArtist), song.durationMs, source = "ytmusic")
+            val searcher = CandidateSearcher { _, _ -> listOf(MatchCandidate(unrelated, "MUSIC_VIDEO_TYPE_ATV")) }
+            assertNull(matchExternalTrack(song, searcher, strictMetadata = true), "$title by $otherArtist")
+        }
+    }
+
+    @Test
+    fun aSlowCatalogCandidateDoesNotDiscardAnAlreadyVerifiedResult() = runTest {
+        val confirmed = Track("yt:track:confirmed", "First Light", listOf("Echo"), source = "ytmusic")
+        val slow = confirmed.copy(id = "yt:track:slow", title = "Second Light")
+        val hits = searchLyricMatches(
+            fragment = "under the blue sky",
+            searchIndex = { emptyList() },
+            searchCatalog = { listOf(confirmed, slow) },
+            loadLyrics = { track ->
+                if (track == slow) awaitCancellation()
+                LyricsDocument.Plain(listOf("We met under the blue sky."))
+            },
+        )
+
+        assertEquals(confirmed, hits.single().playableTrack)
+    }
+
+    @Test
+    fun failedCatalogLookupDoesNotMasqueradeAsNoResults() = runTest {
+        assertFailsWith<IllegalStateException> {
+            searchLyricMatches(
+                fragment = "under the blue sky",
+                searchIndex = { emptyList() },
+                searchCatalog = { error("Catalog unavailable") },
+                loadLyrics = { LyricsDocument.Unavailable },
             )
         }
     }

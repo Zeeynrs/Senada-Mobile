@@ -23,26 +23,30 @@ internal suspend fun searchLyricMatches(
     }
     indexed.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
 
-    val verified = lyricSearchAttempt {
-        withTimeoutOrNull(8_500) {
-            coroutineScope {
-                searchCatalog(fragment).take(4).map { track ->
-                    async {
-                        val document = lyricSearchAttempt { loadLyrics(track) }.getOrNull()
-                        val text = when (document) {
-                            is LyricsDocument.Synced -> document.lines.joinToString("\n") { it.text }
-                            is LyricsDocument.Plain -> document.lines.joinToString("\n")
-                            else -> return@async null
-                        }
-                        val excerpt = lyricSearchExcerpt(fragment, text) ?: return@async null
-                        val song = ExternalTrack(track.id, track.title, track.artists, durationMs = track.durationMs)
-                        LyricSearchHit(song, excerpt, playableTrack = track)
+    val candidates = withTimeoutOrNull(3_500) { searchCatalog(fragment).take(4) }
+        ?: error("Catalog search timed out")
+    val checks = coroutineScope {
+        candidates.map { track ->
+            async {
+                lyricSearchAttempt {
+                    val document = withTimeoutOrNull(5_000) { loadLyrics(track) }
+                        ?: error("Candidate lyrics timed out")
+                    val text = when (document) {
+                        is LyricsDocument.Synced -> document.lines.joinToString("\n") { it.text }
+                        is LyricsDocument.Plain -> document.lines.joinToString("\n")
+                        else -> return@lyricSearchAttempt null
                     }
-                }.awaitAll().filterNotNull().distinctBy { lyricSearchSongKey(it.song) }
+                    val excerpt = lyricSearchExcerpt(fragment, text) ?: return@lyricSearchAttempt null
+                    val song = ExternalTrack(track.id, track.title, track.artists, durationMs = track.durationMs)
+                    LyricSearchHit(song, excerpt, playableTrack = track)
+                }
             }
-        }.orEmpty()
+        }.awaitAll()
     }
-    return verified.getOrNull()?.takeIf { it.isNotEmpty() } ?: indexed.getOrThrow()
+    val hits = checks.mapNotNull { it.getOrNull() }.distinctBy { lyricSearchSongKey(it.song) }
+    if (hits.isNotEmpty()) return hits
+    checks.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+    return indexed.getOrThrow()
 }
 
 private inline fun <T> lyricSearchAttempt(block: () -> T): Result<T> = try {

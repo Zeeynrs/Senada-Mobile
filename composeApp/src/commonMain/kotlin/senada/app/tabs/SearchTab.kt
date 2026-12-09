@@ -77,7 +77,9 @@ internal class SearchTabState(
     private val catalog: CatalogBrowser = SenadaSources.youTubeMusic,
     private val debounceMs: Long = SEARCH_DEBOUNCE_MS,
     private val findLyrics: suspend (String) -> List<LyricSearchHit> = SenadaSources::findByLyrics,
-    private val resolveMatch: suspend (ExternalTrack) -> Track? = { matchExternalTrack(it, SenadaSources.candidateSearcher) },
+    private val resolveMatch: suspend (ExternalTrack) -> Track? = {
+        matchExternalTrack(it, SenadaSources.candidateSearcher, strictMetadata = true)
+    },
 ) {
     var query by queryState
     var filter by filterState

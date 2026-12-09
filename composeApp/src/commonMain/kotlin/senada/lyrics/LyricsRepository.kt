@@ -30,6 +30,7 @@ import kotlinx.serialization.json.doubleOrNull
 import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.UiText
+import senada.catalog.sharesArtistCredit
 import senada.local.LOCAL_FILE_SOURCE
 import senada.lyrics.sources.LyricsCandidate
 import senada.lyrics.sources.LyricsSource
@@ -108,7 +109,7 @@ internal class LyricsRepository(
 
     // Search only needs the text, so candidates can be checked in parallel without the karaoke cache lock.
     suspend fun getForLyricSearch(track: Track): LyricsDocument = withContext(Dispatchers.Default) {
-        val document = fetchLrclib(track)
+        val document = fetchLrclib(track, verifyMetadata = true)
         if (document != LyricsDocument.Unavailable || track.artists.isEmpty()) return@withContext document
         // Catalog and lyric providers can list the same artist under different names.
         fetchByTitle(track.copy(title = cleanTitle(track.title), artists = emptyList()), track, verifyMetadata = true)
@@ -230,15 +231,15 @@ internal class LyricsRepository(
         }
     }
 
-    private suspend fun fetchLrclib(track: Track): LyricsDocument {
-        val original = fetchByTitle(queryTrack = track, referenceTrack = track)
+    private suspend fun fetchLrclib(track: Track, verifyMetadata: Boolean = false): LyricsDocument {
+        val original = fetchByTitle(queryTrack = track, referenceTrack = track, verifyMetadata = verifyMetadata)
         if (original != LyricsDocument.Unavailable) return original
 
         val cleanedTitle = cleanTitle(track.title)
         return if (cleanedTitle == track.title) {
             original
         } else {
-            fetchByTitle(queryTrack = track.copy(title = cleanedTitle), referenceTrack = track)
+            fetchByTitle(track.copy(title = cleanedTitle), track, verifyMetadata = verifyMetadata)
         }
     }
 
@@ -251,7 +252,8 @@ internal class LyricsRepository(
             null
         } else {
             when (val result = request("get", queryTrack)) {
-                is JsonObject -> result.evaluateCandidate(referenceTrack)
+                is JsonObject -> result.takeIf { !verifyMetadata || it.matchesLyricSearchMetadata(referenceTrack) }
+                    ?.evaluateCandidate(referenceTrack)
                 JsonNull -> null
                 else -> throw LyricsException(UiText.Resource(Res.string.error_lyrics_unreadable))
             }
@@ -470,12 +472,8 @@ private fun cleanTitle(title: String): String {
 private fun JsonObject.matchesLyricSearchMetadata(track: Track): Boolean {
     val title = (this["trackName"] as? JsonPrimitive)?.content ?: return false
     if (normalizeMatchText(cleanTitle(title)) != normalizeMatchText(cleanTitle(track.title))) return false
-    val artist = (this["artistName"] as? JsonPrimitive)?.content?.let(::normalizeMatchText).orEmpty()
-    if (artist.isBlank()) return false
-    return track.artists.any { name ->
-        val reference = normalizeMatchText(name)
-        reference.isNotBlank() && (" $artist " in " $reference " || " $reference " in " $artist ")
-    }
+    val artist = (this["artistName"] as? JsonPrimitive)?.content ?: return false
+    return sharesArtistCredit(track.artists, listOf(artist))
 }
 
 private fun JsonObject.evaluateCandidate(track: Track): CandidateEvaluation? {
