@@ -34,6 +34,12 @@ class LanjutkanLayoutTest {
     }
 
     @Test
+    fun stopsSpinningWhenCovered() {
+        assertTrue(vinylSpins(playing = true, motionEnabled = true, covered = false))
+        assertFalse(vinylSpins(playing = true, motionEnabled = true, covered = true))
+    }
+
+    @Test
     fun topScrimFadesInAfterScrollingPastTop() {
         assertEquals(0f, homeTopScrimProgress(firstVisibleItemIndex = 0, firstVisibleItemScrollOffsetDp = 0f), 0.001f)
         assertEquals(0f, homeTopScrimProgress(firstVisibleItemIndex = 0, firstVisibleItemScrollOffsetDp = 200f), 0.001f)

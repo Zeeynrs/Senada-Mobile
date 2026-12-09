@@ -117,6 +117,7 @@ internal fun LazyListScope.homeTab(
     actions: LibraryActions,
     lanjutkan: () -> LanjutkanState,
     flightHidden: () -> FlightHidden = { FlightHidden.None },
+    homeCovered: () -> Boolean = { false },
     recentItems: List<RecentHomeItem>,
     homeShelves: HomeShelvesUiState,
     dailyMixes: DailyMixState,
@@ -165,6 +166,7 @@ internal fun LazyListScope.homeTab(
                         onOpen = onLanjutkanOpen,
                         onSearch = onSearch,
                         onSourceBounds = onSourceBounds,
+                        covered = homeCovered(),
                     )
                 }
             }

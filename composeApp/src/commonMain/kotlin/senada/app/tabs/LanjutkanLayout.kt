@@ -24,8 +24,8 @@ internal fun lanjutkanSleeveSize(contentWidth: Dp): Dp {
 internal fun lanjutkanWide(contentWidth: Dp): Boolean =
     contentWidth.value >= LANJUTKAN_WIDE_MIN_DP
 
-internal fun vinylSpins(playing: Boolean, motionEnabled: Boolean): Boolean =
-    playing && motionEnabled
+internal fun vinylSpins(playing: Boolean, motionEnabled: Boolean, covered: Boolean = false): Boolean =
+    playing && motionEnabled && !covered
 
 /**
  * Progres kemunculan scrim atas Beranda (0f..1f): tetap 0 saat di atas hingga 200 dp,

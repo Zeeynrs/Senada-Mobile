@@ -190,6 +190,11 @@ internal fun rememberHomeFlightHidden(
     derivedStateOf { state.hiddenHomePart(panel.progress, motionEnabled) }
 }
 
+/** Benar saat panel Sedang diputar menutup penuh Beranda sehingga piringan di bawahnya berhenti berputar. */
+@Composable
+internal fun rememberHomeCoveredByPanel(panel: NowPlayingPanelState): State<Boolean> =
+    remember(panel) { derivedStateOf { panel.progress >= 1f } }
+
 /** Pembungkus sempit: membaca panel.progress hanya dalam derivedStateOf boolean dan fase gambar/layer. */
 @Composable
 internal fun ShellVinylFlightOverlay(
