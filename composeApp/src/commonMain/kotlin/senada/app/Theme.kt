@@ -78,6 +78,8 @@ internal class AppearancePreferences(private val store: AppearanceStore) {
 
     fun setSkipUnavailable(enabled: Boolean) = update { it.copy(skipUnavailable = enabled) }
 
+    fun setTrimLongOutros(enabled: Boolean) = update { it.copy(trimLongOutros = enabled) }
+
     fun setCoverRadius(radiusDp: Int) = update { it.copy(coverRadius = clampCoverRadius(radiusDp)) }
 
     fun setPlayerBackdropFromCover(enabled: Boolean) = update { it.copy(playerBackdropFromCover = enabled) }
