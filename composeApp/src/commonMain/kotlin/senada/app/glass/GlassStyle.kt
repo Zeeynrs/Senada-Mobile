@@ -1,5 +1,7 @@
 package senada.app.glass
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,17 @@ internal object GlassStyle {
     val solidSheetFill = solidFill.copy(alpha = 0.92f)
     val backupTint = Color.Black.copy(alpha = 0.45f)
     val contentShadow = Shadow(color = Color.Black.copy(alpha = 0.35f), blurRadius = 6f)
+    val solidLensFill = Color.White.copy(alpha = 0.12f)
+    val lensWidth = 90.dp
+    val lensExtraHeight = 6.dp
+    val lensOverflow = 3.dp
+    val lensMaxStretch = 0.28f
+    val lensStretchVelocity = 2600f
+    val lensHeightStretchFactor = 0.25f
+    val lensSpring = spring<Float>(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow)
+    val lensFadeMillis = 120
+    val iconPressScale = 1.06f
+    val iconPressSpring = spring<Float>(dampingRatio = 0.6f)
 
     fun values(kind: GlassKind): GlassValues = when (kind) {
         GlassKind.Panel -> panel
