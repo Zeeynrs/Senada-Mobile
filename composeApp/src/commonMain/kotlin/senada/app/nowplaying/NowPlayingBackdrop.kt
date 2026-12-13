@@ -28,11 +28,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -55,11 +52,6 @@ internal val PlayerWhite = Color(0xFFF2F2F3)
 // mencapai tiga deviasi standar setelah tepi lingkaran, lalu menjadi transparan.
 private val UpperGlow = listOf(.985f, .976f, .946f, .879f, .761f, .596f, .408f, .239f, .117f, .047f, .016f, .004f, 0f)
 private val LowerGlow = listOf(.802f, .777f, .703f, .590f, .453f, .316f, .197f, .109f, .053f, .023f, .008f, .003f, 0f)
-
-// Blur kaca 16 dp menambah varians pada Gaussian latar. Hasilnya dapat digambar
-// langsung di dalam tombol tanpa menangkap ulang seluruh layar sebagai tekstur.
-private val UpperGlassGlow = listOf(.982f, .974f, .941f, .871f, .751f, .585f, .399f, .233f, .114f, .046f, .015f, .004f, 0f)
-private val LowerGlassGlow = listOf(.794f, .768f, .694f, .581f, .446f, .310f, .193f, .107f, .052f, .022f, .008f, .003f, 0f)
 
 internal val LocalPlayerBackdrop = staticCompositionLocalOf<PlayerBackdrop> { error("Latar pemutar belum dipasang") }
 
@@ -113,7 +105,6 @@ internal data class BackdropCacheKey(
     val heightPx: Int,
     val density: Float,
     val scale: Float,
-    val glass: Boolean = false,
 )
 
 internal fun backdropCacheKey(
@@ -121,7 +112,6 @@ internal fun backdropCacheKey(
     frame: Size,
     density: Float,
     scale: Float,
-    glass: Boolean = false,
 ): BackdropCacheKey? {
     val widthPx = frame.width.roundToInt()
     val heightPx = frame.height.roundToInt()
@@ -132,7 +122,6 @@ internal fun backdropCacheKey(
         heightPx = heightPx,
         density = density,
         scale = scale,
-        glass = glass,
     )
 }
 
@@ -208,16 +197,16 @@ internal fun backdropCacheSize(frame: Size, maxShortSidePx: Float = BACKDROP_CAC
     )
 }
 
-/** Keep the most recent raster for each layer across panel closes. Transition state is per panel. */
+/** Keep the most recent raster across panel closes. Transition state is per panel. */
 internal class PlayerBackdropBitmaps {
     private data class Raster(val key: BackdropCacheKey, val bitmap: ImageBitmap)
 
-    private val latest = mutableMapOf<Boolean, Raster>()
+    private var latest: Raster? = null
 
     fun resolve(key: BackdropCacheKey, render: () -> ImageBitmap): ImageBitmap {
-        val raster = latest[key.glass]
+        val raster = latest
         if (raster != null && raster.key == key) return raster.bitmap
-        return render().also { latest[key.glass] = Raster(key, it) }
+        return render().also { latest = Raster(key, it) }
     }
 }
 
@@ -234,10 +223,7 @@ internal class PlayerBackdrop(
     private var previousGlow: Color? = null
     private var scale by mutableFloatStateOf(initialScale)
     private var crossfadeAlpha by mutableFloatStateOf(1f)
-    private var viewport by mutableStateOf(Size.Zero)
-    private var coordinates: LayoutCoordinates? = null
     private var backdropSlot = BackdropCrossfadeSlot<ImageBitmap>()
-    private var glassSlot = BackdropCrossfadeSlot<ImageBitmap>()
 
     val glow: Color
         get() {
@@ -256,7 +242,6 @@ internal class PlayerBackdrop(
 
     fun snapTo(nextAppearance: BackdropAppearance, nextGlow: Color) {
         backdropSlot = backdropSlot.snap()
-        glassSlot = glassSlot.snap()
         previousGlow = null
         targetGlow = nextGlow
         appearance = nextAppearance
@@ -266,7 +251,6 @@ internal class PlayerBackdrop(
     fun beginCrossfade(nextAppearance: BackdropAppearance, nextGlow: Color) {
         val progress = crossfadeAlpha
         backdropSlot = backdropSlot.beginTransition(progress)
-        glassSlot = glassSlot.beginTransition(progress)
         previousGlow = glow
         targetGlow = nextGlow
         appearance = nextAppearance
@@ -279,26 +263,14 @@ internal class PlayerBackdrop(
 
     fun finishCrossfade() {
         backdropSlot = backdropSlot.finishTransition()
-        glassSlot = glassSlot.finishTransition()
         previousGlow = null
         crossfadeAlpha = 1f
     }
 
-    fun offsetOf(child: LayoutCoordinates): Offset? {
-        val host = coordinates?.takeIf { it.isAttached } ?: return null
-        if (!child.isAttached) return null
-        return host.localPositionOf(child, Offset.Zero)
-    }
-
-    fun backgroundModifier(): Modifier = Modifier.onGloballyPositioned { coords ->
-        coordinates = coords
-        val nextSize = Size(coords.size.width.toFloat(), coords.size.height.toFloat())
-        if (viewport != nextSize) viewport = nextSize
-    }.drawWithCache {
+    fun backgroundModifier(): Modifier = Modifier.drawWithCache {
         val currentAppearance = appearance
         val currentScale = scale
         val bitmap = bitmapFor(
-            glass = false,
             appearance = currentAppearance,
             frame = size,
             density = density,
@@ -322,43 +294,9 @@ internal class PlayerBackdrop(
         }
     }
 
-    fun glassModifier(origin: () -> Offset): Modifier = Modifier.drawWithCache {
-        val currentAppearance = appearance
-        val currentScale = scale
-        val frame = viewport
-        val bitmap = bitmapFor(
-            glass = true,
-            appearance = currentAppearance,
-            frame = frame,
-            density = density,
-            fontScale = fontScale,
-            layoutDirection = layoutDirection,
-            scale = currentScale,
-        )
-        val dstSize = IntSize(frame.width.roundToInt(), frame.height.roundToInt())
-        onDrawBehind {
-            if (bitmap == null || dstSize.width <= 0 || dstSize.height <= 0) {
-                drawRect(currentAppearance.colors.base)
-                return@onDrawBehind
-            }
-            val offset = origin()
-            val dstOffset = IntOffset((-offset.x).roundToInt(), (-offset.y).roundToInt())
-            clipRect {
-                drawCrossfadedBitmap(
-                    current = bitmap,
-                    previous = glassSlot.previous,
-                    alpha = crossfadeAlpha,
-                    dstOffset = dstOffset,
-                    dstSize = dstSize,
-                )
-            }
-        }
-    }
-
     // Latar gradasi halus di-raster sekali per target ke bitmap kecil agar tidak menjalankan ulang
     // dua shader radial 13-stop sepenuh layar pada setiap frame posisi, geser panel, atau transisi warna.
     private fun bitmapFor(
-        glass: Boolean,
         appearance: BackdropAppearance,
         frame: Size,
         density: Float,
@@ -366,14 +304,13 @@ internal class PlayerBackdrop(
         layoutDirection: LayoutDirection,
         scale: Float,
     ): ImageBitmap? {
-        val key = backdropCacheKey(appearance, frame, density, scale, glass = glass) ?: return null
+        val key = backdropCacheKey(appearance, frame, density, scale) ?: return null
         val target = backdropCacheSize(frame)
         if (target.width <= 0 || target.height <= 0) return null
-        val slot = if (glass) glassSlot else backdropSlot
-        val (nextSlot, bitmap) = slot.resolve(key) {
+        val (nextSlot, bitmap) = backdropSlot.resolve(key) {
             bitmaps.resolve(key) { rasterizeBackdropBitmap(key, frame, target, fontScale, layoutDirection) }
         }
-        if (glass) glassSlot = nextSlot else backdropSlot = nextSlot
+        backdropSlot = nextSlot
         return bitmap
     }
 
@@ -393,22 +330,22 @@ internal class PlayerBackdrop(
         val showGlow = key.appearance.fromCover && colors.glowStrength > 0f
         val upperBrush = if (showGlow) {
             Brush.radialGradient(
-                colors = (if (key.glass) UpperGlassGlow else UpperGlow).map {
+                colors = UpperGlow.map {
                     colors.glow.copy(alpha = it * .75f * colors.glowStrength)
                 },
                 center = Offset(140f * unit, 180f * unit),
-                radius = (if (key.glass) 534.23f else 530f) * unit,
+                radius = 530f * unit,
             )
         } else {
             null
         }
         val lowerBrush = if (showGlow) {
             Brush.radialGradient(
-                colors = (if (key.glass) LowerGlassGlow else LowerGlow).map {
+                colors = LowerGlow.map {
                     colors.lower.copy(alpha = it * .60f * colors.glowStrength)
                 },
                 center = Offset(drawSize.width - 30f * unit, drawSize.height - 244f * unit),
-                radius = (if (key.glass) 483.82f else 480f) * unit,
+                radius = 480f * unit,
             )
         } else {
             null
@@ -515,25 +452,11 @@ internal fun rememberPlayerBackdrop(
 }
 
 @Composable
-internal fun NowPlayingBackdrop(backdrop: PlayerBackdrop) {
+internal fun NowPlayingBackdrop(backdrop: PlayerBackdrop, source: Modifier) {
     Box(
         Modifier.fillMaxSize()
             .graphicsLayer()
+            .then(source)
             .then(remember(backdrop) { backdrop.backgroundModifier() }),
-    )
-}
-
-@Composable
-internal fun Modifier.playerGlassBackdrop(): Modifier {
-    val backdrop = LocalPlayerBackdrop.current
-    var origin by remember(backdrop) { mutableStateOf<Offset?>(null) }
-    val coordsRef = remember(backdrop) { arrayOfNulls<LayoutCoordinates>(1) }
-    return onGloballyPositioned { coords ->
-        coordsRef[0] = coords
-        backdrop.offsetOf(coords)?.let { origin = it }
-    }.then(
-        remember(backdrop) {
-            backdrop.glassModifier { origin ?: coordsRef[0]?.let(backdrop::offsetOf) ?: Offset.Zero }
-        },
     )
 }

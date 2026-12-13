@@ -5,15 +5,18 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.LocalAppLanguage
 import senada.app.appString
+import senada.app.glass.LocalLiquidState
 import senada.app.minTouchTarget
 import senada.playback.PlaybackController
 import senada.playback.SleepTimerState
@@ -47,7 +50,13 @@ internal fun SleepTimerState.statusText(
 }
 
 @Composable
-internal fun SleepTimerButton(state: SleepTimerState, canStopAfterTrack: Boolean, playback: PlaybackController, scale: Float) {
+internal fun SleepTimerButton(
+    state: SleepTimerState,
+    canStopAfterTrack: Boolean,
+    playback: PlaybackController,
+    scale: Float,
+    glass: Boolean = true,
+) {
     var expanded by remember { mutableStateOf(false) }
     val running = state != SleepTimerState.Off
     val language = LocalAppLanguage.current
@@ -55,19 +64,14 @@ internal fun SleepTimerButton(state: SleepTimerState, canStopAfterTrack: Boolean
         ?: appString(Res.string.sleep_timer_title)
 
     Box {
-        PlayerGlassButton(
-            icon = NowPlayingIcons.Moon,
-            label = label,
-            scale = scale,
-            active = running,
-        ) { expanded = true }
-        SleepTimerMenu(
-            expanded = expanded,
-            onDismiss = { expanded = false },
-            state = state,
-            canStopAfterTrack = canStopAfterTrack,
-            playback = playback,
-        )
+        if (glass) {
+            NowPlayingGlassIcon(NowPlayingIcons.Moon, label, 40.dp * scale, scale, active = running) { expanded = true }
+        } else {
+            PlayerCapsuleIcon(NowPlayingIcons.Moon, label, scale, active = running) { expanded = true }
+        }
+        CompositionLocalProvider(LocalLiquidState provides null) {
+            SleepTimerMenu(expanded, { expanded = false }, state, canStopAfterTrack, playback)
+        }
     }
 }
 

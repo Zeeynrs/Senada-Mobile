@@ -263,6 +263,7 @@
     <string name="player_source_album">Dari album %1$s</string>
     <string name="player_playing_from">Diputar %1$s</string>
     <string name="player_playing_from_queue">Diputar dari antrean</string>
+    <string name="player_from_heading">DIPUTAR DARI</string>
     <string name="player_empty_title">Belum ada lagu diputar</string>
     <string name="player_empty_subtitle">Pilih lagu dari Beranda, Cari, atau Library.</string>
     <string name="player_loading_audio">Memuat audio…</string>
