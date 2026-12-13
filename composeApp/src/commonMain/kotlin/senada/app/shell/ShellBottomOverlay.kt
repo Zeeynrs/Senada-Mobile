@@ -156,6 +156,17 @@ private fun SearchDockEffects(
     }
 }
 
+@Composable
+private fun bottomOverlayInsets(searchMode: Boolean, overlayVisible: Boolean, dockBottomInset: Dp): WindowInsets =
+    if (searchMode) {
+        WindowInsets.ime
+            .only(WindowInsetsSides.Bottom)
+            .add(WindowInsets(bottom = SearchImeDockGap))
+            .union(WindowInsets(bottom = dockBottomInset))
+    } else {
+        WindowInsets(bottom = if (overlayVisible) dockBottomInset else 0.dp)
+    }
+
 /**
  * Lapisan bawah (dock + mini player) dalam lingkup sempit agar perubahan visibilitas mini player
  * saat menggulir melewati kartu Lanjutkan tidak memicu recomposition seluruh AppShell.
@@ -182,14 +193,7 @@ internal fun BoxScope.ShellBottomOverlay(
 ) {
     val miniPlayerVisible = rememberMiniPlayerShown(showsMiniPlayer(state), homePage, hasLanjutkanResume, listState)
     val overlay = bottomOverlayVisibility(imeVisible, profileDetail, miniPlayerVisible, searchDock.searchMode)
-    val bottomInsets = if (searchDock.searchMode) {
-        WindowInsets.ime
-            .only(WindowInsetsSides.Bottom)
-            .add(WindowInsets(bottom = SearchImeDockGap))
-            .union(WindowInsets(bottom = dock.bottomInset))
-    } else {
-        WindowInsets(bottom = if (overlay.visible) dock.bottomInset else 0.dp)
-    }
+    val bottomInsets = bottomOverlayInsets(searchDock.searchMode, overlay.visible, dock.bottomInset)
     AnimatedVisibility(
         visible = overlay.visible,
         modifier = Modifier
@@ -202,18 +206,7 @@ internal fun BoxScope.ShellBottomOverlay(
         exit = shellOverlayExit(look),
     ) {
         ShellBottomOverlayContent(
-            profileDetail = profileDetail,
-            miniPlayerVisible = overlay.showMiniPlayer,
-            dock = dock,
-            navigator = navigator,
-            searchDock = searchDock,
-            search = search,
-            onRecordSearch = onRecordSearch,
-            floatingFilters = floatingFilters ?: if (searchDock.filtersFloat) {
-            { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
-        } else {
-            null
-        },
+            profileDetail, overlay.showMiniPlayer, dock, navigator, searchDock, search, onRecordSearch, floatingFilters,
         ) { compact ->
             ShellMiniPlayer(state, playback, navigator, flightState, nowPlayingPanel, dock.height, profilePage, compact)
         }
@@ -233,11 +226,12 @@ private fun ShellBottomOverlayContent(
     miniPlayer: @Composable (compact: Boolean) -> Unit,
 ) {
     if (profileDetail) {
-        if (miniPlayerVisible) {
-            Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
-        }
+        if (miniPlayerVisible) Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
         return
     }
+    val filters = floatingFilters ?: if (searchDock.filtersFloat) {
+        { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
+    } else null
     AdaptiveBottomDock(
         dock = dock.scroll,
         rowHeight = dock.height,
@@ -264,11 +258,7 @@ private fun ShellBottomOverlayContent(
                 modifier = fieldModifier,
             )
         },
-        floatingFilters = floatingFilters ?: if (searchDock.filtersFloat) {
-            { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
-        } else {
-            null
-        },
+        floatingFilters = filters,
     )
 }
 
