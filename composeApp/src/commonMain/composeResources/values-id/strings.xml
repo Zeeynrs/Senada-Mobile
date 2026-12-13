@@ -787,6 +787,7 @@
     <string name="a11y_view_most_played">Lihat lagu yang paling sering diputar</string>
     <string name="home_favorites_subtitle">Daftar favoritmu</string>
     <string name="home_moods_title">Mood &amp; genre</string>
+    <string name="search_moods_show_all">Tampilkan semua</string>
     <string name="home_refresh_ytm_a11y">Segarkan rekomendasi YouTube Music</string>
     <string name="home_retry_ytm_a11y">Coba muat ulang rekomendasi YouTube Music</string>
     <string name="home_ytm_loading_1">Memuat rekomendasi YouTube Music…</string>

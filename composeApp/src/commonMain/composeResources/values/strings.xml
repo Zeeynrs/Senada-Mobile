@@ -812,6 +812,7 @@
     <string name="a11y_view_most_played">View most played songs</string>
     <string name="home_favorites_subtitle">Your favorites list</string>
     <string name="home_moods_title">Moods &amp; genres</string>
+    <string name="search_moods_show_all">Show all</string>
     <string name="home_refresh_ytm_a11y">Refresh YouTube Music recommendations</string>
     <string name="home_retry_ytm_a11y">Try reloading YouTube Music recommendations</string>
     <string name="home_ytm_loading_1">Loading YouTube Music recommendations…</string>

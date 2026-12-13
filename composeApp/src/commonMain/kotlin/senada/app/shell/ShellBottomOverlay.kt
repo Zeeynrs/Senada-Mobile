@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import senada.app.tabs.SearchFilter
+import senada.app.tabs.SearchFilterChips
 import senada.app.tabs.SearchTabState
 import senada.app.theme.SenadaLook
 import senada.playback.PlaybackController
@@ -208,7 +209,11 @@ internal fun BoxScope.ShellBottomOverlay(
             searchDock = searchDock,
             search = search,
             onRecordSearch = onRecordSearch,
-            floatingFilters = floatingFilters,
+            floatingFilters = floatingFilters ?: if (searchDock.filtersFloat) {
+            { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
+        } else {
+            null
+        },
         ) { compact ->
             ShellMiniPlayer(state, playback, navigator, flightState, nowPlayingPanel, dock.height, profilePage, compact)
         }
@@ -259,7 +264,11 @@ private fun ShellBottomOverlayContent(
                 modifier = fieldModifier,
             )
         },
-        floatingFilters = floatingFilters,
+        floatingFilters = floatingFilters ?: if (searchDock.filtersFloat) {
+            { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
+        } else {
+            null
+        },
     )
 }
 
