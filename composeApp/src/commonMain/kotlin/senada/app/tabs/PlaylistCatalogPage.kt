@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,9 +26,6 @@ import senada.app.BrowseLoadMoreButton
 import senada.app.BrowseMonoHeading
 import senada.app.BrowseNoticeCard
 import senada.app.BrowseRowSkeletonCard
-import senada.app.BrowseSectionHeader
-import senada.app.CollectionCover
-import senada.app.CollectionHeader
 import senada.app.CollectionKind
 import senada.app.CollectionMenuAction
 import senada.app.LibraryActions
@@ -37,12 +35,15 @@ import senada.app.UiText
 import senada.app.appPlural
 import senada.app.appString
 import senada.app.collectionMenuItems
+import senada.app.detail.CoverHero
+import senada.app.detail.CoverHeroModel
 import senada.app.minTouchTarget
 import senada.app.rememberCollectionDownloadController
 import senada.app.nowplaying.PlaySource
 import senada.app.shell.CatalogRoute
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
+import senada.app.withTypeLabel
 import senada.app.youTubePlaylistCollectionMeta
 import senada.catalog.PlaylistDetail
 import senada.catalog.PlaylistSummary
@@ -62,7 +63,6 @@ import senada.resources.catalog_playlist_saved_note
 import senada.resources.catalog_playlist_truncated
 import senada.resources.catalog_tracklist_heading
 import senada.resources.catalog_type_playlist
-import senada.resources.collection_mix_radio
 import senada.resources.search_empty_eyebrow
 import senada.resources.search_playlists_empty
 import senada.resources.search_playlists_heading
@@ -198,7 +198,6 @@ internal fun LazyListScope.playlistDetailScreen(
 ) {
     val detail = state.data
     val displayTitle = detail?.title?.takeIf { it.isNotBlank() } ?: route.label
-    val artworkUrl = detail?.artworkUrl ?: route.artworkUrl
     val tracks = detail?.tracks.orEmpty()
     val isMix = !isDailyMix && isYouTubeMixPlaylist(route.id)
     val source = PlaySource.Playlist.fromCatalog(route.id, displayTitle)
@@ -213,8 +212,18 @@ internal fun LazyListScope.playlistDetailScreen(
             totalTracksHint = tracks.size,
             downloads = actions.downloads,
         )
-        val meta = remember(detail, isMix, route.subtitle, language) {
-            youTubePlaylistCollectionMeta(detail, isMix = isMix, fallbackSubtitle = route.subtitle)
+        val typeLabel = if (!isDailyMix && !isMix) appString(Res.string.catalog_type_playlist) else null
+        val meta = remember(detail, isMix, route.subtitle, language, typeLabel) {
+            withTypeLabel(
+                youTubePlaylistCollectionMeta(
+                    detail = detail,
+                    isMix = isMix,
+                    fallbackSubtitle = route.subtitle,
+                    language = language,
+                    includeOwner = false,
+                ),
+                typeLabel,
+            )
         }
         val menuItems = remember(isDailyMix, isMix, saveStatus, tracks.isNotEmpty(), download?.summary, language) {
             collectionMenuItems(
@@ -225,11 +234,18 @@ internal fun LazyListScope.playlistDetailScreen(
                 download = download?.summary,
             )
         }
-        CollectionHeader(
-            title = displayTitle,
-            meta = meta,
-            cover = CollectionCover(artworkUrl = artworkUrl, fallbackIcon = SenadaIcons.Library),
-            menuItems = menuItems,
+        CoverHero(
+            model = CoverHeroModel(
+                title = displayTitle,
+                nameLine = detail?.owner?.takeIf { it.isNotBlank() },
+                detail = meta,
+                artworkUrl = detail?.artworkUrl,
+                placeholderUrl = route.artworkUrl,
+                fallbackIcon = SenadaIcons.Library,
+                menuItems = menuItems,
+                canPlay = tracks.isNotEmpty(),
+                isPlaying = isPlaying,
+            ),
             onMenuAction = { action ->
                 when (action) {
                     CollectionMenuAction.EnqueueAll -> actions.enqueueAll(tracks)
@@ -237,79 +253,21 @@ internal fun LazyListScope.playlistDetailScreen(
                     else -> Unit
                 }
             },
-            canPlay = tracks.isNotEmpty(),
             onPlay = { actions.togglePlaylistPlayback(playlistKey) { actions.playAll(tracks, source, resetShuffle = true) } },
             onShuffle = { actions.playShuffled(tracks, source) },
-            backLabel = previousLabel,
             onBack = onBack,
-            eyebrow = if (isDailyMix) null
-                else appString(if (isMix) Res.string.collection_mix_radio else Res.string.catalog_type_playlist),
-            isPlaying = isPlaying,
             download = download,
-            footer = {
-                if (isMix) {
-                    Text(
-                        appString(Res.string.catalog_mix_save_disabled),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                } else {
-                    when (saveStatus) {
-                        is PlaylistSaveStatus.Saved -> {
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                AdaptiveRow(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                                    minPrimaryWidth = 160.dp,
-                                    primary = {
-                                        val countText = appPlural(
-                                            Res.plurals.song_count,
-                                            saveStatus.playlist.trackCount,
-                                            saveStatus.playlist.trackCount,
-                                        )
-                                        Text(
-                                            appString(Res.string.catalog_playlist_saved_note, saveStatus.playlist.name, countText),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                        )
-                                    },
-                                    trailing = {
-                                        TextButton(
-                                            onClick = { onOpenSavedPlaylist(saveStatus.playlist.id) },
-                                            modifier = Modifier.minTouchTarget(),
-                                        ) {
-                                            Text(appString(Res.string.catalog_open_in_library))
-                                        }
-                                    },
-                                )
-                            }
-                        }
-                        is PlaylistSaveStatus.Failed -> {
-                            Text(
-                                saveStatus.message(language),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
-                        }
-                        PlaylistSaveStatus.Saving, null -> Unit
-                    }
-                }
-                if (detail?.truncated == true && tracks.isNotEmpty()) {
-                    val countText = appPlural(Res.plurals.song_count, tracks.size, tracks.size)
-                    Text(
-                        appString(Res.string.catalog_playlist_truncated, countText),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-        )
+            backLabel = previousLabel,
+        ) {
+            PlaylistHeroNotes(
+                isMix = isMix,
+                saveStatus = saveStatus,
+                language = language,
+                truncated = detail?.truncated == true && tracks.isNotEmpty(),
+                trackCount = tracks.size,
+                onOpenSavedPlaylist = onOpenSavedPlaylist,
+            )
+        }
     }
 
     if (state.loading && detail == null) {
@@ -324,13 +282,6 @@ internal fun LazyListScope.playlistDetailScreen(
         }
     }
     if (tracks.isNotEmpty()) {
-        item(key = "playlist-tracks-heading-${route.id}") {
-            BrowseSectionHeader(
-                title = appString(Res.string.catalog_tracklist_heading),
-                monoLabel = appPlural(Res.plurals.song_count, tracks.size, tracks.size),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
         itemsIndexed(tracks, key = { index, track -> "playlist-track-${route.id}-$index-${track.id}" }) { index, track ->
             CatalogTrackRow(
                 track = track,
@@ -349,5 +300,75 @@ internal fun LazyListScope.playlistDetailScreen(
                 message = appString(Res.string.catalog_playlist_empty),
             )
         }
+    }
+}
+
+@Composable
+private fun PlaylistHeroNotes(
+    isMix: Boolean,
+    saveStatus: PlaylistSaveStatus?,
+    language: AppLanguage,
+    truncated: Boolean,
+    trackCount: Int,
+    onOpenSavedPlaylist: (String) -> Unit,
+) {
+    if (isMix) {
+        Text(
+            appString(Res.string.catalog_mix_save_disabled),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    } else {
+        when (saveStatus) {
+            is PlaylistSaveStatus.Saved -> PlaylistSavedNoticeCard(saveStatus, onOpenSavedPlaylist)
+            is PlaylistSaveStatus.Failed -> Text(
+                saveStatus.message(language),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            PlaylistSaveStatus.Saving, null -> Unit
+        }
+    }
+    if (truncated) {
+        val countText = appPlural(Res.plurals.song_count, trackCount, trackCount)
+        Text(
+            appString(Res.string.catalog_playlist_truncated, countText),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PlaylistSavedNoticeCard(
+    saveStatus: PlaylistSaveStatus.Saved,
+    onOpenSavedPlaylist: (String) -> Unit,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        AdaptiveRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            minPrimaryWidth = 160.dp,
+            primary = {
+                val countText = appPlural(Res.plurals.song_count, saveStatus.playlist.trackCount, saveStatus.playlist.trackCount)
+                Text(
+                    appString(Res.string.catalog_playlist_saved_note, saveStatus.playlist.name, countText),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            },
+            trailing = {
+                TextButton(
+                    onClick = { onOpenSavedPlaylist(saveStatus.playlist.id) },
+                    modifier = Modifier.minTouchTarget(),
+                ) { Text(appString(Res.string.catalog_open_in_library)) }
+            },
+        )
     }
 }
