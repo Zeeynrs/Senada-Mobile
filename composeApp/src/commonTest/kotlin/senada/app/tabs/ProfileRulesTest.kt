@@ -161,6 +161,20 @@ class ProfileRulesTest {
         )
     }
 
+    @Test
+    fun profileAccentFetchIsSkippedWhenDataSaverOn() {
+        assertFalse(shouldFetchProfileAccent("https://img/a.jpg", alreadyCached = false, saveData = true))
+        assertFalse(shouldFetchProfileAccent("https://img/a.jpg", alreadyCached = true, saveData = true))
+    }
+
+    @Test
+    fun profileAccentFetchRunsOnlyForUncachedNonBlankUrlWhenDataSaverOff() {
+        assertTrue(shouldFetchProfileAccent("https://img/a.jpg", alreadyCached = false, saveData = false))
+        assertFalse(shouldFetchProfileAccent("https://img/a.jpg", alreadyCached = true, saveData = false))
+        assertFalse(shouldFetchProfileAccent(null, alreadyCached = false, saveData = false))
+        assertFalse(shouldFetchProfileAccent("   ", alreadyCached = false, saveData = false))
+    }
+
     private fun sampleTrack(id: String, title: String, artist: String) = Track(
         id = id,
         title = title,
