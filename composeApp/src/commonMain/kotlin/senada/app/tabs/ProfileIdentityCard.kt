@@ -335,6 +335,14 @@ private fun ProfileCardMetrics(summary: ListeningSummary?, period: ListenPeriod)
 private fun ProfileBigDuration(hours: Long, minutes: Long) {
     val hourUnit = appString(Res.string.profile_unit_hour_short)
     val minuteUnit = appString(Res.string.profile_unit_minute_short)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+        ProfileDurationPart(hours, hourUnit)
+        ProfileDurationPart(minutes, minuteUnit)
+    }
+}
+
+@Composable
+private fun ProfileDurationPart(value: Long, unit: String) {
     val unitStyle = SpanStyle(
         color = Color.White.copy(alpha = 0.60f),
         fontSize = 15.sp,
@@ -343,10 +351,8 @@ private fun ProfileBigDuration(hours: Long, minutes: Long) {
     )
     Text(
         text = buildAnnotatedString {
-            append(hours.toString())
-            withStyle(unitStyle) { append(" $hourUnit  ") }
-            append(minutes.toString())
-            withStyle(unitStyle) { append(" $minuteUnit") }
+            append(value.toString())
+            withStyle(unitStyle) { append("\u2009$unit") }
         },
         style = MaterialTheme.typography.displayMedium.copy(
             fontSize = 40.sp,

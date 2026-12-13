@@ -184,4 +184,22 @@ class ArtistMatcherTest {
         assertEquals("UC_tulus", navigator.currentCatalogRoute?.id)
         assertNull(controller.message)
     }
+
+    @Test
+    fun knownArtistKeepsCachedArtworkAfterChannelIdIsRecorded() = runTest {
+        val index = ArtistIdIndex()
+        val browser = FakeBrowser {
+            ArtistPage(listOf(ArtistSummary("UC_denny", "Denny Caknan", artworkUrl = "https://img/denny.jpg")))
+        }
+        val resolver = ArtistResolver(browser, index)
+        val track = Track("yt:track:1", "Negoro Angin", listOf("Denny Caknan"), source = YOUTUBE_MUSIC_SOURCE)
+
+        val resolved = resolver.resolve(track, "Denny Caknan") as ArtistResolveResult.Found
+        assertEquals("https://img/denny.jpg", resolved.artworkUrl)
+
+        index.record(track.id, "Denny Caknan", "UC_denny")
+        val known = resolver.knownArtist(track, "Denny Caknan")
+        assertEquals("UC_denny", known?.id)
+        assertEquals("https://img/denny.jpg", known?.artworkUrl)
+    }
 }

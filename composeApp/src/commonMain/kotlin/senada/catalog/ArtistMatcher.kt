@@ -156,7 +156,8 @@ internal class ArtistResolver(
         val norm = normalizeArtistName(cleaned)
         if (norm.isEmpty()) return null
         knownIds.channelIdFor(track.id, cleaned)?.let { channelId ->
-            return ArtistResolveResult.Found(id = channelId, name = cleaned)
+            val cached = byNormalizedName[norm]
+            return ArtistResolveResult.Found(id = channelId, name = cleaned, artworkUrl = cached?.artworkUrl)
         }
         byNormalizedName[norm]?.let { cached ->
             return ArtistResolveResult.Found(id = cached.id, name = cached.name, artworkUrl = cached.artworkUrl)

@@ -174,7 +174,7 @@ private fun ProfileTrackRecord(
             text = "$rank · ${track.title}",
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 11.sp,
-                lineHeight = 14.sp,
+                lineHeight = 15.sp,
                 fontWeight = FontWeight.ExtraBold,
             ),
             color = MaterialTheme.colorScheme.onSurface,

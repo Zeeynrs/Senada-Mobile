@@ -133,8 +133,8 @@ internal fun ProfileTab(
     updateBadge: String? = null,
 ) {
     val profile by controller.state.collectAsState()
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var scrollToSettings by remember { mutableIntStateOf(0) }
     val focus = LocalFocusManager.current
