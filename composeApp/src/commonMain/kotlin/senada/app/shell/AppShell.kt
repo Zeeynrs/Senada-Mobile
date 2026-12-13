@@ -89,6 +89,8 @@ import senada.app.profilePhotoModel
 import senada.app.userProfileStore
 import senada.app.nowplaying.NowPlayingScreen
 import senada.app.detail.DetailPagePadding
+import senada.app.detail.HeroBleedPadding
+import senada.app.detail.rememberHeroSafeHorizontal
 import senada.app.glass.LocalLiquidState
 import senada.app.nowplaying.PlayerBackdropBitmaps
 import senada.app.nowplaying.PlaySourceState
@@ -421,6 +423,7 @@ internal fun AppShell(
         }
     }
     val detailKind = detailPageKind(navigator.destination, currentCatalogRoute, openedPlaylistId, librarySection, openedPlaylist != null)
+    val detailSafeHorizontal = if (detailKind != DetailPageKind.None) rememberHeroSafeHorizontal() else HeroBleedPadding(0.dp, 0.dp)
     val horizontalPadding = when {
         homePage -> 0.dp
         profileRoute == ProfileRoute.AudioLab -> 12.dp
@@ -511,15 +514,15 @@ internal fun AppShell(
                     .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
                     .then(
                         when {
-                            homePage -> Modifier
-                            detailKind.edgeToEdge -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            homePage || detailKind.edgeToEdge -> Modifier
+                            detailKind == DetailPageKind.Favorites -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                             else -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                         },
                     )
                     .windowInsetsPadding(imeInsets),
                 contentPadding = PaddingValues(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
+                    start = horizontalPadding + detailSafeHorizontal.start,
+                    end = horizontalPadding + detailSafeHorizontal.end,
                     top = when {
                         homePage || detailKind.edgeToEdge -> 0.dp
                         profilePage -> ((if (profileDetail) 52.dp else 56.dp) - safeTop).coerceAtLeast(0.dp)
