@@ -61,4 +61,18 @@ class LensGeometryTest {
         assertEquals(253f, dragLensCenter(400.dp, 3.dp, 100.dp, 3).value, 0.0001f)
         assertEquals(170f, dragLensCenter(170.dp, 3.dp, 100.dp, 3).value, 0.0001f)
     }
+
+    @Test
+    fun restingLensFitsInsideTheBar() {
+        val size = restingLensSize(tabWidth = 100.dp, barHeight = 56.dp)
+        assertEquals(90f, size.width.value, 0.0001f)
+        assertEquals(46f, size.height.value, 0.0001f)
+    }
+
+    @Test
+    fun restingLensNeverGoesNegative() {
+        val size = restingLensSize(tabWidth = 6.dp, barHeight = 8.dp)
+        assertEquals(0f, size.width.value, 0.0001f)
+        assertEquals(0f, size.height.value, 0.0001f)
+    }
 }

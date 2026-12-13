@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -226,12 +225,9 @@ internal fun BoxScope.ShellBottomOverlay(
     playback: PlaybackController,
     navigator: AppNavigator,
     flightState: NowPlayingTargetState,
-    homePage: Boolean,
-    hasLanjutkanResume: () -> Boolean,
     imeVisible: Boolean,
     profilePage: Boolean,
     profileDetail: Boolean,
-    listState: LazyListState,
     dock: ShellDockConfig,
     nowPlayingPanel: NowPlayingPanelState,
     look: SenadaLook,
@@ -240,7 +236,8 @@ internal fun BoxScope.ShellBottomOverlay(
     onRecordSearch: () -> Unit,
     floatingFilters: (@Composable () -> Unit)? = null,
 ) {
-    val miniPlayerVisible = rememberMiniPlayerShown(showsMiniPlayer(state), homePage, hasLanjutkanResume, listState)
+    // The mini player shows whenever something can play, at the top of Home too.
+    val miniPlayerVisible = showsMiniPlayer(state)
     val overlay = bottomOverlayVisibility(imeVisible, profileDetail, miniPlayerVisible, searchDock.searchMode)
     val bottomInsets = bottomOverlayInsets(searchDock.searchMode, overlay.visible, dock.bottomInset)
     AnimatedVisibility(
