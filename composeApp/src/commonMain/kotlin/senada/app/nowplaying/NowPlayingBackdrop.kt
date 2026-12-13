@@ -453,10 +453,11 @@ internal fun rememberPlayerBackdrop(
 
 @Composable
 internal fun NowPlayingBackdrop(backdrop: PlayerBackdrop, source: Modifier) {
+    // The liquid source already records the backdrop into its own graphics layer.
+    val backdropLayer = if (source == Modifier) Modifier.graphicsLayer() else source
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer()
-            .then(source)
+            .then(backdropLayer)
             .then(remember(backdrop) { backdrop.backgroundModifier() }),
     )
 }
