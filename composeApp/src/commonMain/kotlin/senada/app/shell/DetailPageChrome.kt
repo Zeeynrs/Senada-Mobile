@@ -109,13 +109,15 @@ internal fun detailPageKind(
     catalogRoute: CatalogRoute?,
     openedPlaylistId: String?,
     librarySection: LibraryFilter,
+    playlistLoaded: Boolean = true,
 ): DetailPageKind = when {
     catalogRoute is CatalogRoute.Artist ||
         catalogRoute is CatalogRoute.Album ||
         catalogRoute is CatalogRoute.Playlist ||
         catalogRoute is CatalogRoute.DailyMix -> DetailPageKind.Catalog
     catalogRoute != null -> DetailPageKind.None
-    destination == AppDestination.Library && openedPlaylistId != null -> DetailPageKind.LibraryPlaylist
+    destination == AppDestination.Library && openedPlaylistId != null && playlistLoaded -> DetailPageKind.LibraryPlaylist
+    destination == AppDestination.Library && openedPlaylistId != null -> DetailPageKind.None
     destination == AppDestination.Library && librarySection == LibraryFilter.Favorites -> DetailPageKind.Favorites
     else -> DetailPageKind.None
 }
@@ -126,6 +128,10 @@ internal val DetailPageKind.edgeToEdge: Boolean
 @Stable
 internal class DetailHeroAnchor {
     var titleBottomPx by mutableIntStateOf(0)
+
+    fun reset() {
+        titleBottomPx = 0
+    }
 }
 
 internal val LocalDetailHeroAnchor = staticCompositionLocalOf<DetailHeroAnchor?> { null }

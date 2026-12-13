@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ internal fun ArtistHero(
     val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     val anchor = LocalDetailHeroAnchor.current
     val tracker = remember { HeroTitleTracker() }
+    DisposableEffect(anchor) { onDispose { anchor?.reset() } }
 
     Column(
         modifier = Modifier
