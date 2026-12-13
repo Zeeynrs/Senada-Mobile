@@ -202,4 +202,23 @@ class ArtistMatcherTest {
         assertEquals("UC_denny", known?.id)
         assertEquals("https://img/denny.jpg", known?.artworkUrl)
     }
+
+    @Test
+    fun knownArtistDoesNotAttachCachedArtworkWhenChannelIdDiffers() = runTest {
+        val index = ArtistIdIndex()
+        val browser = FakeBrowser {
+            ArtistPage(listOf(ArtistSummary("UC_cached", "Nova", artworkUrl = "https://img/cached.jpg")))
+        }
+        val resolver = ArtistResolver(browser, index)
+        val firstTrack = Track("yt:track:1", "First", listOf("Nova"), source = YOUTUBE_MUSIC_SOURCE)
+        val otherTrack = Track("yt:track:2", "Second", listOf("Nova"), source = YOUTUBE_MUSIC_SOURCE)
+
+        val resolved = resolver.resolve(firstTrack, "Nova") as ArtistResolveResult.Found
+        assertEquals("https://img/cached.jpg", resolved.artworkUrl)
+
+        index.record(otherTrack.id, "Nova", "UC_different")
+        val known = resolver.knownArtist(otherTrack, "Nova")
+        assertEquals("UC_different", known?.id)
+        assertNull(known?.artworkUrl)
+    }
 }
