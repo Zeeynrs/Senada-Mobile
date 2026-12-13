@@ -506,14 +506,17 @@ private fun PlayerTrack(
                     )
                 }
             }
-            val favorite = track != null && track.id in library.favoriteIds
-            NowPlayingGlassIcon(
-                if (favorite) NowPlayingIcons.HeartFilled else NowPlayingIcons.Heart,
-                appString(if (favorite) Res.string.player_unlike else Res.string.player_like),
-                36.dp * scale, scale, enabled = track != null,
-                tint = if (favorite) SenadaPalette.Favorite else PlayerWhite,
-            ) { if (track != null) actions.toggleFavorite(track) }
-            PlayerTrackMenu(track, library, actions, state, playback, outroKeep, trimLongOutros, onOpenAudioLab, scale)
+            // Keep these small controls solid to reduce refraction work during the panel animation.
+            CompositionLocalProvider(LocalLiquidState provides null) {
+                val favorite = track != null && track.id in library.favoriteIds
+                NowPlayingGlassIcon(
+                    if (favorite) NowPlayingIcons.HeartFilled else NowPlayingIcons.Heart,
+                    appString(if (favorite) Res.string.player_unlike else Res.string.player_like),
+                    36.dp * scale, scale, enabled = track != null,
+                    tint = if (favorite) SenadaPalette.Favorite else PlayerWhite,
+                ) { if (track != null) actions.toggleFavorite(track) }
+                PlayerTrackMenu(track, library, actions, state, playback, outroKeep, trimLongOutros, onOpenAudioLab, scale)
+            }
         }
         if (state.audio.status == SampleAudioStatus.Failed && status != null) {
             Text(status, color = PlayerWhite, fontSize = playerSp(13, scale))
