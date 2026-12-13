@@ -28,7 +28,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -158,9 +160,11 @@ internal data class LibraryState(
 }
 
 /** Pilihan sampul 56 dp untuk satu baris playlist di daftar. */
+@Immutable
 internal sealed interface PlaylistCover {
     data object Placeholder : PlaylistCover
     data class Single(val artworkUrl: String) : PlaylistCover
+    @Immutable
     data class Mosaic(val artworkUrls: List<String>) : PlaylistCover
 }
 
@@ -184,6 +188,7 @@ internal fun selectPlaylistCover(artworkUrls: List<String?>): PlaylistCover {
 }
 
 /** Perintah library dan antrean dari layar. Penulisan database berjalan di latar dan tidak menahan UI. */
+@Stable
 internal class LibraryActions(
     private val library: LibraryRepository,
     private val playback: PlaybackController,
