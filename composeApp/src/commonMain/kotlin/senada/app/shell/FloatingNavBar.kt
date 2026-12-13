@@ -25,8 +25,8 @@ import senada.resources.Res
 import senada.resources.profile_back_to
 
 private val PrimaryTabs = listOf(AppDestination.Home, AppDestination.Library, AppDestination.Profile)
-private val DockIconSize = 27.dp
-private val DockAvatarSize = 29.dp
+private val DockIconSize = 31.dp
+private val DockAvatarSize = 33.dp
 
 @Composable
 internal fun FloatingNavBar(
