@@ -450,4 +450,52 @@ class CollectionHeaderTest {
         assertTrue(contrastRatio(scheme.surfaceContainer, scheme.onSurface) >= 4.5f, "Card title")
         assertTrue(contrastRatio(scheme.surfaceContainer, scheme.onSurfaceVariant) >= 4.5f, "Card subtitle")
     }
+
+    @Test
+    fun heroMetaCanDropTheNameShownAbove() {
+        val album = AlbumDetail(
+            id = "a",
+            title = "T",
+            artists = listOf("Nadira"),
+            year = "2025",
+            tracks = listOf(track("1", 200_000)),
+        )
+        val withArtist = albumCollectionMeta(album, null, AppLanguage.Indonesian)!!
+        val without = albumCollectionMeta(album, null, AppLanguage.Indonesian, includeArtists = false)!!
+        assertTrue("Nadira" in withArtist.display)
+        assertFalse("Nadira" in without.display)
+        assertFalse("Nadira" in without.spoken)
+        assertTrue("2025" in without.display)
+
+        val playlist = PlaylistDetail(
+            id = "p",
+            title = "P",
+            owner = "Rani",
+            tracks = listOf(track("1", 200_000)),
+        )
+        val withoutOwner = youTubePlaylistCollectionMeta(
+            playlist,
+            isMix = false,
+            fallbackSubtitle = null,
+            language = AppLanguage.Indonesian,
+            includeOwner = false,
+        )!!
+        assertFalse("Rani" in withoutOwner.display)
+        assertFalse("Rani" in withoutOwner.spoken)
+    }
+
+    @Test
+    fun typeLabelIsPrependedOnce() {
+        val meta = CollectionMeta(display = "3 lagu · 9 mnt", spoken = "3 lagu, 9 menit")
+        assertEquals(
+            CollectionMeta("Playlist · 3 lagu · 9 mnt", "Playlist, 3 lagu, 9 menit"),
+            withTypeLabel(meta, "Playlist"),
+        )
+        val already = CollectionMeta(display = "Album · 2025", spoken = "Album, 2025")
+        assertEquals(already, withTypeLabel(already, "Album"))
+        assertEquals(meta, withTypeLabel(meta, null))
+        assertEquals(meta, withTypeLabel(meta, " "))
+        assertEquals(CollectionMeta("Favorit", "Favorit"), withTypeLabel(null, "Favorit"))
+        assertNull(withTypeLabel(null, null))
+    }
 }

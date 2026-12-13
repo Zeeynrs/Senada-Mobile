@@ -387,11 +387,12 @@ internal fun albumCollectionMeta(
     detail: AlbumDetail?,
     fallbackSubtitle: String?,
     language: AppLanguage = AppStrings.currentLanguage,
+    includeArtists: Boolean = true,
 ): CollectionMeta? {
     if (detail == null) return fallbackMeta(fallbackSubtitle)
     val prefix = listOfNotNull(
         detail.typeLabel?.takeIf { it.isNotBlank() } ?: AppStrings.get(Res.string.catalog_type_album, language),
-        detail.artists.filter { it.isNotBlank() }.joinToString().takeIf { it.isNotEmpty() },
+        detail.artists.filter { it.isNotBlank() }.joinToString().takeIf { includeArtists && it.isNotEmpty() },
         detail.year?.takeIf { it.isNotBlank() },
     )
     if (detail.tracks.isNotEmpty()) {
@@ -412,11 +413,12 @@ internal fun youTubePlaylistCollectionMeta(
     isMix: Boolean,
     fallbackSubtitle: String?,
     language: AppLanguage = AppStrings.currentLanguage,
+    includeOwner: Boolean = true,
 ): CollectionMeta? {
     if (detail == null) return fallbackMeta(fallbackSubtitle)
     val prefix = listOfNotNull(
         AppStrings.get(Res.string.collection_mix_radio, language).takeIf { isMix },
-        detail.owner?.takeIf { it.isNotBlank() },
+        detail.owner?.takeIf { includeOwner && it.isNotBlank() },
     )
     if (!detail.truncated) {
         return collectionMeta(
@@ -441,6 +443,20 @@ internal fun youTubePlaylistCollectionMeta(
     return prefix.takeIf { it.isNotEmpty() }?.let {
         CollectionMeta(display = it.joinToString(" · "), spoken = it.joinToString(", "))
     }
+}
+
+internal fun withTypeLabel(meta: CollectionMeta?, label: String?): CollectionMeta? {
+    val cleanLabel = label?.trim()?.takeIf { it.isNotEmpty() } ?: return meta
+    if (meta == null || meta.display.isBlank()) {
+        return CollectionMeta(display = cleanLabel, spoken = cleanLabel)
+    }
+    val alreadyPrefixed = meta.display.startsWith(cleanLabel, ignoreCase = true) &&
+        (meta.display.length == cleanLabel.length || !meta.display[cleanLabel.length].isLetterOrDigit())
+    if (alreadyPrefixed) return meta
+    return CollectionMeta(
+        display = "$cleanLabel · ${meta.display}",
+        spoken = "$cleanLabel, ${meta.spoken}",
+    )
 }
 
 private fun fallbackMeta(subtitle: String?): CollectionMeta? {
