@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +56,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import senada.app.detail.CoverHero
+import senada.app.detail.CoverHeroModel
 import senada.app.nowplaying.PlaySource
 import senada.app.nowplaying.PlaySourceState
 import senada.app.shell.SenadaIcons
@@ -598,8 +599,6 @@ internal fun LazyListScope.favoritesTab(
 ) {
     val favorites = library.favorites
     item(key = "favorites-header") {
-        val accent = SenadaPalette.Favorite
-        val containerColor = accent.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
         val totalDurationMs = library.favoriteDurationMs
             ?: sumKnownDurationMs(favorites).takeIf { favorites.size == library.favoriteTotal }
         val language = LocalAppLanguage.current
@@ -611,10 +610,13 @@ internal fun LazyListScope.favoritesTab(
             totalTracksHint = library.favoriteTotal,
             downloads = actions.downloads,
         )
-        val meta = favoritesCollectionMeta(
-            trackCount = library.favoriteTotal,
-            totalDurationMs = totalDurationMs,
-            language = language,
+        val meta = withTypeLabel(
+            favoritesCollectionMeta(
+                trackCount = library.favoriteTotal,
+                totalDurationMs = totalDurationMs,
+                language = language,
+            ),
+            appString(Res.string.library_favorites_eyebrow),
         )
         val menuItems = remember(library.favoriteTotal, download?.summary, language) {
             collectionMenuItems(
@@ -624,22 +626,22 @@ internal fun LazyListScope.favoritesTab(
                 download = download?.summary,
             )
         }
-        CollectionHeader(
-            title = appString(Res.string.library_shortcut_favorites),
-            meta = meta,
-            cover = CollectionCover(
+        CoverHero(
+            model = CoverHeroModel(
+                title = appString(Res.string.library_shortcut_favorites),
+                detail = meta,
+                artworkUrl = null,
                 fallbackIcon = SenadaIcons.HeartFilled,
-                containerColor = containerColor,
-                iconColor = accessibleAccent(accent, containerColor),
+                favoritesTint = SenadaPalette.Favorite,
+                menuItems = menuItems,
+                canPlay = library.favoriteTotal > 0,
             ),
-            menuItems = menuItems,
             onMenuAction = { action ->
                 if (action == CollectionMenuAction.EnqueueAll) actions.enqueueAllFavorites()
             },
-            canPlay = library.favoriteTotal > 0,
             onPlay = { actions.playAllFavorites() },
             onShuffle = { actions.shuffleFavorites() },
-            eyebrow = appString(Res.string.library_favorites_eyebrow),
+            onBack = null,
             download = download,
         )
     }
@@ -1061,20 +1063,24 @@ private fun PlaylistHeader(
     val coverArtwork = playlist.entries.firstOrNull()?.track?.artworkUrl?.takeIf { it.isNotBlank() }
     val playlistKey = PlaySource.Playlist.fromLibrary(playlist.id, playlist.name).key
     val isPlaying by remember(actions, playlistKey) { actions.playlistPlaying(playlistKey) }.collectAsState(false)
-    CollectionHeader(
-        title = playlist.name,
-        meta = playlistCollectionMeta(
+    val meta = withTypeLabel(
+        playlistCollectionMeta(
             trackCount = playlist.entryCount,
             totalDurationMs = playlist.totalDurationMs,
             language = language,
         ),
-        cover = CollectionCover(
+        appString(Res.string.catalog_type_playlist),
+    )
+    CoverHero(
+        model = CoverHeroModel(
+            title = playlist.name,
+            detail = meta,
             artworkUrl = coverArtwork,
             fallbackIcon = SenadaIcons.Library,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            menuItems = menuItems,
+            canPlay = playlist.entryCount > 0,
+            isPlaying = isPlaying,
         ),
-        menuItems = menuItems,
         onMenuAction = { action ->
             when (action) {
                 CollectionMenuAction.RenamePlaylist -> renaming = true
@@ -1082,27 +1088,23 @@ private fun PlaylistHeader(
                 else -> Unit
             }
         },
-        canPlay = playlist.entryCount > 0,
         onPlay = { actions.togglePlaylistPlayback(playlistKey) { actions.playAllOf(playlist.id) } },
         onShuffle = { actions.shufflePlaylist(playlist.id) },
-        backLabel = appString(Res.string.playlist_back_all),
         onBack = onClose,
-        chips = {
-            SenadaFilterPill(
-                label = appString(Res.string.playlist_reorder_button),
-                selected = reordering,
-                enabled = playlist.entryCount > 1,
-                role = Role.Button,
-                stateLabel = appString(
-                    if (reordering) Res.string.playlist_reorder_active else Res.string.playlist_reorder_inactive,
-                ),
-                onClick = onToggleReorder,
-            )
-        },
-        eyebrow = appString(Res.string.catalog_type_playlist),
-        isPlaying = isPlaying,
         download = download,
-    )
+        backLabel = appString(Res.string.playlist_back_all),
+    ) {
+        SenadaFilterPill(
+            label = appString(Res.string.playlist_reorder_button),
+            selected = reordering,
+            enabled = playlist.entryCount > 1,
+            role = Role.Button,
+            stateLabel = appString(
+                if (reordering) Res.string.playlist_reorder_active else Res.string.playlist_reorder_inactive,
+            ),
+            onClick = onToggleReorder,
+        )
+    }
     if (renaming) {
         RenamePlaylistDialog(
             currentName = playlist.name,
