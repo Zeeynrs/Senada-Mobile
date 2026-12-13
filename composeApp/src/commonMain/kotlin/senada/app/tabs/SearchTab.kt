@@ -260,14 +260,25 @@ internal fun LazyListScope.searchTab(
     moodsExpanded: Boolean = false,
     onToggleMoods: () -> Unit = {},
 ) {
-    when (searchContent(tab.query, focused, searchHistory.isNotEmpty())) {
+    when (searchContent(tab.query, focused, searchHistory.isNotEmpty(), tab.filter)) {
         SearchContent.Browse -> searchBrowseItems(
             tab, discover, moods, moodsExpanded, onToggleMoods, filtersFloat,
             library, actions, onRefreshDiscover, onOpenArtist, onOpenAlbum, onOpenMood,
         )
         SearchContent.History -> {
             searchTitleItem()
+            if (!filtersFloat) searchFiltersItem(tab)
             searchHistoryItems(searchHistory, onPick = { tab.query = it }, onRemove = onRemoveSearch, onClear = onClearSearches)
+        }
+        SearchContent.LyricsPrompt -> {
+            searchTitleItem()
+            if (!filtersFloat) searchFiltersItem(tab)
+            item(key = "lyric-search-prompt") {
+                BrowseNoticeCard(
+                    eyebrow = appString(Res.string.search_filter_lyrics),
+                    message = appString(Res.string.search_lyrics_prompt),
+                )
+            }
         }
         SearchContent.Results -> {
             if (!filtersFloat) searchFiltersItem(tab)
@@ -309,15 +320,6 @@ private fun LazyListScope.searchBrowseItems(
 ) {
     searchTitleItem()
     if (!filtersFloat) searchFiltersItem(tab)
-    if (tab.filter == SearchFilter.Lyrics) {
-        item(key = "lyric-search-prompt") {
-            BrowseNoticeCard(
-                eyebrow = appString(Res.string.search_filter_lyrics),
-                message = appString(Res.string.search_lyrics_prompt),
-            )
-        }
-        return
-    }
     discoverSection(discover, library, actions, onRefreshDiscover, onOpenArtist, onOpenAlbum)
     if (moods.isNotEmpty()) {
         item(key = "search-moods-title") { ShelfTitle(title = appString(Res.string.home_moods_title)) }
