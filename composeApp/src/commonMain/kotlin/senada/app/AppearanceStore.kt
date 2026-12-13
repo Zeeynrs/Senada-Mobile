@@ -12,6 +12,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import senada.app.tabs.parseListenPeriod
+import senada.library.ListenPeriod
 import senada.lyrics.LyricsAppearance
 import senada.lyrics.lyricsAppearanceFromJson
 import senada.lyrics.toJson
@@ -77,6 +79,7 @@ internal data class Appearance(
     val lyricsAppearance: LyricsAppearance = LyricsAppearance(),
     val fullViewTheme: FullViewTheme = FullViewTheme.Standard,
     val language: AppLanguage = AppLanguage.English,
+    val listenPeriod: ListenPeriod = ListenPeriod.Month,
 )
 
 /** Simpan pengaturan aplikasi bersama dalam satu nilai berversi. */
@@ -111,6 +114,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
             lyricsAppearance = lyricsAppearanceFromJson(value["lyricsAppearance"]),
             fullViewTheme = FullViewTheme.entries.firstOrNull { it.key == fullViewKey } ?: FullViewTheme.Standard,
             language = AppLanguage.fromTag(value.optionalString("language")),
+            listenPeriod = parseListenPeriod(value.optionalString("listenPeriod")),
         )
     }
 
@@ -128,6 +132,7 @@ internal class AppearanceStore(private val read: () -> String?, private val writ
         put("lyricsAppearance", settings.lyricsAppearance.toJson())
         put("fullViewTheme", settings.fullViewTheme.key)
         put("language", settings.language.tag)
+        put("listenPeriod", settings.listenPeriod.name)
     }.toString())
 }
 

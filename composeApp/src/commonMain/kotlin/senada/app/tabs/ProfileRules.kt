@@ -1,0 +1,26 @@
+package senada.app.tabs
+
+import senada.library.ListenPeriod
+import senada.library.ListeningArtist
+import senada.library.ListeningSummary
+import senada.library.ListeningTrack
+
+internal const val PROFILE_TOP_TRACKS = 5
+internal const val PROFILE_TOP_ARTISTS = 8
+
+internal fun profileTopTracks(summary: ListeningSummary?): List<ListeningTrack> =
+    summary?.topTracks?.take(PROFILE_TOP_TRACKS).orEmpty()
+
+internal fun profileTopArtists(summary: ListeningSummary?): List<ListeningArtist> =
+    summary?.topArtists?.take(PROFILE_TOP_ARTISTS).orEmpty()
+
+internal fun profileCardEmpty(summary: ListeningSummary?): Boolean =
+    summary != null && summary.listenedMs == 0L && summary.plays == 0
+
+internal fun hoursAndMinutes(listenedMs: Long): Pair<Long, Long> {
+    val totalMinutes = listenedMs.coerceAtLeast(0L) / 60_000L
+    return (totalMinutes / 60L) to (totalMinutes % 60L)
+}
+
+internal fun parseListenPeriod(name: String?): ListenPeriod =
+    ListenPeriod.entries.firstOrNull { it.name == name } ?: ListenPeriod.Month
