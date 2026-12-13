@@ -68,6 +68,7 @@ private fun Modifier.liquidPanel(state: LiquidState, panelShape: Shape, kind: Gl
         curve = values.curve
         dispersion = values.dispersion
         edge = values.edge
+        saturation = GlassStyle.backdropSaturation
         tint = panelTint
         frost = GlassStyle.frost
     }

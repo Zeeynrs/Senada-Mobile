@@ -29,8 +29,11 @@ internal const val LiquidShader = """
   const float MAGNIFY = 0.05;
   const float SLOPE_CAP = 3.2;
   const float GRAD_STEP = 0.75;
-  const float RIM_WIDTH = 3.5;
-  const float BEVEL_GLOW = 0.12;
+  const float RIM_WIDTH = 1.5;
+  const float IOR = 1.5;
+  const float THICKNESS = 2.0;
+  const float SPECULAR = 0.55;
+  const float OUTLINE = 0.35;
 
   // cornerRadii: x = bottom right, y = top right, z = bottom left, w = top left.
   float computeSdf(float2 p, float2 b, float4 r) {
@@ -44,6 +47,17 @@ internal const val LiquidShader = """
     float lum = dot(color, half3(0.2126, 0.7152, 0.0722));
     color = saturate(mix(half3(lum), color, saturation));
     return saturate((color - 0.5) * contrast + 0.5);
+  }
+
+  // Convex squircle bezel (kube.io): height 0 at the rim, 1 where the flat top starts.
+  float squircle(float x) {
+    float t = 1.0 - x;
+    return pow(max(1.0 - t * t * t * t, 0.0), 0.25);
+  }
+
+  float squircleSlope(float x) {
+    float t = 1.0 - x;
+    return t * t * t * pow(max(1.0 - t * t * t * t, 0.0001), -0.75);
   }
 
   half4 main(float2 fragCoord) {
@@ -65,10 +79,16 @@ internal const val LiquidShader = """
     float depth = max(-sd, 0.0);
     float bezel = max(refraction * minDimension, 1.0);
     float2 offset = -p * MAGNIFY;
+    float steep = 0.0;
     if (depth < bezel) {
-      float z = 1.0 - depth / bezel;
-      float slope = min(SLOPE_CAP, z / sqrt(max(0.0001, 1.0 - z * z)));
-      offset -= normal * curve * bezel * slope;
+      // One refraction (Snell, air to glass at IOR 1.5); the ray then travels the glass height to the backdrop.
+      float x = depth / bezel;
+      float thickness = curve * THICKNESS;
+      float slope = min(squircleSlope(x) * thickness, SLOPE_CAP * 4.0);
+      float theta1 = atan(slope);
+      float theta2 = asin(sin(theta1) / IOR);
+      offset -= normal * squircle(x) * thickness * bezel * tan(theta1 - theta2);
+      steep = sin(theta1);
     }
 
     half4 colorG = content.eval(fragCoord + offset);
@@ -79,10 +99,12 @@ internal const val LiquidShader = """
     fragColor.rgb = applyColorAdjustments(fragColor.rgb);
     fragColor = half4(fragColor.rgb * (1.0 - tint.a) + tint.rgb * tint.a, fragColor.a * (1.0 - tint.a) + tint.a);
 
-    float light = pow(abs(dot(normal, normalize(float2(-0.6, -1.0)))), 1.5);
-    float rim = 1.0 - smoothstep(0.0, RIM_WIDTH, depth);
-    float band = 1.0 - smoothstep(0.0, bezel, depth);
-    half glow = half(rim * edge * (0.25 + 0.75 * light) + band * BEVEL_GLOW * light);
+    // Specular rim: brightest where the bezel faces the top-left light and is steep; the far side gets a weaker bounce.
+    float facing = dot(normal, normalize(float2(-0.6, -1.0)));
+    float lit = max(facing, 0.0) + 0.4 * max(-facing, 0.0);
+    float specular = SPECULAR * edge * lit * steep * steep * steep;
+    float outline = OUTLINE * edge * (1.0 - smoothstep(0.0, RIM_WIDTH, depth)) * (0.5 + 0.5 * lit);
+    half glow = half(specular + outline);
     fragColor.rgb += glow;
     fragColor.a = min(1.0, fragColor.a + glow);
 
