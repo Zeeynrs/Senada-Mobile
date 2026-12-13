@@ -60,8 +60,8 @@ internal fun PlaylistMenu(
 ) {
     var renaming by remember(playlist.id) { mutableStateOf(false) }
     var deleting by remember(playlist.id) { mutableStateOf(false) }
-    val rowSubtitle = playlistRowSubtitle(playlist.trackCount, LocalAppLanguage.current)
     if (expanded) {
+        val rowSubtitle = playlistRowSubtitle(playlist.trackCount, LocalAppLanguage.current)
         OverflowActionSheet(
             title = playlist.name,
             subtitle = rowSubtitle,

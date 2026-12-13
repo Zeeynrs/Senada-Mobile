@@ -56,6 +56,8 @@ internal class ArtworkAccentCache {
 
     fun peek(url: String): Color? = colors[url]
 
+    fun contains(url: String): Boolean = url in colors
+
     suspend fun get(url: String, load: suspend () -> Color?): Color? {
         while (true) {
             val snapshot = colors
