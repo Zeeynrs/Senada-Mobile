@@ -370,6 +370,7 @@ internal fun AppShell(
         when (val action = shellBackAction(imeVisible = false, libraryBack = libraryBack)) {
             ShellBackAction.ClearFocus -> Unit
             is ShellBackAction.SelectLibrary -> librarySection = action.target
+            is ShellBackAction.SelectTab -> navigator.select(action.target)
             ShellBackAction.NavigateBack -> navigator.back()
         }
     }
