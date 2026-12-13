@@ -133,6 +133,8 @@ internal fun CoverHero(
     val heroLiquid = if (LocalSenadaLook.current.glass) rememberLiquidState() else null
     val accent = rememberResolvedLanjutkanAccent(model.artworkUrl ?: model.placeholderUrl, null)
         ?: model.favoritesTint
+    val safeHorizontal = rememberHeroSafeHorizontal()
+    val bleed = heroBleedPadding(safeHorizontal.start, safeHorizontal.end)
     val anchor = LocalDetailHeroAnchor.current
     val tracker = remember { HeroTitleTracker() }
     var menuOpen by remember { mutableStateOf(false) }
@@ -140,7 +142,7 @@ internal fun CoverHero(
 
     Column(
         modifier = Modifier
-            .heroBleed()
+            .heroBleed(bleed.start, bleed.end)
             .fillMaxWidth()
             .onGloballyPositioned { coords ->
                 tracker.hero = coords
@@ -148,13 +150,13 @@ internal fun CoverHero(
             },
     ) {
         CoverHeroTopSection(
-            model, accent, heroLiquid, onBack, backLabel, download, { menuOpen = true }, onNameClick,
+            model, accent, heroLiquid, safeHorizontal, onBack, backLabel, download, { menuOpen = true }, onNameClick,
         ) { coords ->
             tracker.title = coords
             tracker.sync(anchor)
         }
         Spacer(Modifier.height(16.dp))
-        CoverHeroLowerSection(model, heroLiquid, onPlay, onShuffle, download, below)
+        CoverHeroLowerSection(model, heroLiquid, safeHorizontal, onPlay, onShuffle, download, below)
     }
     CoverHeroOverlays(model, menuOpen, { menuOpen = false }, download, onMenuAction)
 }
@@ -189,6 +191,7 @@ private fun CoverHeroTopSection(
     model: CoverHeroModel,
     accent: Color?,
     heroLiquid: LiquidState?,
+    safeHorizontal: HeroBleedPadding,
     onBack: (() -> Unit)?,
     backLabel: String?,
     download: CollectionDownloadController?,
@@ -222,6 +225,7 @@ private fun CoverHeroTopSection(
             CoverHeroTopButtons(
                 title = model.title,
                 topPadding = topButtonPadding,
+                safeHorizontal = safeHorizontal,
                 heroLiquid = heroLiquid,
                 onBack = onBack,
                 backLabel = backLabel,
@@ -237,7 +241,11 @@ private fun CoverHeroTopSection(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(top = topButtonPadding + TOP_BUTTON_BAR_CLEARANCE, start = DetailPagePadding, end = DetailPagePadding),
+                    .padding(
+                        top = topButtonPadding + TOP_BUTTON_BAR_CLEARANCE,
+                        start = safeHorizontal.start + DetailPagePadding,
+                        end = safeHorizontal.end + DetailPagePadding,
+                    ),
             )
         }
     }
@@ -247,6 +255,7 @@ private fun CoverHeroTopSection(
 private fun CoverHeroTopButtons(
     title: String,
     topPadding: Dp,
+    safeHorizontal: HeroBleedPadding,
     heroLiquid: LiquidState?,
     onBack: (() -> Unit)?,
     backLabel: String?,
@@ -264,7 +273,11 @@ private fun CoverHeroTopButtons(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topPadding, start = TOP_BUTTON_EDGE_PADDING, end = TOP_BUTTON_EDGE_PADDING),
+                .padding(
+                    top = topPadding,
+                    start = safeHorizontal.start + TOP_BUTTON_EDGE_PADDING,
+                    end = safeHorizontal.end + TOP_BUTTON_EDGE_PADDING,
+                ),
         ) {
             if (onBack != null) {
                 HeroGlassCircle(
@@ -391,6 +404,7 @@ private fun CoverHeroNameLine(
 private fun CoverHeroLowerSection(
     model: CoverHeroModel,
     heroLiquid: LiquidState?,
+    safeHorizontal: HeroBleedPadding,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     download: CollectionDownloadController?,
@@ -403,7 +417,12 @@ private fun CoverHeroLowerSection(
     val shuffleDesc = appString(Res.string.a11y_shuffle_play, model.title)
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = DetailPagePadding),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = safeHorizontal.start + DetailPagePadding,
+                end = safeHorizontal.end + DetailPagePadding,
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {

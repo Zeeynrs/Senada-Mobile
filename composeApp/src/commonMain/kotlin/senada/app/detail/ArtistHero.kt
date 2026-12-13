@@ -73,13 +73,15 @@ internal fun ArtistHero(
     val heroLiquid = if (LocalSenadaLook.current.glass) rememberLiquidState() else null
     val accent = rememberResolvedLanjutkanAccent(artworkUrl ?: placeholderUrl, null)
     val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    val safeHorizontal = rememberHeroSafeHorizontal()
+    val bleed = heroBleedPadding(safeHorizontal.start, safeHorizontal.end)
     val anchor = LocalDetailHeroAnchor.current
     val tracker = remember { HeroTitleTracker() }
     DisposableEffect(anchor) { onDispose { anchor?.reset() } }
 
     Column(
         modifier = Modifier
-            .heroBleed()
+            .heroBleed(bleed.start, bleed.end)
             .fillMaxWidth()
             .onGloballyPositioned { coords ->
                 tracker.hero = coords
@@ -87,13 +89,13 @@ internal fun ArtistHero(
             },
     ) {
         ArtistHeroTopSection(
-            name, monthlyListeners, artworkUrl, placeholderUrl, accent, canPlay, largeFont, heroLiquid, onPlay, onBack, backLabel,
+            name, monthlyListeners, artworkUrl, placeholderUrl, accent, canPlay, largeFont, safeHorizontal, heroLiquid, onPlay, onBack, backLabel,
         ) { coords ->
             tracker.title = coords
             tracker.sync(anchor)
         }
         Spacer(Modifier.height(14.dp))
-        ArtistHeroActionRow(name, canPlay, followed, largeFont, heroLiquid, onPlay, onShuffle, onToggleFollow)
+        ArtistHeroActionRow(name, canPlay, followed, largeFont, safeHorizontal, heroLiquid, onPlay, onShuffle, onToggleFollow)
     }
 }
 
@@ -106,6 +108,7 @@ private fun ArtistHeroTopSection(
     accent: Color?,
     canPlay: Boolean,
     largeFont: Boolean,
+    safeHorizontal: HeroBleedPadding,
     heroLiquid: LiquidState?,
     onPlay: () -> Unit,
     onBack: () -> Unit,
@@ -130,11 +133,11 @@ private fun ArtistHeroTopSection(
                     icon = SenadaIcons.ChevronLeft,
                     contentDescription = backDescription,
                     onClick = onBack,
-                    modifier = Modifier.align(Alignment.TopStart).padding(top = topPadding, start = ARTIST_TOP_EDGE_PADDING),
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = topPadding, start = safeHorizontal.start + ARTIST_TOP_EDGE_PADDING),
                 )
             }
             ArtistHeroIdentityBar(
-                name, monthlyListeners, !largeFont, canPlay, heroLiquid, onPlay, onTitlePositioned,
+                name, monthlyListeners, !largeFont, canPlay, safeHorizontal, heroLiquid, onPlay, onTitlePositioned,
                 topClearance = topPadding + ARTIST_TOP_BAR_CLEARANCE,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -148,6 +151,7 @@ private fun ArtistHeroIdentityBar(
     monthlyListeners: String?,
     showInlinePlay: Boolean,
     canPlay: Boolean,
+    safeHorizontal: HeroBleedPadding,
     heroLiquid: LiquidState?,
     onPlay: () -> Unit,
     onTitlePositioned: (LayoutCoordinates) -> Unit,
@@ -158,7 +162,11 @@ private fun ArtistHeroIdentityBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = topClearance, start = DetailPagePadding, end = DetailPagePadding),
+            .padding(
+                top = topClearance,
+                start = safeHorizontal.start + DetailPagePadding,
+                end = safeHorizontal.end + DetailPagePadding,
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
@@ -197,6 +205,7 @@ private fun ArtistHeroActionRow(
     canPlay: Boolean,
     followed: Boolean,
     largeFont: Boolean,
+    safeHorizontal: HeroBleedPadding,
     heroLiquid: LiquidState?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -207,7 +216,14 @@ private fun ArtistHeroActionRow(
     val playTopDesc = appString(Res.string.catalog_artist_play_top_a11y, name)
     val shuffleTopDesc = appString(Res.string.catalog_artist_shuffle_top_a11y, name)
 
-    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = DetailPagePadding)) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = safeHorizontal.start + DetailPagePadding,
+                end = safeHorizontal.end + DetailPagePadding,
+            ),
+    ) {
         if (heroLiquid != null) {
             Box(Modifier.matchParentSize().liquefiable(heroLiquid).background(background))
         }

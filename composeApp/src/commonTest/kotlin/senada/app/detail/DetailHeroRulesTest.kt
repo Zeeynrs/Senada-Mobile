@@ -67,4 +67,11 @@ class DetailHeroRulesTest {
     @Test
     fun titleBarHiddenWhileTitlePositionUnknown() =
         assertFalse(detailTitleBarVisible(heroVisible = true, heroScrollPx = 5_000, titleBottomPx = 0, barBottomPx = 300))
+
+    @Test
+    fun heroBleedPaddingIncludesAsymmetricHorizontalSafeInsets() {
+        assertEquals(HeroBleedPadding(16.dp, 16.dp), heroBleedPadding(0.dp, 0.dp))
+        assertEquals(HeroBleedPadding(64.dp, 40.dp), heroBleedPadding(48.dp, 24.dp))
+        assertEquals(HeroBleedPadding(16.dp, 28.dp), heroBleedPadding((-8).dp, 12.dp))
+    }
 }
