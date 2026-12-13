@@ -36,6 +36,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -128,9 +129,11 @@ internal val DetailPageKind.edgeToEdge: Boolean
 @Stable
 internal class DetailHeroAnchor {
     var titleBottomPx by mutableIntStateOf(0)
+    var title by mutableStateOf<String?>(null)
 
     fun reset() {
         titleBottomPx = 0
+        title = null
     }
 }
 
@@ -163,11 +166,16 @@ internal fun detailBarTitle(
     playlists: List<PlaylistSummary>,
     openedPlaylistId: String?,
     language: AppLanguage,
-): String = when (kind) {
-    DetailPageKind.Catalog -> catalogRoute?.label(language).orEmpty()
-    DetailPageKind.LibraryPlaylist -> openedPlaylist?.name
-        ?: playlists.firstOrNull { it.id == openedPlaylistId }?.name.orEmpty()
-    DetailPageKind.Favorites, DetailPageKind.None -> ""
+    heroTitle: String? = null,
+): String {
+    if (kind == DetailPageKind.Favorites || kind == DetailPageKind.None) return ""
+    heroTitle?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    return when (kind) {
+        DetailPageKind.Catalog -> catalogRoute?.label(language).orEmpty()
+        DetailPageKind.LibraryPlaylist -> openedPlaylist?.name
+            ?: playlists.firstOrNull { it.id == openedPlaylistId }?.name.orEmpty()
+        DetailPageKind.Favorites, DetailPageKind.None -> ""
+    }
 }
 
 internal fun detailBarBackLabel(

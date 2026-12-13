@@ -724,7 +724,7 @@ internal fun AppShell(
             val titleBarVisible by rememberDetailTitleBarVisible(detailKind, listState, heroAnchor, safeTop)
             DetailStatusScrim(visible = detailKind.edgeToEdge)
             if (detailKind.edgeToEdge) {
-                val detailTitle = detailBarTitle(detailKind, currentCatalogRoute, openedPlaylist, playlists, openedPlaylistId, appLanguage)
+                val detailTitle = detailBarTitle(detailKind, currentCatalogRoute, openedPlaylist, playlists, openedPlaylistId, appLanguage, heroAnchor.title)
                 val detailBackLabel = detailBarBackLabel(detailKind, navigator, appLanguage)
                 key(pageKey) { DetailTitleBar(titleBarVisible, detailTitle, { navigator.back() }, detailBackLabel) }
             }

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +78,7 @@ internal fun ArtistHero(
     val bleed = heroBleedPadding(safeHorizontal.start, safeHorizontal.end)
     val anchor = LocalDetailHeroAnchor.current
     val tracker = remember { HeroTitleTracker() }
+    SideEffect { anchor?.let { if (it.title != name) it.title = name } }
     DisposableEffect(anchor) { onDispose { anchor?.reset() } }
 
     Column(

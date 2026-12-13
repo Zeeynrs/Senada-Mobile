@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -138,6 +139,7 @@ internal fun CoverHero(
     val anchor = LocalDetailHeroAnchor.current
     val tracker = remember { HeroTitleTracker() }
     var menuOpen by remember { mutableStateOf(false) }
+    SideEffect { anchor?.let { if (it.title != model.title) it.title = model.title } }
     DisposableEffect(anchor) { onDispose { anchor?.reset() } }
 
     Column(
