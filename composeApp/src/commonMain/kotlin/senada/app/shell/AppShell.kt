@@ -94,7 +94,6 @@ import senada.app.nowplaying.PlaySourceState
 import senada.app.tabs.CatalogDetailStore
 import senada.app.tabs.CatalogPlaylistSaveOutcome
 import senada.app.tabs.DiscoverController
-import senada.app.tabs.LanjutkanState
 import senada.app.tabs.LibraryFilter
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.tabs.SearchFilter
@@ -718,12 +717,9 @@ internal fun AppShell(
                 playback = playback,
                 navigator = navigator,
                 flightState = flightState,
-                homePage = homePage,
-                hasLanjutkanResume = { homeState.lanjutkan.value is LanjutkanState.Resume },
                 imeVisible = imeVisible,
                 profilePage = profilePage,
                 profileDetail = profileDetail,
-                listState = listState,
                 dock = ShellDockConfig(dockScroll, dockHeight, dockBottomInset, profile.name, profilePhoto),
                 nowPlayingPanel = nowPlayingPanel,
                 look = look,

@@ -33,9 +33,11 @@ internal object GlassStyle {
     val backupTint = Color.Black.copy(alpha = 0.45f)
     val contentShadow = Shadow(color = Color.Black.copy(alpha = 0.35f), blurRadius = 6f)
     val solidLensFill = Color.White.copy(alpha = 0.12f)
-    val lensWidth = 90.dp
-    val lensExtraHeight = 6.dp
     val lensOverflow = 3.dp
+    val lensInset = 5.dp
+    val lensPressScale = 1.3f
+    val lensPressSpring = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
+    val lensFollowSpring = spring<Float>(dampingRatio = 0.75f, stiffness = 900f)
     val lensMaxStretch = 0.28f
     val lensStretchVelocity = 2600f
     val lensHeightStretchFactor = 0.25f

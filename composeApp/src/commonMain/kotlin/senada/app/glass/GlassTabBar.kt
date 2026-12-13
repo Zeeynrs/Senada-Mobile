@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,9 +77,28 @@ internal fun GlassTabBar(
                 else center.snapTo(targetX.value)
             }
         }
+        val scope = rememberCoroutineScope()
+        val pressScale = remember { Animatable(1f) }
         var dragging by remember { mutableStateOf(false) }
-        val drag = rememberTabDrag(center, tabWidth, tabCount, selectedIndex, onSelect) { dragging = it }
-        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !center.isRunning && !dragging) {
+        val drag = rememberTabDrag(
+            center = center,
+            tabWidth = tabWidth,
+            tabCount = tabCount,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            onDragging = { dragging = it },
+            onPress = { down ->
+                val target = if (down) GlassStyle.lensPressScale else 1f
+                scope.launch {
+                    if (look.animationScale == 0f) pressScale.snapTo(target)
+                    else pressScale.animateTo(target, GlassStyle.lensPressSpring)
+                }
+            },
+        )
+        val lensActive by remember(center, pressScale) {
+            derivedStateOf { center.isRunning || pressScale.value > 1.001f }
+        }
+        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !lensActive && !dragging) {
             GlassRendering.Solid
         } else rendering
         val canDrag = !compact && selectedIndex != null
@@ -91,14 +113,15 @@ internal fun GlassTabBar(
             }
         }
         if (showLens) {
-            TabLens(lensRendering, center, alpha, Modifier.matchParentSize())
+            TabLens(lensRendering, center, pressScale, alpha, tabWidth, Modifier.matchParentSize())
         }
     }
 }
 
 /**
- * Lets a finger slide the lens along the bar. The lens follows the finger and, on release,
- * the tab under it is selected; releasing over the current tab springs the lens back.
+ * Pressing the bar swells the lens like a drop of glass; sliding moves it under the finger with a little lag,
+ * so it stretches as it travels. On release the tab under it is selected, or it springs back over the current tab.
+ * Taps are left to the tabs themselves.
  */
 @Composable
 private fun rememberTabDrag(
@@ -108,35 +131,43 @@ private fun rememberTabDrag(
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
     onDragging: (Boolean) -> Unit,
+    onPress: (Boolean) -> Unit,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnDragging by rememberUpdatedState(onDragging)
+    val currentOnPress by rememberUpdatedState(onPress)
     return remember(center, tabWidth, tabCount, scope) {
         Modifier.pointerInput(center, tabWidth, tabCount) {
-            fun follow(x: Float) = scope.launch { center.snapTo(dragLensCenter(x.toDp(), TabInset, tabWidth, tabCount).value) }
+            fun follow(x: Float) {
+                val target = dragLensCenter(x.toDp(), TabInset, tabWidth, tabCount).value
+                scope.launch { center.animateTo(target, GlassStyle.lensFollowSpring) }
+            }
             fun release() {
                 currentOnDragging(false)
-                val index = tabIndexAt(center.value.dp, TabInset, tabWidth, tabCount)
+                val index = tabIndexAt(center.targetValue.dp, TabInset, tabWidth, tabCount)
                 if (index != currentSelected) {
                     currentOnSelect(index)
                 } else {
                     scope.springLensTo(center, TabInset + tabWidth * (index + 0.5f))
                 }
             }
-            detectHorizontalDragGestures(
-                onDragStart = { offset ->
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                currentOnPress(true)
+                val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
+                if (start != null) {
                     currentOnDragging(true)
-                    follow(offset.x)
-                },
-                onDragEnd = { release() },
-                onDragCancel = { release() },
-                onHorizontalDrag = { change, _ ->
-                    change.consume()
-                    follow(change.position.x)
-                },
-            )
+                    follow(start.position.x)
+                    horizontalDrag(start.id) { change ->
+                        change.consume()
+                        follow(change.position.x)
+                    }
+                    release()
+                }
+                currentOnPress(false)
+            }
         }
     }
 }
@@ -168,16 +199,18 @@ private fun GlassTabItems(
 private fun TabLens(
     rendering: GlassRendering,
     center: Animatable<Float, AnimationVector1D>,
+    pressScale: Animatable<Float, AnimationVector1D>,
     alpha: State<Float>,
+    tabWidth: Dp,
     modifier: Modifier,
 ) {
     val lens = modifier.layout { measurable, constraints ->
         val barWidth = constraints.maxWidth.toDp()
-        val barHeight = constraints.maxHeight.toDp()
-        val size = lensSize(GlassStyle.lensWidth, barHeight + GlassStyle.lensExtraHeight, lensStretch(center.velocity))
-        val width = size.width.coerceAtMost(barWidth + GlassStyle.lensOverflow * 2)
-        val x = lensCenterX(center.value.dp, width, barWidth) - width / 2f
-        val placeable = measurable.measure(Constraints.fixed(width.roundToPx(), size.height.roundToPx()))
+        val rest = restingLensSize(tabWidth, constraints.maxHeight.toDp())
+        val scale = pressScale.value
+        val size = lensSize(rest.width * scale, rest.height * scale, lensStretch(center.velocity))
+        val x = lensCenterX(center.value.dp, rest.width, barWidth, overflow = 0.dp) - size.width / 2f
+        val placeable = measurable.measure(Constraints.fixed(size.width.roundToPx(), size.height.roundToPx()))
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeable.placeRelative(x.roundToPx(), (constraints.maxHeight - placeable.height) / 2)
         }

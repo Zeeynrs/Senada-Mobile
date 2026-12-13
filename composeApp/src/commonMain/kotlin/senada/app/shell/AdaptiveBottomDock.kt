@@ -223,7 +223,6 @@ internal fun AdaptiveBottomDock(
                         profileName = profileName,
                         profilePhoto = profilePhoto,
                         compact = morph.compactTabs,
-                        onExpand = dock::expand,
                         compactTab = if (morph.showReturnTab) returnTab else null,
                         onCompactClick = if (morph.showReturnTab) onReturn else null,
                     )

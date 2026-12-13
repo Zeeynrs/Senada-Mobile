@@ -2,9 +2,7 @@ package senada.app.shell
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -24,13 +22,11 @@ import senada.app.glass.glassIconShadow
 import senada.app.minTouchTarget
 import senada.app.theme.LocalSenadaLook
 import senada.resources.Res
-import senada.resources.nav_expand
 import senada.resources.profile_back_to
 
 private val PrimaryTabs = listOf(AppDestination.Home, AppDestination.Library, AppDestination.Profile)
 private val DockIconSize = 27.dp
 private val DockAvatarSize = 29.dp
-private val DockChevronSize = 15.dp
 
 @Composable
 internal fun FloatingNavBar(
@@ -39,7 +35,6 @@ internal fun FloatingNavBar(
     profileName: String,
     profilePhoto: Any?,
     compact: Boolean,
-    onExpand: () -> Unit,
     compactTab: AppDestination? = null,
     onCompactClick: (() -> Unit)? = null,
 ) {
@@ -54,7 +49,7 @@ internal fun FloatingNavBar(
             if (compactTab != null && onCompactClick != null) {
                 ReturnTabButton(compactTab, profileName, profilePhoto, onCompactClick)
             } else {
-                CompactTabs(current, profileName, profilePhoto, onExpand)
+                CompactTabs(current, profileName, profilePhoto)
             }
         },
     ) { index, selected ->
@@ -85,27 +80,18 @@ private fun ReturnTabButton(
     }
 }
 
+/** The compact dock shows only the current tab. It does not expand on tap: the dock opens again at the top of the list. */
 @Composable
-private fun CompactTabs(current: AppDestination, profileName: String, profilePhoto: Any?, onExpand: () -> Unit) {
-    val label = appString(Res.string.nav_expand)
+private fun CompactTabs(current: AppDestination, profileName: String, profilePhoto: Any?) {
+    val label = current.label(LocalAppLanguage.current)
     Box(
-        modifier = Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onExpand)
-            .semantics { contentDescription = label },
+        modifier = Modifier.fillMaxSize().semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (current == AppDestination.Search) {
-                Icon(SenadaIcons.More, null, Modifier.size(DockIconSize).glassIconShadow(SenadaIcons.More))
-            } else {
-                DockTabIcon(current, true, Color.White, profileName, profilePhoto)
-            }
-            val chevronTint = Color.White.copy(alpha = 0.6f)
-            Icon(
-                SenadaIcons.ChevronUp,
-                null,
-                Modifier.size(DockChevronSize).glassIconShadow(SenadaIcons.ChevronUp, chevronTint),
-                tint = chevronTint,
-            )
+        if (current == AppDestination.Search) {
+            Icon(SenadaIcons.More, null, Modifier.size(DockIconSize).glassIconShadow(SenadaIcons.More))
+        } else {
+            DockTabIcon(current, true, Color.White, profileName, profilePhoto)
         }
     }
 }

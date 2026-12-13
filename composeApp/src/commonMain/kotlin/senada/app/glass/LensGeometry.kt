@@ -2,6 +2,7 @@ package senada.app.glass
 
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -10,6 +11,10 @@ internal fun lensStretch(velocityDpPerSecond: Float): Float =
 
 internal fun lensSize(baseWidth: Dp, baseHeight: Dp, stretch: Float): DpSize =
     DpSize(baseWidth * (1f + stretch), baseHeight * (1f - stretch * GlassStyle.lensHeightStretchFactor))
+
+/** The selection lens at rest: one tab wide and the bar's height, minus [inset] on every side, so it sits inside the glass. */
+internal fun restingLensSize(tabWidth: Dp, barHeight: Dp, inset: Dp = GlassStyle.lensInset): DpSize =
+    DpSize((tabWidth - inset * 2).coerceAtLeast(0.dp), (barHeight - inset * 2).coerceAtLeast(0.dp))
 
 internal fun lensCenterX(target: Dp, lensWidth: Dp, barWidth: Dp, overflow: Dp = GlassStyle.lensOverflow): Dp {
     val inset = minOf(lensWidth / 2f - overflow, barWidth / 2f)
