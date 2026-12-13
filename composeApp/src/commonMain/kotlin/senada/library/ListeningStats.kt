@@ -53,6 +53,9 @@ internal enum class ListenPeriod(private val days: Int? = null) {
     }
 }
 
+internal fun parseListenPeriod(name: String?): ListenPeriod =
+    ListenPeriod.entries.firstOrNull { it.name == name } ?: ListenPeriod.Month
+
 internal data class ListeningBar(val date: LocalDate, val listenedMs: Long)
 internal data class ListeningTrack(val track: Track, val plays: Int, val listenedMs: Long)
 internal data class ListeningArtist(val name: String, val plays: Int, val listenedMs: Long, val track: Track)

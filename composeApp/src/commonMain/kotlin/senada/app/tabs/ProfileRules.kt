@@ -2,7 +2,6 @@ package senada.app.tabs
 
 import senada.catalog.ArtistResolveResult
 import senada.catalog.canOpenArtist
-import senada.library.ListenPeriod
 import senada.library.ListeningArtist
 import senada.library.ListeningSummary
 import senada.library.ListeningTrack
@@ -23,9 +22,6 @@ internal fun hoursAndMinutes(listenedMs: Long): Pair<Long, Long> {
     val totalMinutes = listenedMs.coerceAtLeast(0L) / 60_000L
     return (totalMinutes / 60L) to (totalMinutes % 60L)
 }
-
-internal fun parseListenPeriod(name: String?): ListenPeriod =
-    ListenPeriod.entries.firstOrNull { it.name == name } ?: ListenPeriod.Month
 
 internal fun artistsToResolve(
     artists: List<ListeningArtist>,
