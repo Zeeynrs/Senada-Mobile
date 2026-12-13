@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,9 +66,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.LocalPlatformContext
+import org.jetbrains.compose.resources.StringResource
 import senada.app.ArtworkAccentCache
 import senada.app.LibraryActions
-import senada.app.LibraryState
 import senada.app.NewPlaylistDialog
 import senada.app.PlaylistCover
 import senada.app.PlaylistMenu
@@ -128,12 +132,37 @@ internal fun PlaylistCover.primaryArtworkUrl(): String? = when (this) {
     is PlaylistCover.Mosaic -> artworkUrls.firstOrNull()
 }
 
+/** Satu item rak playlist beserta sampulnya yang sudah dihitung agar rak tidak recomposed saat data lain berubah. */
+@Immutable
+internal data class PlaylistShelfEntry(
+    val playlist: PlaylistSummary,
+    val cover: PlaylistCover,
+)
+
+/** Daftar immutable item rak playlist (maksimal [LIBRARY_SHELF_LIMIT]) untuk [LibraryPlaylistShelf]. */
+@Immutable
+internal data class PlaylistShelfItems(
+    val items: List<PlaylistShelfEntry>,
+)
+
+internal fun playlistShelfItems(
+    playlists: List<PlaylistSummary>,
+    playlistCovers: Map<String, List<String>>,
+): PlaylistShelfItems = PlaylistShelfItems(
+    shelfItems(playlists).map { playlist ->
+        PlaylistShelfEntry(
+            playlist = playlist,
+            cover = selectPlaylistCover(playlistCovers[playlist.id].orEmpty()),
+        )
+    },
+)
+
 /**
  * Tampilan Semua di Koleksi: deret pil pintasan, rak playlist dengan piringan mengintip,
  * dan deret foto bulat artis yang diikuti.
  */
 internal fun LazyListScope.libraryShelfOverview(
-    library: LibraryState,
+    playlistShelf: PlaylistShelfItems,
     artists: List<FollowedArtist>?,
     actions: LibraryActions,
     onSection: (LibraryFilter) -> Unit,
@@ -152,7 +181,7 @@ internal fun LazyListScope.libraryShelfOverview(
     }
     item(key = "library-playlists-shelf") {
         LibraryPlaylistShelf(
-            library = library,
+            items = playlistShelf,
             actions = actions,
             onOpenPlaylist = onOpenPlaylist,
             modifier = Modifier.padding(top = 6.dp),
@@ -205,26 +234,35 @@ private fun LibraryShortcutPillsRow(
     onSection: (LibraryFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pills = listOf(
-        ShortcutPillSpec(LibraryFilter.Favorites, appString(Res.string.library_shortcut_favorites), SenadaIcons.HeartFilled, highlighted = true),
-        ShortcutPillSpec(LibraryFilter.Offline, appString(Res.string.library_shortcut_offline), SenadaIcons.Download),
-        ShortcutPillSpec(LibraryFilter.History, appString(Res.string.library_shortcut_history), SenadaIcons.Clock),
-        ShortcutPillSpec(LibraryFilter.Imported, appString(Res.string.library_filter_imported), SenadaIcons.Import),
-    )
-    LazyRow(
-        modifier = modifier.fullBleedHorizontal().fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = PageHorizontalMargin),
+    val pills = remember {
+        listOf(
+            ShortcutPillSpec(LibraryFilter.Favorites, Res.string.library_shortcut_favorites, SenadaIcons.HeartFilled, highlighted = true),
+            ShortcutPillSpec(LibraryFilter.Offline, Res.string.library_shortcut_offline, SenadaIcons.Download),
+            ShortcutPillSpec(LibraryFilter.History, Res.string.library_shortcut_history, SenadaIcons.Clock),
+            ShortcutPillSpec(LibraryFilter.Imported, Res.string.library_filter_imported, SenadaIcons.Import),
+        )
+    }
+    Row(
+        modifier = modifier
+            .fullBleedHorizontal()
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = PageHorizontalMargin),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(pills, key = { "shortcut-${it.filter.name}" }) { pill ->
-            LibraryShortcutPill(pill = pill, onClick = { onSection(pill.filter) })
+        for (pill in pills) {
+            key(pill.filter) {
+                val onClick = remember(onSection, pill.filter) { { onSection(pill.filter) } }
+                LibraryShortcutPill(pill = pill, onClick = onClick)
+            }
         }
     }
 }
 
+@Immutable
 private data class ShortcutPillSpec(
     val filter: LibraryFilter,
-    val label: String,
+    val labelRes: StringResource,
     val icon: ImageVector,
     val highlighted: Boolean = false,
 )
@@ -232,6 +270,7 @@ private data class ShortcutPillSpec(
 @Composable
 private fun LibraryShortcutPill(pill: ShortcutPillSpec, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
+    val label = appString(pill.labelRes)
     val openLabel = appString(Res.string.action_open)
     val contentColor = if (pill.highlighted) Color.White else MaterialTheme.colorScheme.onSurface
     val backgroundModifier = if (pill.highlighted) {
@@ -249,7 +288,7 @@ private fun LibraryShortcutPill(pill: ShortcutPillSpec, onClick: () -> Unit) {
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = pill.label }
+            .semantics { contentDescription = label }
             .padding(vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -265,7 +304,7 @@ private fun LibraryShortcutPill(pill: ShortcutPillSpec, onClick: () -> Unit) {
         ) {
             Icon(imageVector = pill.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(16.dp))
             Text(
-                text = pill.label,
+                text = label,
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold),
                 color = contentColor,
                 maxLines = 1,
@@ -320,31 +359,26 @@ private fun LibraryShelfHeader(
 
 @Composable
 private fun LibraryPlaylistShelf(
-    library: LibraryState,
+    items: PlaylistShelfItems,
     actions: LibraryActions,
     onOpenPlaylist: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val visiblePlaylists = remember(library.playlists) { shelfItems(library.playlists) }
     LazyRow(
         modifier = modifier.fullBleedHorizontal().fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = PageHorizontalMargin),
         horizontalArrangement = Arrangement.spacedBy(PlaylistShelfGap),
     ) {
-        if (visiblePlaylists.isEmpty()) {
+        if (items.items.isEmpty()) {
             item(key = "library-playlist-create-sleeve") {
                 CreatePlaylistSleeve(actions = actions)
             }
         } else {
-            items(visiblePlaylists, key = { "shelf-playlist-${it.id}" }) { playlist ->
-                val cover = remember(playlist.id, library.playlistCovers) {
-                    selectPlaylistCover(library.playlistCovers[playlist.id].orEmpty())
-                }
+            items(items.items, key = { "shelf-playlist-${it.playlist.id}" }) { entry ->
                 PlaylistVinylSleeveItem(
-                    playlist = playlist,
-                    cover = cover,
+                    entry = entry,
                     actions = actions,
-                    onOpen = { onOpenPlaylist(playlist.id) },
+                    onOpenPlaylist = onOpenPlaylist,
                 )
             }
         }
@@ -354,12 +388,16 @@ private fun LibraryPlaylistShelf(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistVinylSleeveItem(
-    playlist: PlaylistSummary,
-    cover: PlaylistCover,
+    entry: PlaylistShelfEntry,
     actions: LibraryActions,
-    onOpen: () -> Unit,
+    onOpenPlaylist: (String) -> Unit,
 ) {
+    val playlist = entry.playlist
+    val cover = entry.cover
     var menuOpen by remember(playlist.id) { mutableStateOf(false) }
+    val onOpen = remember(onOpenPlaylist, playlist.id) { { onOpenPlaylist(playlist.id) } }
+    val onLongClick = remember(playlist.id) { { menuOpen = true } }
+    val onDismissMenu = remember(playlist.id) { { menuOpen = false } }
     val accent = rememberPlaylistAccent(cover.primaryArtworkUrl())
     val countText = appPlural(Res.plurals.song_count, playlist.trackCount.coerceAtLeast(0), playlist.trackCount.coerceAtLeast(0))
     val a11yDesc = appString(Res.string.a11y_playlist_named_count, playlist.name, countText)
@@ -374,7 +412,7 @@ private fun PlaylistVinylSleeveItem(
                 onLongClickLabel = menuLabel,
                 role = Role.Button,
                 onClick = onOpen,
-                onLongClick = { menuOpen = true },
+                onLongClick = onLongClick,
             )
             .semantics { contentDescription = a11yDesc },
     ) {
@@ -385,7 +423,7 @@ private fun PlaylistVinylSleeveItem(
     PlaylistMenu(
         playlist = playlist,
         expanded = menuOpen,
-        onDismiss = { menuOpen = false },
+        onDismiss = onDismissMenu,
         actions = actions,
         cover = cover,
     )
@@ -542,19 +580,20 @@ private fun LibraryArtistShelf(
         horizontalArrangement = Arrangement.spacedBy(ArtistRowGap),
     ) {
         items(visibleArtists, key = { "shelf-artist-${it.id}" }) { artist ->
-            ArtistShelfCircle(artist = artist, onClick = { onOpenArtist(artist) })
+            ArtistShelfCircle(artist = artist, onOpenArtist = onOpenArtist)
         }
     }
 }
 
 @Composable
-private fun ArtistShelfCircle(artist: FollowedArtist, onClick: () -> Unit) {
+private fun ArtistShelfCircle(artist: FollowedArtist, onOpenArtist: (FollowedArtist) -> Unit) {
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val tileWidth = if (largeFont) 92.dp else 72.dp
     val openLabel = appString(Res.string.action_open)
     val artistDesc = appString(Res.string.a11y_artist_named, artist.name)
     val url = artist.artworkUrl
     val cover = remember(url) { url?.takeIf(String::isNotBlank)?.let { resizeGoogleArtwork(it, 160) } }
+    val onClick = remember(onOpenArtist, artist) { { onOpenArtist(artist) } }
     Column(
         modifier = Modifier
             .width(tileWidth)

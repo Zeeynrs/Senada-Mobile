@@ -103,6 +103,7 @@ import senada.app.tabs.SearchFilter
 import senada.app.tabs.catalogDetailScreen
 import senada.app.tabs.libraryBackTarget
 import senada.app.tabs.libraryTab
+import senada.app.tabs.playlistShelfItems
 import senada.app.tabs.listeningStatsScreen
 import senada.app.tabs.mostPlayedScreen
 import senada.app.tabs.rememberCatalogPageState
@@ -119,6 +120,7 @@ import senada.audio.AudioEffectsController
 import senada.catalog.youtube.DiscoverSeeds
 import senada.catalog.ArtistResolveResult
 import senada.catalog.canOpenArtist
+import senada.library.FollowedArtist
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
 import senada.library.Playlist
@@ -211,6 +213,7 @@ internal fun AppShell(
     val favoriteIds by remember(library) { library.favoriteIds }.collectAsState(emptySet())
     val playlists by library.playlists.collectAsState(emptyList())
     val playlistCovers by remember(library) { library.playlistCovers }.collectAsState(emptyMap())
+    val playlistShelf = remember(playlists, playlistCovers) { playlistShelfItems(playlists, playlistCovers) }
     val history by remember(library) { library.history() }.collectAsState(emptyList())
     val followedArtistsState by remember(library) { library.followedArtists }.collectAsState(initial = null)
     val followedArtists = followedArtistsState.orEmpty()
@@ -261,6 +264,13 @@ internal fun AppShell(
     }.collectAsState(null)
     var reorderingPlaylist by remember(openedPlaylistId) { mutableStateOf(false) }
     var librarySection by rememberSaveable { mutableStateOf(LibraryFilter.All) }
+    val onSelectLibrarySection: (LibraryFilter) -> Unit = remember { { librarySection = it } }
+    val onOpenLibraryPlaylist: (String?) -> Unit = remember(navigator) {
+        { id -> if (id == null) navigator.back() else navigator.openPlaylist(id) }
+    }
+    val onOpenFollowedArtist: (FollowedArtist) -> Unit = remember(navigator) {
+        { artist -> navigator.openArtist(artist.catalogId, artist.name, artist.artworkUrl, artist.source) }
+    }
 
     val search = rememberSearchTabState(active = navigator.destination == AppDestination.Search)
     val catalogStore = remember { CatalogDetailStore() }
@@ -619,7 +629,7 @@ internal fun AppShell(
                         actions = actions,
                         home = homeState,
                         navigator = navigator,
-                        onSelectLibrarySection = { librarySection = it },
+                        onSelectLibrarySection = onSelectLibrarySection,
                     )
                     AppDestination.Search -> searchTab(
                         tab = search,
@@ -654,8 +664,9 @@ internal fun AppShell(
                     )
                     AppDestination.Library -> libraryTab(
                         section = librarySection,
-                        onSection = { librarySection = it },
+                        onSection = onSelectLibrarySection,
                         library = libraryState,
+                        playlistShelf = playlistShelf,
                         openedPlaylist = openedPlaylist,
                         artists = followedArtistsState,
                         downloadState = downloadState,
@@ -665,13 +676,11 @@ internal fun AppShell(
                         profilePhoto = profilePhoto,
                         onOpenProfile = { navigator.select(AppDestination.Profile) },
                         actions = actions,
-                        onOpenPlaylist = { id -> if (id == null) navigator.back() else navigator.openPlaylist(id) },
+                        onOpenPlaylist = onOpenLibraryPlaylist,
                         onLoadMoreFavorites = { favoritesLimit.value += LIBRARY_PAGE_SIZE },
                         onLoadMorePlaylist = { playlistLimit.value += LIBRARY_PAGE_SIZE },
                         onOpenSearch = { navigator.select(AppDestination.Search) },
-                        onOpenArtist = { artist ->
-                            navigator.openArtist(artist.catalogId, artist.name, artist.artworkUrl, artist.source)
-                        },
+                        onOpenArtist = onOpenFollowedArtist,
                         onOpenArtistSearch = {
                             search.filter = SearchFilter.Artists
                             navigator.select(AppDestination.Search)

@@ -117,6 +117,7 @@ internal fun LazyListScope.libraryTab(
     section: LibraryFilter,
     onSection: (LibraryFilter) -> Unit,
     library: LibraryState,
+    playlistShelf: PlaylistShelfItems,
     openedPlaylist: Playlist?,
     artists: List<FollowedArtist>?,
     downloadState: OfflineState?,
@@ -150,7 +151,7 @@ internal fun LazyListScope.libraryTab(
         LibraryFilterChips(section, onSection)
     }
     when (section) {
-        LibraryFilter.All -> libraryShelfOverview(library, artists, actions, onSection, { onOpenPlaylist(it) }, onOpenArtist)
+        LibraryFilter.All -> libraryShelfOverview(playlistShelf, artists, actions, onSection, onOpenPlaylist, onOpenArtist)
         LibraryFilter.Favorites -> favoritesTab(library, actions, onLoadMoreFavorites, onOpenSearch)
         LibraryFilter.Offline -> offlineSongsTab(downloadState ?: OfflineState(), library, actions, onOpenSearch)
         LibraryFilter.Artists -> when {
