@@ -23,6 +23,7 @@ internal object GlassStyle {
     private val sheet = GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f))
 
     val frost = 0.dp
+    val backdropSaturation = 1.4f
     val solidFill = SenadaPalette.DarkSurfaceHigh
     val solidBorder = Color.White.copy(alpha = 0.08f)
     val solidBorderWidth = 1.dp

@@ -44,7 +44,14 @@ class GlassStyleTest {
     fun glassTintAndRimShowOnAnEmptyBackground() {
         assertFalse(LiquidShader.contains("tint.rgb * fragColor.a"), "the tint must not scale with the content behind the glass")
         assertFalse(LiquidShader.contains(") * fragColor.a;"), "the rim must not scale with the content behind the glass")
-        assertTrue(LiquidShader.contains("const float RIM_WIDTH = 3.5;"))
-        assertTrue(LiquidShader.contains("const float BEVEL_GLOW = 0.12;"))
+    }
+
+    @Test
+    fun glassUsesKubeSquircleBezelWithSnellRefraction() {
+        assertTrue(LiquidShader.contains("const float IOR = 1.5;"), "air to glass at index 1.5")
+        assertTrue(LiquidShader.contains("pow(max(1.0 - t * t * t * t, 0.0), 0.25)"), "convex squircle height profile")
+        assertTrue(LiquidShader.contains("asin(sin(theta1) / IOR)"), "Snell's law for the refracted angle")
+        assertTrue(LiquidShader.contains("const float SPECULAR = 0.55;"))
+        assertEquals(1.4f, GlassStyle.backdropSaturation)
     }
 }
