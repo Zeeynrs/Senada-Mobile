@@ -101,6 +101,7 @@ import senada.app.tabs.LibraryFilter
 import senada.app.tabs.PlaylistSaveStatus
 import senada.app.tabs.SearchFilter
 import senada.app.tabs.catalogDetailScreen
+import senada.app.tabs.libraryBackTarget
 import senada.app.tabs.libraryTab
 import senada.app.tabs.listeningStatsScreen
 import senada.app.tabs.mostPlayedScreen
@@ -337,6 +338,10 @@ internal fun AppShell(
     PlatformBackHandler(enabled = navigator.canGoBack) { navigator.back() }
 
     val nowPlayingPanel = rememberNowPlayingPanel(navigator)
+    val libraryBack = if (libraryRoot) libraryBackTarget(librarySection) else null
+    PlatformBackHandler(enabled = libraryBack != null && !nowPlayingPanel.visible) {
+        librarySection = LibraryFilter.All
+    }
     val focusManager = LocalFocusManager.current
     // Hentikan kedipan kursor kolom input di tab belakang saat layar Sedang diputar menutup layar.
     LaunchedEffect(nowPlayingPanel.visible) {
@@ -453,9 +458,12 @@ internal fun AppShell(
         Box(
             Modifier
                 .fillMaxSize()
-                .backSwipe(enabled = !nowPlayingPanel.visible && (navigator.canGoBack || imeVisible)) {
-                    if (imeVisible) focusManager.clearFocus()
-                    else searchDock.backTarget?.let(navigator::select) ?: navigator.back()
+                .backSwipe(enabled = !nowPlayingPanel.visible && (navigator.canGoBack || imeVisible || libraryBack != null)) {
+                    when {
+                        imeVisible -> focusManager.clearFocus()
+                        libraryBack != null -> librarySection = libraryBack
+                        else -> searchDock.backTarget?.let(navigator::select) ?: navigator.back()
+                    }
                 }
                 .onSizeChanged { size ->
                     nowPlayingPanel.updateHeight(size.height)
