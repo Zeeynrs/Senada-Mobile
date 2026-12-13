@@ -307,6 +307,8 @@
     <string name="player_shuffle_on">on</string>
     <string name="player_shuffle_off">off</string>
     <string name="player_position_label">Playback position</string>
+    <string name="player_position_forward">Forward 5 seconds</string>
+    <string name="player_position_back">Back 5 seconds</string>
     <string name="player_paused_position">Paused at %1$s</string>
     <string name="player_position_of">%1$s of %2$s</string>
     <string name="player_open_artist">Open artist</string>

@@ -6,40 +6,25 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import senada.app.AppLanguage
@@ -49,10 +34,7 @@ import senada.app.OverflowActionItem
 import senada.app.appString
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlin.math.roundToLong
 import senada.app.accessibleDuration
-import senada.app.excludeSystemGestures
-import senada.app.playbackTime
 import senada.app.shell.SenadaIcons
 import senada.app.theme.LocalSenadaLook
 import senada.playback.PlaybackController
@@ -69,7 +51,6 @@ import senada.resources.player_loading_audio
 import senada.resources.player_next
 import senada.resources.player_paused_position
 import senada.resources.player_position_label
-import senada.resources.player_position_of
 import senada.resources.player_previous
 import senada.resources.player_repeat_all
 import senada.resources.player_repeat_label
@@ -209,128 +190,36 @@ internal fun PlayerPlaybackMenu(state: PlaybackState, playback: PlaybackControll
     ) { select { playback.setRepeatMode(nextMode) } }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NowPlayingPosition(audio: SampleAudioState, playback: PlaybackController, scale: Float) {
-    val duration = audio.durationMs
-    val positionState = remember(playback) {
+    val duration = audio.durationMs?.takeIf { it > 0L }
+    val entryId = audio.selection?.queueEntryId
+    val position = remember(playback) {
         playback.state.map { it.audio.positionMs }.distinctUntilChanged()
     }.collectAsState(playback.state.value.audio.positionMs)
-    val scrubState = remember(audio.selection, audio.canSeek) { mutableStateOf<Float?>(null) }
-    val shownSecond by remember(duration, positionState, scrubState) {
-        derivedStateOf {
-            val scrub = scrubState.value
-            val raw = if (duration != null && scrub != null) {
-                (scrub * duration.toDouble()).roundToLong()
-            } else {
-                positionState.value
-            }
-            raw.coerceAtLeast(0L) / 1_000L
-        }
-    }
-    val hasRestoredPosition by remember(positionState) {
-        derivedStateOf { positionState.value > 0L }
-    }
-    val sliderValue by remember(duration, positionState, scrubState) {
-        derivedStateOf {
-            scrubState.value ?: duration?.takeIf { it > 0L }?.let {
-                val sec = positionState.value.coerceAtLeast(0L) / 1_000L
-                ((sec * 1_000L).toDouble() / it).toFloat().coerceIn(0f, 1f)
-            } ?: 0f
-        }
+    val shownSecond by remember(position) {
+        derivedStateOf { position.value.coerceAtLeast(0L) / 1_000L }
     }
     val shownPosition = shownSecond * 1_000L
-    val language = LocalAppLanguage.current
-    val spokenPosition = accessibleDuration(shownPosition, language)
-    val spokenProgress = if (duration != null) {
-        appString(Res.string.player_position_of, spokenPosition, accessibleDuration(duration, language))
+    val pausedPending = duration == null && audio.status == SampleAudioStatus.Paused &&
+        audio.selection?.isPending == true && position.value > 0L
+    val label = if (pausedPending) {
+        appString(Res.string.player_paused_position, accessibleDuration(shownPosition, LocalAppLanguage.current))
     } else {
-        spokenPosition
+        appString(Res.string.player_position_label)
     }
-    val pausedPositionDesc = appString(Res.string.player_paused_position, spokenPosition)
-    val defaultPositionDesc = appString(Res.string.player_position_label)
-    val trackHeight = 6.dp * scale
-    val trackShape = RoundedCornerShape(3.dp * scale)
-    val touchHeight = (48.dp * scale).coerceAtLeast(48.dp)
-
-    Box(Modifier.fillMaxWidth().heightIn(min = touchHeight)) {
-        NowPlayingProgressBar(
-            duration = duration,
-            positionProvider = { positionState.value },
-            scrubFractionProvider = { scrubState.value },
-            trackHeight = trackHeight,
-            trackShape = trackShape,
-            scale = scale,
-        )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 22.dp * scale).clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                playbackTime(shownPosition), color = PlayerWhite.copy(alpha = .60f),
-                fontWeight = FontWeight.SemiBold, fontSize = playerSp(12, scale), lineHeight = playerSp(16, scale),
-            )
-            if (duration != null) {
-                Text(
-                    "-${playbackTime((duration - shownPosition).coerceAtLeast(0))}", color = PlayerWhite.copy(alpha = .60f),
-                    fontWeight = FontWeight.SemiBold, fontSize = playerSp(12, scale), lineHeight = playerSp(16, scale),
-                )
-            }
-        }
-        Slider(
-            value = sliderValue,
-            onValueChange = { scrubState.value = it },
-            onValueChangeFinished = {
-                if (duration != null) scrubState.value?.let { playback.seekTo((it * duration.toDouble()).roundToLong()) }
-                scrubState.value = null
-            },
-            enabled = audio.canSeek,
-            // Bilah tipis di atas tetap dapat digeser lewat area sentuh 48 dp.
-            thumb = {},
-            track = { Spacer(Modifier.fillMaxWidth().height(trackHeight)) },
-            modifier = Modifier.fillMaxWidth().height(touchHeight).excludeSystemGestures().semantics {
-                contentDescription = if (duration == null && audio.status == SampleAudioStatus.Paused &&
-                    audio.selection?.isPending == true && hasRestoredPosition
-                ) {
-                    pausedPositionDesc
-                } else {
-                    defaultPositionDesc
-                }
-                stateDescription = spokenProgress
-            },
-        )
-    }
-}
-
-@Composable
-private fun NowPlayingProgressBar(
-    duration: Long?,
-    positionProvider: () -> Long,
-    scrubFractionProvider: () -> Float?,
-    trackHeight: Dp,
-    trackShape: RoundedCornerShape,
-    scale: Float,
-) {
-    Box(
-        Modifier.padding(top = 8.dp * scale)
-            .fillMaxWidth()
-            .height(trackHeight)
-            .clip(trackShape)
-            .background(Color.White.copy(alpha = .25f))
-            .drawBehind {
-                val fraction = scrubFractionProvider()
-                    ?: duration?.takeIf { it > 0L }?.let { (positionProvider().toDouble() / it).toFloat().coerceIn(0f, 1f) }
-                    ?: 0f
-                val fillWidth = size.width * fraction
-                if (fillWidth > 0f) {
-                    val corner = size.height / 2f
-                    drawRoundRect(
-                        color = PlayerWhite,
-                        size = Size(fillWidth, size.height),
-                        cornerRadius = CornerRadius(corner, corner),
-                    )
-                }
-            },
+    PositionBar(
+        positionMs = { position.value },
+        durationMs = duration,
+        entryId = entryId,
+        enabled = audio.canSeek,
+        onSeek = { target ->
+            val latest = playback.state.value.audio
+            if (latest.selection?.queueEntryId == entryId && latest.canSeek) playback.seekTo(target)
+        },
+        scale = scale,
+        semanticsLabel = label,
+        semanticsState = spokenPlaybackPosition(shownPosition, duration),
     )
 }
 

@@ -285,6 +285,8 @@
     <string name="player_shuffle_on">nyala</string>
     <string name="player_shuffle_off">mati</string>
     <string name="player_position_label">Posisi pemutaran</string>
+    <string name="player_position_forward">Maju 5 detik</string>
+    <string name="player_position_back">Mundur 5 detik</string>
     <string name="player_paused_position">Posisi jeda %1$s</string>
     <string name="player_position_of">%1$s dari %2$s</string>
     <string name="player_open_artist">Buka artis</string>
