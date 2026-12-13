@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,15 +21,21 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import senada.app.theme.LocalSenadaLook
 import senada.liquid.liquefiable
 
@@ -67,10 +74,15 @@ internal fun GlassTabBar(
                 else center.snapTo(targetX.value)
             }
         }
-        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !center.isRunning) {
+        var dragging by remember { mutableStateOf(false) }
+        val drag = rememberTabDrag(center, tabWidth, tabCount, selectedIndex, onSelect) { dragging = it }
+        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !center.isRunning && !dragging) {
             GlassRendering.Solid
         } else rendering
-        val barModifier = remember(source) { Modifier.fillMaxSize().then(source) }
+        val canDrag = !compact && selectedIndex != null
+        val barModifier = remember(source, canDrag, drag) {
+            Modifier.fillMaxSize().then(source).then(if (canDrag) drag else Modifier)
+        }
         GlassPanel(CircleShape, barModifier) {
             if (compact) {
                 if (compactContent != null) compactContent() else selectedIndex?.let { tab(it, true) }
@@ -82,6 +94,55 @@ internal fun GlassTabBar(
             TabLens(lensRendering, center, alpha, Modifier.matchParentSize())
         }
     }
+}
+
+/**
+ * Lets a finger slide the lens along the bar. The lens follows the finger and, on release,
+ * the tab under it is selected; releasing over the current tab springs the lens back.
+ */
+@Composable
+private fun rememberTabDrag(
+    center: Animatable<Float, AnimationVector1D>,
+    tabWidth: Dp,
+    tabCount: Int,
+    selectedIndex: Int?,
+    onSelect: (Int) -> Unit,
+    onDragging: (Boolean) -> Unit,
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val currentSelected by rememberUpdatedState(selectedIndex)
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentOnDragging by rememberUpdatedState(onDragging)
+    return remember(center, tabWidth, tabCount, scope) {
+        Modifier.pointerInput(center, tabWidth, tabCount) {
+            fun follow(x: Float) = scope.launch { center.snapTo(dragLensCenter(x.toDp(), TabInset, tabWidth, tabCount).value) }
+            fun release() {
+                currentOnDragging(false)
+                val index = tabIndexAt(center.value.dp, TabInset, tabWidth, tabCount)
+                if (index != currentSelected) {
+                    currentOnSelect(index)
+                } else {
+                    scope.springLensTo(center, TabInset + tabWidth * (index + 0.5f))
+                }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = { offset ->
+                    currentOnDragging(true)
+                    follow(offset.x)
+                },
+                onDragEnd = { release() },
+                onDragCancel = { release() },
+                onHorizontalDrag = { change, _ ->
+                    change.consume()
+                    follow(change.position.x)
+                },
+            )
+        }
+    }
+}
+
+private fun CoroutineScope.springLensTo(center: Animatable<Float, AnimationVector1D>, target: Dp) {
+    launch { center.animateTo(target.value, GlassStyle.lensSpring) }
 }
 
 @Composable
@@ -96,7 +157,7 @@ private fun GlassTabItems(
             val selected = index == selectedIndex
             Box(
                 modifier = Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                    .selectable(selected, role = Role.Tab, onClick = { onSelect(index) }),
+                    .selectable(selected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) { tab(index, selected) }
         }
