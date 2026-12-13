@@ -5,12 +5,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import senada.liquid.internal.LiquidShader
 
 class GlassStyleTest {
     @Test
     fun panelLensSheetValuesMatchSpec() {
-        assertEquals(GlassValues(0.2f, 0.5f, 0.1f, 0.55f, Color.Unspecified), GlassStyle.values(GlassKind.Panel))
-        assertEquals(GlassValues(0.22f, 0.6f, 0.12f, 0.7f, Color.Unspecified), GlassStyle.values(GlassKind.Lens))
+        assertEquals(GlassValues(0.2f, 0.5f, 0.1f, 1.0f, Color.Unspecified), GlassStyle.values(GlassKind.Panel))
+        assertEquals(GlassValues(0.22f, 0.6f, 0.12f, 1.0f, Color.Unspecified), GlassStyle.values(GlassKind.Lens))
         assertEquals(GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f)), GlassStyle.values(GlassKind.Sheet))
     }
 
@@ -37,5 +38,13 @@ class GlassStyleTest {
         assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Panel))
         assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Lens))
         assertFalse(glassUsesTextShadow(GlassRendering.Solid, GlassKind.Sheet))
+    }
+
+    @Test
+    fun glassTintAndRimShowOnAnEmptyBackground() {
+        assertFalse(LiquidShader.contains("tint.rgb * fragColor.a"), "the tint must not scale with the content behind the glass")
+        assertFalse(LiquidShader.contains(") * fragColor.a;"), "the rim must not scale with the content behind the glass")
+        assertTrue(LiquidShader.contains("const float RIM_WIDTH = 3.5;"))
+        assertTrue(LiquidShader.contains("const float BEVEL_GLOW = 0.12;"))
     }
 }
