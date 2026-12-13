@@ -59,23 +59,43 @@ import senada.app.appString
 import senada.app.detail.detailTitleBarVisible
 import senada.app.glass.GlassKind
 import senada.app.glass.GlassPanel
+import senada.app.glass.LocalLiquidState
 import senada.app.glass.glassIconShadow
 import senada.app.tabs.LibraryFilter
 import senada.app.theme.LocalSenadaLook
 import senada.library.Playlist
 import senada.library.PlaylistSummary
+import senada.liquid.liquefiable
 import senada.resources.Res
 import senada.resources.action_back
 import senada.resources.playlist_back_all
 import senada.resources.profile_back_to
 
 private const val STATUS_SCRIM_ALPHA = 0.35f
+private const val TITLE_BAR_SCRIM_ALPHA = 0.92f
 private const val TITLE_BAR_FADE_MS = 180
 private val STATUS_SCRIM_EXTRA = 24.dp
+private val TITLE_BAR_HOLD_BELOW_STATUS = 56.dp
+private val TITLE_BAR_SCRIM_FADE = 24.dp
 private val TITLE_BAR_TOP_OFFSET = 6.dp
 private val TITLE_BAR_EDGE_PADDING = 12.dp
 private val TITLE_BAR_BUTTON_SIZE = 44.dp
 private val TITLE_BAR_TOUCH_SIZE = 48.dp
+
+internal fun detailTitleBarScrimHeight(statusTop: Dp): Dp =
+    statusTop.coerceAtLeast(0.dp) + TITLE_BAR_HOLD_BELOW_STATUS + TITLE_BAR_SCRIM_FADE
+
+internal fun detailTitleBarScrimStops(statusTop: Dp): List<Pair<Float, Float>> {
+    val safeTop = statusTop.coerceAtLeast(0.dp)
+    val hold = safeTop + TITLE_BAR_HOLD_BELOW_STATUS
+    val total = hold + TITLE_BAR_SCRIM_FADE
+    val holdFraction = (hold / total).coerceIn(0f, 1f)
+    return listOf(
+        0f to TITLE_BAR_SCRIM_ALPHA,
+        holdFraction to TITLE_BAR_SCRIM_ALPHA,
+        1f to 0f,
+    )
+}
 
 internal enum class DetailPageKind {
     None,
@@ -188,31 +208,54 @@ internal fun BoxScope.DetailTitleBar(
         exit = if (instant) ExitTransition.None else fadeOut(tween(TITLE_BAR_FADE_MS)),
         modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
     ) {
-        val density = LocalDensity.current
-        val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+        val statusTop = with(LocalDensity.current) { WindowInsets.safeDrawing.getTop(this).toDp() }
         val backDescription = if (backLabel != null) {
             appString(Res.string.profile_back_to, backLabel)
         } else {
             appString(Res.string.action_back)
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(
-                    top = statusTop + TITLE_BAR_TOP_OFFSET,
-                    start = TITLE_BAR_EDGE_PADDING,
-                    end = TITLE_BAR_EDGE_PADDING,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            DetailBarBackButton(contentDescription = backDescription, onClick = onBack)
-            if (title.isNotBlank()) {
-                DetailBarTitlePill(title = title, modifier = Modifier.weight(1f, fill = false))
+        Box(modifier = Modifier.fillMaxWidth()) {
+            DetailTitleBarScrim(statusTop = statusTop)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    .padding(
+                        top = statusTop + TITLE_BAR_TOP_OFFSET,
+                        start = TITLE_BAR_EDGE_PADDING,
+                        end = TITLE_BAR_EDGE_PADDING,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DetailBarBackButton(contentDescription = backDescription, onClick = onBack)
+                if (title.isNotBlank()) {
+                    DetailBarTitlePill(title = title, modifier = Modifier.weight(1f, fill = false))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun DetailTitleBarScrim(statusTop: Dp) {
+    val background = MaterialTheme.colorScheme.background
+    val liquidState = LocalLiquidState.current
+    val totalHeight = detailTitleBarScrimHeight(statusTop)
+    val brush = remember(background, statusTop) {
+        Brush.verticalGradient(
+            *detailTitleBarScrimStops(statusTop)
+                .map { (at, alpha) -> at to background.copy(alpha = alpha) }
+                .toTypedArray(),
+        )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(totalHeight)
+            .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
+            .background(brush),
+    )
 }
 
 @Composable
