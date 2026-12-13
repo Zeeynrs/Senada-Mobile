@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import senada.app.theme.LocalSenadaLook
 import senada.liquid.liquefiable
@@ -89,18 +88,22 @@ internal fun GlassTabBar(
             onDragging = { dragging = it },
             onPress = { down ->
                 val target = if (down) GlassStyle.lensPressScale else 1f
+                val spring = if (down) GlassStyle.lensPressSpring else GlassStyle.lensReleaseSpring
                 scope.launch {
                     if (look.animationScale == 0f) pressScale.snapTo(target)
-                    else pressScale.animateTo(target, GlassStyle.lensPressSpring)
+                    else pressScale.animateTo(target, spring)
                 }
             },
         )
         val lensActive by remember(center, pressScale) {
             derivedStateOf { center.isRunning || pressScale.value > 1.001f }
         }
-        val lensRendering = if (GlassStyle.lensRefractsOnlyWhileMoving && !lensActive && !dragging) {
-            GlassRendering.Solid
-        } else rendering
+        // The clear glass fades into the resting pill instead of switching in one frame.
+        val liquidAmount = animateFloatAsState(
+            targetValue = if (!GlassStyle.lensRefractsOnlyWhileMoving || lensActive || dragging) 1f else 0f,
+            animationSpec = look.tweenOrSnap(GlassStyle.lensLiquidFadeMillis),
+            label = "Dock lens glass",
+        )
         val canDrag = !compact && selectedIndex != null
         val barModifier = remember(source, canDrag, drag) {
             Modifier.fillMaxSize().then(source).then(if (canDrag) drag else Modifier)
@@ -113,7 +116,7 @@ internal fun GlassTabBar(
             }
         }
         if (showLens) {
-            TabLens(lensRendering, center, pressScale, alpha, tabWidth, Modifier.matchParentSize())
+            TabLens(rendering, liquidAmount, center, pressScale, alpha, tabWidth, Modifier.matchParentSize())
         }
     }
 }
@@ -147,10 +150,12 @@ private fun rememberTabDrag(
             fun release() {
                 currentOnDragging(false)
                 val index = tabIndexAt(center.targetValue.dp, TabInset, tabWidth, tabCount)
-                if (index != currentSelected) {
-                    currentOnSelect(index)
-                } else {
-                    scope.springLensTo(center, TabInset + tabWidth * (index + 0.5f))
+                val target = (TabInset + tabWidth * (index + 0.5f)).value
+                // Glide into the tab first and switch screens once the lens has landed, so building the
+                // new screen can't make the lens skip frames.
+                scope.launch {
+                    center.animateTo(target, GlassStyle.lensSettleSpring)
+                    if (index != currentSelected) currentOnSelect(index)
                 }
             }
             awaitEachGesture {
@@ -170,10 +175,6 @@ private fun rememberTabDrag(
             }
         }
     }
-}
-
-private fun CoroutineScope.springLensTo(center: Animatable<Float, AnimationVector1D>, target: Dp) {
-    launch { center.animateTo(target.value, GlassStyle.lensSpring) }
 }
 
 @Composable
@@ -198,6 +199,7 @@ private fun GlassTabItems(
 @Composable
 private fun TabLens(
     rendering: GlassRendering,
+    liquidAmount: State<Float>,
     center: Animatable<Float, AnimationVector1D>,
     pressScale: Animatable<Float, AnimationVector1D>,
     alpha: State<Float>,
@@ -214,10 +216,17 @@ private fun TabLens(
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeable.placeRelative(x.roundToPx(), (constraints.maxHeight - placeable.height) / 2)
         }
-    }.graphicsLayer { this.alpha = alpha.value }
-    if (rendering == GlassRendering.Liquid) {
-        GlassPanel(CircleShape, lens, GlassKind.Lens) {}
-    } else {
-        Box(lens.background(GlassStyle.solidLensFill, CircleShape))
+    }
+    val showGlass by remember(liquidAmount) { derivedStateOf { liquidAmount.value > 0.001f } }
+    val showPill by remember(liquidAmount) { derivedStateOf { liquidAmount.value < 0.999f } }
+    if (showPill || rendering != GlassRendering.Liquid) {
+        Box(
+            lens.graphicsLayer {
+                this.alpha = alpha.value * if (rendering == GlassRendering.Liquid) 1f - liquidAmount.value else 1f
+            }.background(GlassStyle.solidLensFill, CircleShape),
+        )
+    }
+    if (showGlass && rendering == GlassRendering.Liquid) {
+        GlassPanel(CircleShape, lens.graphicsLayer { this.alpha = alpha.value * liquidAmount.value }, GlassKind.Lens) {}
     }
 }
