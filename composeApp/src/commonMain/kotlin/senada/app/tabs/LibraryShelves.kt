@@ -38,9 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -111,6 +115,9 @@ private val FavoritePillBrush = Brush.linearGradient(listOf(Color(0xFFE13D64), C
 private val ArtistPlaceholderFill = Color.White.copy(alpha = 0.10f)
 private val EmptySleeveFill = Color.White.copy(alpha = 0.06f)
 private val EmptySleeveBorder = Color.White.copy(alpha = 0.16f)
+private val SleeveShadowOuter = Color.Black.copy(alpha = 0.14f)
+private val SleeveShadowMid = Color.Black.copy(alpha = 0.22f)
+private val SleeveShadowInner = Color.Black.copy(alpha = 0.28f)
 
 private val libraryShelfAccentCache = ArtworkAccentCache()
 
@@ -386,11 +393,11 @@ private fun PlaylistVinylSleeveItem(
 
 @Composable
 private fun PlaylistVinylArtwork(cover: PlaylistCover, accent: Color?) {
-    val coverShape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius)
+    val coverRadius = LocalSenadaLook.current.listCoverRadius
+    val coverShape = remember(coverRadius) { RoundedCornerShape(coverRadius) }
     Box(modifier = Modifier.size(width = PlaylistShelfItemWidth, height = PlaylistSleeveSize)) {
         VinylRecord(
             labelColor = accent,
-            rotationDegrees = 0f,
             modifier = Modifier
                 .offset(x = PlaylistDiscOffsetX, y = PlaylistDiscOffsetY)
                 .size(PlaylistDiscSize),
@@ -398,12 +405,8 @@ private fun PlaylistVinylArtwork(cover: PlaylistCover, accent: Color?) {
         Box(
             modifier = Modifier
                 .size(PlaylistSleeveSize)
-                .shadow(
-                    elevation = 10.dp,
-                    shape = coverShape,
-                    ambientColor = Color.Black.copy(alpha = 0.55f),
-                    spotColor = Color.Black.copy(alpha = 0.55f),
-                ),
+                .graphicsLayer {}
+                .drawCachedSleeveShadow(coverRadius),
         ) {
             PlaylistRowCover(
                 cover = cover,
@@ -413,6 +416,28 @@ private fun PlaylistVinylArtwork(cover: PlaylistCover, accent: Color?) {
                 iconSize = 36.dp,
             )
         }
+    }
+}
+
+/** Menggambar bayangan lembut sampul yang di-cache agar geser rak tidak menghitung shadow 3D per bingkai. */
+private fun Modifier.drawCachedSleeveShadow(cornerRadius: Dp): Modifier = drawWithCache {
+    val baseCorner = cornerRadius.toPx()
+    val outerSpread = 4.dp.toPx()
+    val midSpread = 2.dp.toPx()
+    val innerSpread = 0.5.dp.toPx()
+    val outerTopLeft = Offset(-outerSpread + 2.dp.toPx(), -outerSpread + 4.dp.toPx())
+    val outerSize = Size(size.width + outerSpread * 2f, size.height + outerSpread * 2f)
+    val outerCorner = CornerRadius(baseCorner + outerSpread)
+    val midTopLeft = Offset(-midSpread + 1.5.dp.toPx(), -midSpread + 3.dp.toPx())
+    val midSize = Size(size.width + midSpread * 2f, size.height + midSpread * 2f)
+    val midCorner = CornerRadius(baseCorner + midSpread)
+    val innerTopLeft = Offset(-innerSpread + 1.dp.toPx(), -innerSpread + 2.dp.toPx())
+    val innerSize = Size(size.width + innerSpread * 2f, size.height + innerSpread * 2f)
+    val innerCorner = CornerRadius(baseCorner + innerSpread)
+    onDrawBehind {
+        drawRoundRect(color = SleeveShadowOuter, topLeft = outerTopLeft, size = outerSize, cornerRadius = outerCorner)
+        drawRoundRect(color = SleeveShadowMid, topLeft = midTopLeft, size = midSize, cornerRadius = midCorner)
+        drawRoundRect(color = SleeveShadowInner, topLeft = innerTopLeft, size = innerSize, cornerRadius = innerCorner)
     }
 }
 

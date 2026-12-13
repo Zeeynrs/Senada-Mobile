@@ -153,19 +153,17 @@ private fun VinylSleeveCover(
     }
 }
 
-/** Piringan hitam statis atau berputar pada sudut [rotationDegrees], berbagi gambar alur yang di-cache. */
+/** Piringan hitam statis dengan layer terpisah, berbagi gambar alur yang di-cache. */
 @Composable
 internal fun VinylRecord(
     labelColor: Color?,
-    rotationDegrees: Float,
     modifier: Modifier = Modifier,
 ) {
-    val positioned = if (rotationDegrees != 0f) {
-        modifier.graphicsLayer { rotationZ = rotationDegrees }
-    } else {
-        modifier
-    }
-    Box(modifier = positioned.drawCachedVinylDisc(accent = labelColor ?: DefaultStaticVinylLabelColor))
+    Box(
+        modifier = modifier
+            .graphicsLayer {}
+            .drawCachedVinylDisc(accent = labelColor ?: DefaultStaticVinylLabelColor),
+    )
 }
 
 /** Piringan hitam dengan alur, label aksen, dan lubang tengah; berputar hanya saat [spinning] benar. */
