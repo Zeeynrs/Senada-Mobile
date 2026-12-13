@@ -13,6 +13,7 @@ import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import senada.library.ListenPeriod
 import senada.lyrics.LyricsAppearance
 
 class AppearanceTest {
@@ -205,6 +206,28 @@ class AppearanceTest {
         assertEquals(false, preferences.settings?.playerBackdropFromCover)
         preferences.selectAnimationSpeed(AnimationSpeed.Slow)
         assertEquals(AnimationSpeed.Slow, preferences.settings?.animation)
+        preferences.selectListenPeriod(ListenPeriod.Year)
+        assertEquals(ListenPeriod.Year, preferences.settings?.listenPeriod)
+    }
+
+    @Test
+    fun listenPeriodRoundTrips() {
+        var saved: String? = null
+        val store = AppearanceStore({ saved }, { saved = it })
+        store.save(Appearance(listenPeriod = ListenPeriod.Year))
+        assertEquals(ListenPeriod.Year, store.load().listenPeriod)
+        assertEquals(
+            JsonPrimitive("Year"),
+            Json.parseToJsonElement(requireNotNull(saved)).jsonObject["listenPeriod"],
+        )
+    }
+
+    @Test
+    fun missingListenPeriodDefaultsToMonth() {
+        val legacy = """{"version":4,"coverRadius":16,"glass":true}"""
+        assertEquals(ListenPeriod.Month, AppearanceStore({ legacy }, {}).load().listenPeriod)
+        val unknown = """{"version":4,"listenPeriod":"Decade"}"""
+        assertEquals(ListenPeriod.Month, AppearanceStore({ unknown }, {}).load().listenPeriod)
     }
 
     @Test

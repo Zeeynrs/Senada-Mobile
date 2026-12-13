@@ -19,6 +19,7 @@ import senada.app.theme.rememberSystemReduceMotion
 import senada.app.theme.senadaColorScheme
 import senada.app.theme.senadaLook
 import senada.app.theme.senadaTypography
+import senada.library.ListenPeriod
 import senada.lyrics.LyricsAppearance
 
 private val artworkColors = ArtworkAccentCache()
@@ -63,6 +64,8 @@ internal class AppearancePreferences(private val store: AppearanceStore) {
         AppStrings.setLanguage(language)
         update { it.copy(language = language) }
     }
+
+    fun selectListenPeriod(period: ListenPeriod) = update { it.copy(listenPeriod = period) }
 
     private fun update(change: (Appearance) -> Appearance) {
         val previous = settings ?: return

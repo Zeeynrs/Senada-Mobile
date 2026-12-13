@@ -123,6 +123,7 @@ import senada.catalog.canOpenArtist
 import senada.library.FollowedArtist
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
+import senada.library.ListeningSummary
 import senada.library.Playlist
 import senada.library.discoverSeeds
 import senada.library.listeningStats
@@ -269,7 +270,7 @@ internal fun AppShell(
     } else {
         emptyList()
     }
-    var listenPeriod by rememberSaveable { mutableStateOf(ListenPeriod.Month) }
+    val listenPeriod = appearance.settings?.listenPeriod ?: ListenPeriod.Month
     val listeningSummary = if (listeningStatsOpen) {
         key(listenPeriod) {
             remember(library, screenVisible) { library.listeningStats(listenPeriod) }.collectAsState(null).value
@@ -309,9 +310,15 @@ internal fun AppShell(
         if (screenVisible) updater.checkIfDue(saveDataActive = saveData)
     }
     val profileRoot = navigator.destination == AppDestination.Profile && profileRoute == null && currentCatalogRoute == null
-    val profileSummary = if (profileRoot) {
-        remember(library, screenVisible) { library.listeningStats(ListenPeriod.Month) }.collectAsState(null).value
+    var lastProfileSummary by remember { mutableStateOf<ListeningSummary?>(null) }
+    val liveProfileSummary = if (profileRoot) {
+        remember(library, listenPeriod, screenVisible) { library.listeningStats(listenPeriod) }
+            .collectAsState(lastProfileSummary).value
     } else null
+    LaunchedEffect(liveProfileSummary) {
+        if (liveProfileSummary != null) lastProfileSummary = liveProfileSummary
+    }
+    val profileSummary = if (profileRoot) liveProfileSummary ?: lastProfileSummary else null
     val oldestListening = if (profileRoot) {
         remember(library) { library.oldestListeningStartedAt() }.collectAsState(null).value
     } else null
@@ -600,7 +607,7 @@ internal fun AppShell(
                         }
                     }
                     when (profileRoute) {
-                        ProfileRoute.Stats -> listeningStatsScreen(listeningSummary, listenPeriod, favoriteIds, actions) { listenPeriod = it }
+                        ProfileRoute.Stats -> listeningStatsScreen(listeningSummary, listenPeriod, favoriteIds, actions, appearance::selectListenPeriod)
                         ProfileRoute.MostPlayed -> mostPlayedScreen(mostPlayed, favoriteIds, actions)
                         ProfileRoute.Appearance -> item { AppearanceSection(appearance) }
                         ProfileRoute.Lyrics -> item { LyricsSettingsSection(appearance) }
