@@ -924,6 +924,7 @@
     <string name="library_filter_artists">Artists</string>
     <string name="library_filter_history">History</string>
     <string name="library_filter_a11y">Library filter %1$s</string>
+    <string name="library_filter_close_a11y">Close %1$s</string>
     <string name="library_shortcut_favorites">Favorites</string>
     <string name="library_shortcut_offline">Offline</string>
     <string name="library_shortcut_offline_sub">Downloaded songs</string>
