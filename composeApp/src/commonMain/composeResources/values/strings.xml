@@ -112,6 +112,17 @@
     <string name="profile_top_artist_label">Top artist</string>
     <string name="profile_top_track_label">Top track</string>
     <string name="profile_none_yet">None yet</string>
+    <string name="profile_period_week">Week</string>
+    <string name="profile_period_month">Month</string>
+    <string name="profile_period_year">Year</string>
+    <string name="profile_period_all">All</string>
+    <string name="profile_card_empty_invite">Play a song to start filling your card</string>
+    <string name="profile_card_stats_line">%1$s · %2$s</string>
+    <string name="profile_card_time_a11y">%1$s %2$s</string>
+    <string name="profile_card_a11y_summary">%1$s, %2$s, %3$s, %4$s, %5$s</string>
+    <string name="profile_card_a11y_empty">%1$s, %2$s, %3$s. %4$s</string>
+    <string name="profile_card_a11y_loading">%1$s, %2$s, loading listening stats</string>
+    <string name="profile_card_open_stats_a11y">Open listening stats</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_name_field">Name</string>
     <string name="profile_name_a11y">Profile name</string>
@@ -187,6 +198,10 @@
         <item quantity="other">%1$d playlists</item>
     </plurals>
     <plurals name="play_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <plurals name="profile_play_count">
         <item quantity="one">%1$d play</item>
         <item quantity="other">%1$d plays</item>
     </plurals>

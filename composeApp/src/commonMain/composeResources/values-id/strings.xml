@@ -112,6 +112,17 @@
     <string name="profile_top_artist_label">Artis teratas</string>
     <string name="profile_top_track_label">Lagu teratas</string>
     <string name="profile_none_yet">Belum ada</string>
+    <string name="profile_period_week">Minggu</string>
+    <string name="profile_period_month">Bulan</string>
+    <string name="profile_period_year">Tahun</string>
+    <string name="profile_period_all">Semua</string>
+    <string name="profile_card_empty_invite">Putar lagu untuk mulai mengisi kartumu</string>
+    <string name="profile_card_stats_line">%1$s · %2$s</string>
+    <string name="profile_card_time_a11y">%1$s %2$s</string>
+    <string name="profile_card_a11y_summary">%1$s, %2$s, %3$s, %4$s, %5$s</string>
+    <string name="profile_card_a11y_empty">%1$s, %2$s, %3$s. %4$s</string>
+    <string name="profile_card_a11y_loading">%1$s, %2$s, memuat statistik dengar</string>
+    <string name="profile_card_open_stats_a11y">Buka statistik dengar</string>
     <string name="profile_edit_title">Ubah profil</string>
     <string name="profile_name_field">Nama</string>
     <string name="profile_name_a11y">Nama profil</string>
@@ -184,6 +195,9 @@
     </plurals>
     <plurals name="play_count">
         <item quantity="other">%1$d kali diputar</item>
+    </plurals>
+    <plurals name="profile_play_count">
+        <item quantity="other">%1$d putaran</item>
     </plurals>
     <plurals name="minute_count">
         <item quantity="other">%1$d menit</item>
