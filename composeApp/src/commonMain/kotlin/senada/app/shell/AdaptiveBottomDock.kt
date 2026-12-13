@@ -95,7 +95,7 @@ internal fun rememberDockScrollConnection(dock: DockScrollState, list: LazyListS
     }
 }
 
-private data class DockPlacement(
+internal data class DockPlacement(
     val tabsX: Int,
     val tabsWidth: Int,
     val tabsHeight: Int,
@@ -107,7 +107,7 @@ private data class DockPlacement(
     val totalHeight: Int,
 )
 
-private fun computeDockPlacement(
+internal fun computeDockPlacement(
     width: Int,
     rowHeightPx: Int,
     gap: Int,
