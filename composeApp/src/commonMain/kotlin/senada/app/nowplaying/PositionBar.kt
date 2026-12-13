@@ -17,10 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -44,8 +42,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import senada.app.LocalAppLanguage
 import senada.app.accessibleDuration
 import senada.app.appString
@@ -63,6 +59,7 @@ internal fun PositionBar(
     durationMs: Long?,
     entryId: Long?,
     enabled: Boolean,
+    isLoading: Boolean,
     onSeek: (Long) -> Unit,
     scale: Float,
     semanticsLabel: String,
@@ -73,34 +70,39 @@ internal fun PositionBar(
     val canSeek = enabled && duration != null
     val currentEntry by rememberUpdatedState(entryId)
     val latestPosition by rememberUpdatedState(positionMs)
+    val latestLoading by rememberUpdatedState(isLoading)
     val latestSeek by rememberUpdatedState(onSeek)
-    var touched by remember(entryId, duration, canSeek) { mutableStateOf<Float?>(null) }
-    var pendingSeek by remember(entryId, duration, canSeek) { mutableStateOf<Long?>(null) }
-    val seek: (Long) -> Unit = { target ->
-        pendingSeek = target
-        latestSeek(target)
+    val scrub = remember(entryId, duration, canSeek) { PositionScrubState(entryId, duration) }
+    LaunchedEffect(scrub, scrub.pendingSeek) {
+        val pending = scrub.pendingSeek ?: return@LaunchedEffect
+        scrub.holdUntilSettled(
+            pending,
+            snapshotFlow { PositionScrubPlayback(latestPosition(), latestLoading) },
+        )
     }
-    LaunchedEffect(entryId, duration, canSeek, pendingSeek) {
-        val target = pendingSeek ?: return@LaunchedEffect
-        withTimeoutOrNull(POSITION_SCRUB_TIMEOUT_MS) {
-            snapshotFlow { latestPosition() }.first { !holdScrub(target, it, elapsedMs = 0L) }
-        }
-        pendingSeek = null
-    }
-    val scrub = touched ?: pendingSeek?.let { shownFraction(null, it, duration) }
-    val preview = if (scrub != null && duration != null) scrubPositionMs(scrub, duration) else null
+    val preview = scrub.previewPositionMs
     val reportedSecond by remember { derivedStateOf { latestPosition().coerceAtLeast(0L) / 1_000L } }
+    val shownPositionMs = preview ?: (reportedSecond * 1_000L)
     val touchHeight = (48.dp * scale).coerceAtLeast(48.dp)
     Box(modifier.fillMaxWidth().height(touchHeight)) {
-        PositionTrack(scale, touched != null) { shownFraction(scrub, positionMs(), duration) }
-        PositionTimes(preview ?: (reportedSecond * 1_000L), duration, touched != null, scale)
+        PositionTrack(scale, scrub.touchedFraction != null) { scrub.shownFraction(positionMs()) }
+        PositionTimes(shownPositionMs, duration, scrub.touchedFraction != null, scale)
         val barSemantics = positionBarSemantics(
-            semanticsLabel, preview?.let { spokenPlaybackPosition(it, duration) } ?: semanticsState,
-            { preview ?: latestPosition() }, duration, canSeek, seek,
+            label = semanticsLabel,
+            state = preview?.let { spokenPlaybackPosition(it, duration) } ?: semanticsState,
+            positionMs = shownPositionMs,
+            durationMs = duration,
+            enabled = canSeek,
+            onSetProgress = { fraction ->
+                if (duration != null) scrub.seekTo(scrubPositionMs(fraction, duration), latestSeek)
+            },
+            onStep = { forward ->
+                scrub.step(scrub.previewPositionMs ?: latestPosition(), forward, latestSeek)
+            },
         )
         val gestures = if (canSeek) {
-            Modifier.positionBarGestures(entryId, duration, { touched = it }) { fraction ->
-                seekTargetOnRelease(fraction, duration, entryId, currentEntry)?.let(seek)
+            Modifier.positionBarGestures(scrub, { scrub.touchedFraction = it }) { fraction ->
+                scrub.release(fraction, currentEntry, latestSeek)
             }
         } else Modifier
         Box(Modifier.matchParentSize().excludeSystemGestures().then(barSemantics).then(gestures))
@@ -119,10 +121,11 @@ internal fun spokenPlaybackPosition(positionMs: Long, durationMs: Long?): String
 private fun positionBarSemantics(
     label: String,
     state: String,
-    positionMs: () -> Long,
+    positionMs: Long,
     durationMs: Long?,
     enabled: Boolean,
-    seek: (Long) -> Unit,
+    onSetProgress: (Float) -> Unit,
+    onStep: (Boolean) -> Unit,
 ): Modifier {
     val forward = appString(Res.string.player_position_forward)
     val back = appString(Res.string.player_position_back)
@@ -130,21 +133,21 @@ private fun positionBarSemantics(
     return Modifier.semantics {
         contentDescription = label
         stateDescription = state
-        progressBarRangeInfo = ProgressBarRangeInfo(shownFraction(null, positionMs(), durationMs), 0f..1f, steps)
+        progressBarRangeInfo = ProgressBarRangeInfo(positionFraction(positionMs, durationMs), 0f..1f, steps)
         if (enabled && durationMs != null) {
             setProgress { fraction ->
                 if (!fraction.isFinite()) false else {
-                    seek(scrubPositionMs(fraction, durationMs))
+                    onSetProgress(fraction)
                     true
                 }
             }
             customActions = listOf(
                 CustomAccessibilityAction(back) {
-                    seek((positionMs() - POSITION_A11Y_STEP_MS).coerceAtLeast(0L))
+                    onStep(false)
                     true
                 },
                 CustomAccessibilityAction(forward) {
-                    seek((positionMs() + POSITION_A11Y_STEP_MS).coerceAtMost(durationMs))
+                    onStep(true)
                     true
                 },
             )
@@ -153,11 +156,10 @@ private fun positionBarSemantics(
 }
 
 private fun Modifier.positionBarGestures(
-    entryId: Long?,
-    durationMs: Long?,
+    key: Any,
     onTouch: (Float?) -> Unit,
     onRelease: (Float) -> Unit,
-): Modifier = pointerInput(entryId, durationMs) {
+): Modifier = pointerInput(key) {
     awaitEachGesture {
         val down = awaitFirstDown()
         down.consume()
