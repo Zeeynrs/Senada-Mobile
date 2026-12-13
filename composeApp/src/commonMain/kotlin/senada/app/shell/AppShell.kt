@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -343,7 +345,8 @@ internal fun AppShell(
     val hasQueue = showsMiniPlayer(state)
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
-    val imeVisible by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val imeVisibleState = remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
+    val imeVisible = imeVisibleState.value
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
     val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
         rememberLazyListState()
@@ -366,15 +369,29 @@ internal fun AppShell(
     } else {
         SleepTimerState.Off
     }
-    val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
-    val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+    val systemBarsInsets = WindowInsets.systemBars
+    val cutoutInsets = WindowInsets.displayCutout
+    val safeTop by remember(systemBarsInsets, cutoutInsets, density) {
+        derivedStateOf { with(density) { maxOf(systemBarsInsets.getTop(this), cutoutInsets.getTop(this)).toDp() } }
+    }
+    val safeBottom by remember(systemBarsInsets, cutoutInsets, density) {
+        derivedStateOf { with(density) { maxOf(systemBarsInsets.getBottom(this), cutoutInsets.getBottom(this)).toDp() } }
+    }
     val dockBottomInset = maxOf(24.dp, safeBottom)
     val dockHeight = dockRowHeight()
     val dockScroll = remember(listState, imeVisible) { DockScrollState() }
     val dockScrollConnection = rememberDockScrollConnection(dockScroll, listState)
-    val searchDock = rememberShellSearchDockState(navigator, dockScroll, imeVisible)
+    val searchDock = rememberShellSearchDockState(navigator, dockScroll, imeVisibleState)
     val paddingOverlay = bottomOverlayVisibility(imeVisible, profileDetail, hasQueue, searchDock.searchMode)
-    val bottomPadding = shellBottomPadding(imeVisible, paddingOverlay, safeBottom, dockBottomInset, dockHeight, searchDock.searchMode)
+    val bottomPadding = shellBottomPadding(
+        imeVisible = imeVisible,
+        paddingOverlay = paddingOverlay,
+        safeBottom = safeBottom,
+        dockBottomInset = dockBottomInset,
+        dockHeight = dockHeight,
+        searchMode = searchDock.searchMode,
+        floatingFiltersHeight = searchDock.floatingFiltersHeight,
+    )
     LaunchedEffect(profileRoute, focusSoundFxSpeed) {
         if (profileRoute == ProfileRoute.SoundFx && focusSoundFxSpeed) {
             listState.animateScrollToItem(soundFxSpeedItemIndex(fullAudioEffectsAvailable))

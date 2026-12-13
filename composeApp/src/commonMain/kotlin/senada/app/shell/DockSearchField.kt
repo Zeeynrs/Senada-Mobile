@@ -19,13 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +44,6 @@ internal fun DockSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     lyrics: Boolean,
-    focusRequester: FocusRequester,
     onFocusChange: (Boolean) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -61,9 +60,7 @@ internal fun DockSearchField(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .focusRequester(focusRequester)
-                .onFocusChanged { onFocusChange(it.isFocused) }
-                .semantics { contentDescription = searchLabel },
+                .onFocusChanged { onFocusChange(it.isFocused) },
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White, shadow = textShadow),
             cursorBrush = SolidColor(Color.White),
@@ -72,6 +69,7 @@ internal fun DockSearchField(
             decorationBox = { innerTextField ->
                 DockSearchFieldRow(
                     query = query,
+                    searchLabel = searchLabel,
                     placeholder = placeholder,
                     onClear = { onQueryChange("") },
                     innerTextField = innerTextField,
@@ -84,6 +82,7 @@ internal fun DockSearchField(
 @Composable
 private fun DockSearchFieldRow(
     query: String,
+    searchLabel: String,
     placeholder: String,
     onClear: () -> Unit,
     innerTextField: @Composable () -> Unit,
@@ -100,7 +99,10 @@ private fun DockSearchFieldRow(
             imageVector = SenadaIcons.Search,
             contentDescription = null,
             tint = iconTint,
-            modifier = Modifier.size(20.dp).glassIconShadow(SenadaIcons.Search, iconTint),
+            modifier = Modifier
+                .size(20.dp)
+                .glassIconShadow(SenadaIcons.Search, iconTint)
+                .semantics { text = AnnotatedString(searchLabel) },
         )
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
