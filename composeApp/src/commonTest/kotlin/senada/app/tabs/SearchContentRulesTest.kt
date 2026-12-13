@@ -62,6 +62,34 @@ class SearchContentRulesTest {
     }
 
     @Test
+    fun lyricsFilterWithEmptyFieldShowsLyricsPrompt() {
+        assertEquals(
+            SearchContent.LyricsPrompt,
+            searchContent(query = "", focused = false, hasHistory = false, filter = SearchFilter.Lyrics),
+        )
+        assertEquals(
+            SearchContent.LyricsPrompt,
+            searchContent(query = "", focused = false, hasHistory = true, filter = SearchFilter.Lyrics),
+        )
+        assertEquals(
+            SearchContent.LyricsPrompt,
+            searchContent(query = "", focused = true, hasHistory = true, filter = SearchFilter.Lyrics),
+        )
+        assertEquals(
+            SearchContent.LyricsPrompt,
+            searchContent(query = "   ", focused = true, hasHistory = true, filter = SearchFilter.Lyrics),
+        )
+        assertEquals(
+            SearchContent.Results,
+            searchContent(query = "hati-hati di jalan", focused = true, hasHistory = true, filter = SearchFilter.Lyrics),
+        )
+        assertEquals(
+            SearchContent.Results,
+            searchContent(query = "hati-hati di jalan", focused = false, hasHistory = false, filter = SearchFilter.Lyrics),
+        )
+    }
+
+    @Test
     fun moodsCapAtEightUntilExpanded() {
         val twelve = (1..12).map { "Mood $it" }
         assertEquals(8, visibleMoods(twelve, expanded = false).size)
