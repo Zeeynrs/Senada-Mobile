@@ -2,7 +2,6 @@ package senada.app
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -40,10 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -51,10 +47,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -67,12 +61,14 @@ import senada.app.nowplaying.PlaySource
 import senada.app.nowplaying.PlaySourceState
 import senada.app.shell.SenadaIcons
 import senada.app.tabs.CatalogPlaylistSaveOutcome
+import senada.app.tabs.DeletePlaylistDialog
+import senada.app.tabs.PlaylistMenu
+import senada.app.tabs.PlaylistRowCover
+import senada.app.tabs.RenamePlaylistDialog
 import senada.app.tabs.saveCatalogPlaylist
-import senada.app.theme.LocalSenadaLook
 import senada.app.theme.SenadaPalette
 import senada.catalog.artistChoicesFor
 import senada.catalog.canOpenArtist
-import senada.catalog.youtube.resizeGoogleArtwork
 import senada.library.DEFAULT_ARTIST_SOURCE
 import senada.library.FollowedArtist
 import senada.library.LibraryRepository
@@ -102,8 +98,6 @@ import senada.resources.action_loading
 import senada.resources.action_open
 import senada.resources.action_remove_from_playlist
 import senada.resources.action_remove_from_queue
-import senada.resources.action_rename
-import senada.resources.action_save
 import senada.resources.catalog_type_playlist
 import senada.resources.label_playlist_count_subtitle
 import senada.resources.library_add_to_library
@@ -123,8 +117,6 @@ import senada.resources.player_like
 import senada.resources.player_unlike
 import senada.resources.playlist_add_to_named
 import senada.resources.playlist_back_all
-import senada.resources.playlist_delete_confirm
-import senada.resources.playlist_delete_title
 import senada.resources.playlist_empty
 import senada.resources.playlist_import_title
 import senada.resources.playlist_name_hint
@@ -920,112 +912,6 @@ private fun PlaylistRowContent(
     }
 }
 
-/** Menu ganti nama dan hapus playlist; dipakai bersama tombol ⋯ di daftar dan tekan lama di rak. */
-@Composable
-internal fun PlaylistMenu(
-    playlist: PlaylistSummary,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    actions: LibraryActions,
-    cover: PlaylistCover = PlaylistCover.Placeholder,
-) {
-    var renaming by remember(playlist.id) { mutableStateOf(false) }
-    var deleting by remember(playlist.id) { mutableStateOf(false) }
-    val rowSubtitle = playlistRowSubtitle(playlist.trackCount, LocalAppLanguage.current)
-    if (expanded) {
-        OverflowActionSheet(
-            title = playlist.name,
-            subtitle = rowSubtitle,
-            artwork = { PlaylistRowCover(cover, size = 48.dp) },
-            onDismiss = onDismiss,
-        ) { select ->
-            OverflowActionItem(appString(Res.string.action_rename), SenadaIcons.Edit) { select { renaming = true } }
-            OverflowActionItem(
-                appString(Res.string.playlist_delete_title).removeSuffix("?"),
-                SenadaIcons.Trash,
-            ) { select { deleting = true } }
-        }
-    }
-    if (renaming) {
-        RenamePlaylistDialog(
-            currentName = playlist.name,
-            onDismiss = { renaming = false },
-            onRename = { name ->
-                renaming = false
-                actions.renamePlaylist(playlist.id, name)
-            },
-        )
-    }
-    if (deleting) {
-        DeletePlaylistDialog(
-            playlistName = playlist.name,
-            onDismiss = { deleting = false },
-            onDelete = {
-                deleting = false
-                actions.deletePlaylist(playlist.id)
-            },
-        )
-    }
-}
-
-@Composable
-internal fun PlaylistRowCover(
-    cover: PlaylistCover,
-    size: Dp = 56.dp,
-    shape: Shape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius),
-    imageSize: Int = 120,
-    iconSize: Dp = 24.dp,
-) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = SenadaIcons.Library,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(iconSize),
-        )
-        when (cover) {
-            PlaylistCover.Placeholder -> Unit
-            is PlaylistCover.Single -> {
-                CoverArtworkImage(
-                    url = cover.artworkUrl,
-                    imageSize = imageSize,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
-            is PlaylistCover.Mosaic -> {
-                val tileSize = (imageSize / 2).coerceAtLeast(120)
-                Column(modifier = Modifier.matchParentSize()) {
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        CoverArtworkImage(cover.artworkUrls[0], tileSize, Modifier.weight(1f).fillMaxHeight())
-                        CoverArtworkImage(cover.artworkUrls[1], tileSize, Modifier.weight(1f).fillMaxHeight())
-                    }
-                    Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        CoverArtworkImage(cover.artworkUrls[2], tileSize, Modifier.weight(1f).fillMaxHeight())
-                        CoverArtworkImage(cover.artworkUrls[3], tileSize, Modifier.weight(1f).fillMaxHeight())
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CoverArtworkImage(url: String, imageSize: Int = 120, modifier: Modifier = Modifier) {
-    AsyncImage(
-        model = remember(url, imageSize) { resizeGoogleArtwork(url, imageSize) },
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-    )
-}
-
 @Composable
 private fun CompactActionChip(
     label: String,
@@ -1140,44 +1026,6 @@ internal fun NewPlaylistDialog(actions: LibraryActions, onDismiss: () -> Unit) {
         onDismiss()
         actions.createPlaylist(name)
     }
-}
-
-@Composable
-private fun RenamePlaylistDialog(
-    currentName: String,
-    onDismiss: () -> Unit,
-    onRename: (String) -> Unit,
-) {
-    NameDialog(
-        title = appString(Res.string.action_rename),
-        initial = currentName,
-        confirmLabel = appString(Res.string.action_save),
-        onDismiss = onDismiss,
-        onConfirm = onRename,
-    )
-}
-
-@Composable
-private fun DeletePlaylistDialog(
-    playlistName: String,
-    onDismiss: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val deleteTitle = appString(Res.string.playlist_delete_title)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(deleteTitle, modifier = Modifier.semantics { heading() }) },
-        text = { Text(appString(Res.string.playlist_delete_confirm, playlistName)) },
-        confirmButton = {
-            TextButton(
-                onClick = onDelete,
-                modifier = Modifier.minTouchTarget(),
-            ) { Text(deleteTitle.removeSuffix("?")) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.minTouchTarget()) { Text(appString(Res.string.action_cancel)) }
-        },
-    )
 }
 
 @Composable
