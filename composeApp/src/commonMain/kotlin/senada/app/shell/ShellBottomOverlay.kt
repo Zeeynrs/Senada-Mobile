@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,8 +27,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,8 +73,9 @@ internal fun shellBottomPadding(
     dockBottomInset: Dp,
     dockHeight: Dp,
     searchMode: Boolean = false,
+    floatingFiltersHeight: Dp = FloatingFiltersHeight,
 ): Dp = when {
-    searchMode && imeVisible -> SearchImeDockGap + dockHeight + DockRowGap + FloatingFiltersHeight + BelowContentGap
+    searchMode && imeVisible -> SearchImeDockGap + dockHeight + DockRowGap + floatingFiltersHeight + BelowContentGap
     imeVisible -> BelowContentGap
     !paddingOverlay.visible -> maxOf(40.dp, safeBottom)
     // Reserve the expanded footprint so hiding the mini player or shrinking the dock can't move the list while scrolling.
@@ -89,83 +93,128 @@ internal data class ShellDockConfig(
 
 @Stable
 internal class ShellSearchDockState(
-    val searchMode: Boolean,
-    val returnTab: AppDestination,
-    val backTarget: AppDestination?,
-    val focused: Boolean,
-    val filtersFloat: Boolean,
-    val moodsExpanded: Boolean,
-    val focusRequester: FocusRequester,
-    val onFocusChange: (Boolean) -> Unit,
-    val onReturn: () -> Unit,
-    val onToggleMoods: () -> Unit,
-    val onClearFocus: () -> Unit,
-)
+    private val navigator: AppNavigator,
+    private val imeVisibleState: State<Boolean>,
+    returnTabState: MutableState<AppDestination> = mutableStateOf(AppDestination.Home),
+    moodsExpandedState: MutableState<Boolean> = mutableStateOf(false),
+    private val clearFocus: () -> Unit = {},
+) {
+    var returnTab by returnTabState
+        private set
+    var moodsExpanded by moodsExpandedState
+        private set
+    private var fieldFocused by mutableStateOf(false)
+    var floatingFiltersHeight by mutableStateOf(FloatingFiltersHeight)
+        private set
+    private var wasSearchMode = dockSearchMode(navigator.destination, navigator.catalogStack.size)
+    private var wasImeVisible = imeVisibleState.value
+
+    val searchMode: Boolean
+        get() = dockSearchMode(navigator.destination, navigator.catalogStack.size)
+
+    val focused: Boolean
+        get() = searchMode && fieldFocused
+
+    val filtersFloat: Boolean
+        get() = filtersFloatAboveField(searchMode, imeVisibleState.value)
+
+    val backTarget: AppDestination?
+        get() = searchBackTarget(searchRoot = searchMode && !navigator.nowPlayingOpen, returnTab = returnTab)
+
+    val onFocusChange: (Boolean) -> Unit = { isFocused ->
+        fieldFocused = searchMode && isFocused
+    }
+
+    val onReturn: () -> Unit = {
+        resetFocus()
+        navigator.select(returnTab)
+    }
+
+    val onToggleMoods: () -> Unit = {
+        moodsExpanded = !moodsExpanded
+    }
+
+    val onClearFocus: () -> Unit = {
+        clearFocus()
+    }
+
+    val onFloatingFiltersHeightChange: (Dp) -> Unit = { height ->
+        if (height > 0.dp) floatingFiltersHeight = height
+    }
+
+    fun syncState(imeVisible: Boolean = imeVisibleState.value) {
+        val inSearchMode = searchMode
+        returnTab = nextReturnTab(returnTab, navigator.destination)
+        if (!inSearchMode) {
+            if (wasSearchMode || fieldFocused) resetFocus()
+        } else if (wasImeVisible && !imeVisible && fieldFocused) {
+            resetFocus()
+        }
+        wasSearchMode = inSearchMode
+        wasImeVisible = imeVisible
+    }
+
+    fun resetFocus() {
+        fieldFocused = false
+        clearFocus()
+    }
+}
 
 @Composable
 internal fun rememberShellSearchDockState(
     navigator: AppNavigator,
     dockScroll: DockScrollState,
-    imeVisible: Boolean,
+    imeVisibleState: State<Boolean>,
 ): ShellSearchDockState {
-    var returnTab by rememberSaveable { mutableStateOf(AppDestination.Home) }
-    LaunchedEffect(navigator.destination) { returnTab = nextReturnTab(returnTab, navigator.destination) }
-    val searchMode = dockSearchMode(navigator.destination, navigator.catalogStack.size)
-    var focused by remember { mutableStateOf(false) }
-    var moodsExpanded by rememberSaveable { mutableStateOf(false) }
-    val focusRequester = remember { FocusRequester() }
+    val returnTabState = rememberSaveable { mutableStateOf(AppDestination.Home) }
+    val moodsExpandedState = rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
-    SearchDockEffects(dockScroll, searchMode, imeVisible, focused, focusManager::clearFocus)
-    val backTarget = searchBackTarget(searchRoot = searchMode && !navigator.nowPlayingOpen, returnTab = returnTab)
-    PlatformBackHandler(enabled = backTarget != null) { backTarget?.let(navigator::select) }
-    return ShellSearchDockState(
-        searchMode = searchMode,
-        returnTab = returnTab,
-        backTarget = backTarget,
-        focused = focused,
-        filtersFloat = filtersFloatAboveField(searchMode, imeVisible),
-        moodsExpanded = moodsExpanded,
-        focusRequester = focusRequester,
-        onFocusChange = { focused = it },
-        onReturn = {
-            focusManager.clearFocus()
-            navigator.select(returnTab)
-        },
-        onToggleMoods = { moodsExpanded = !moodsExpanded },
-        onClearFocus = { focusManager.clearFocus() },
-    )
+    val state = remember(navigator, imeVisibleState, returnTabState, moodsExpandedState, focusManager) {
+        ShellSearchDockState(
+            navigator = navigator,
+            imeVisibleState = imeVisibleState,
+            returnTabState = returnTabState,
+            moodsExpandedState = moodsExpandedState,
+            clearFocus = focusManager::clearFocus,
+        )
+    }
+    SearchDockEffects(dockScroll, state, navigator.destination, imeVisibleState.value)
+    PlatformBackHandler(enabled = state.backTarget != null, onBack = state.onReturn)
+    return state
 }
 
 @Composable
 private fun SearchDockEffects(
     dockScroll: DockScrollState,
-    searchMode: Boolean,
+    searchDock: ShellSearchDockState,
+    destination: AppDestination,
     imeVisible: Boolean,
-    focused: Boolean,
-    clearFocus: () -> Unit,
 ) {
-    dockScroll.locked = searchMode
+    val searchMode = searchDock.searchMode
     LaunchedEffect(dockScroll, searchMode) {
         dockScroll.locked = searchMode
         if (searchMode) dockScroll.expand()
     }
-    var wasImeVisible by remember { mutableStateOf(imeVisible) }
-    LaunchedEffect(imeVisible, searchMode) {
-        if ((!searchMode || (wasImeVisible && !imeVisible)) && focused) clearFocus()
-        wasImeVisible = imeVisible
+    LaunchedEffect(searchDock, destination, searchMode, imeVisible) {
+        searchDock.syncState(imeVisible)
     }
 }
 
 @Composable
-private fun bottomOverlayInsets(searchMode: Boolean, overlayVisible: Boolean, dockBottomInset: Dp): WindowInsets =
-    if (searchMode) {
-        WindowInsets.ime
-            .only(WindowInsetsSides.Bottom)
-            .add(WindowInsets(bottom = SearchImeDockGap))
-            .union(WindowInsets(bottom = dockBottomInset))
-    } else {
-        WindowInsets(bottom = if (overlayVisible) dockBottomInset else 0.dp)
+private fun bottomOverlayInsets(searchMode: Boolean, overlayVisible: Boolean, dockBottomInset: Dp): WindowInsets {
+    val ime = WindowInsets.ime
+    val restingInset = if (searchMode || overlayVisible) dockBottomInset else 0.dp
+    return remember(ime, searchMode, restingInset) {
+        if (searchMode) {
+            ime
+                .only(WindowInsetsSides.Bottom)
+                .add(WindowInsets(bottom = SearchImeDockGap))
+                .union(WindowInsets(bottom = restingInset))
+        } else {
+            WindowInsets(bottom = restingInset)
+        }
     }
+}
 
 /**
  * Lapisan bawah (dock + mini player) dalam lingkup sempit agar perubahan visibilitas mini player
@@ -229,9 +278,7 @@ private fun ShellBottomOverlayContent(
         if (miniPlayerVisible) Box(Modifier.widthIn(max = DockMaxWidth).fillMaxWidth()) { miniPlayer(false) }
         return
     }
-    val filters = floatingFilters ?: if (searchDock.filtersFloat) {
-        { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
-    } else null
+    val filters = measuredFloatingFilters(searchDock, search, floatingFilters)
     AdaptiveBottomDock(
         dock = dock.scroll,
         rowHeight = dock.height,
@@ -249,7 +296,6 @@ private fun ShellBottomOverlayContent(
                 query = search.query,
                 onQueryChange = { search.query = it },
                 lyrics = search.filter == SearchFilter.Lyrics,
-                focusRequester = searchDock.focusRequester,
                 onFocusChange = searchDock.onFocusChange,
                 onSearch = {
                     onRecordSearch()
@@ -260,6 +306,25 @@ private fun ShellBottomOverlayContent(
         },
         floatingFilters = filters,
     )
+}
+
+@Composable
+private fun measuredFloatingFilters(
+    searchDock: ShellSearchDockState,
+    search: SearchTabState,
+    floatingFilters: (@Composable () -> Unit)?,
+): (@Composable () -> Unit)? {
+    val content = floatingFilters ?: if (searchDock.filtersFloat) {
+        { SearchFilterChips(selected = search.filter, onSelect = { search.filter = it }) }
+    } else return null
+    val density = LocalDensity.current
+    return {
+        Box(
+            Modifier.fillMaxWidth().onSizeChanged { size ->
+                searchDock.onFloatingFiltersHeightChange(with(density) { size.height.toDp() })
+            },
+        ) { content() }
+    }
 }
 
 @Composable
