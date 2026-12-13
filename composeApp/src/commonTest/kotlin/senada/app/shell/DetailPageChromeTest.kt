@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
+import senada.app.AppLanguage
 import senada.app.tabs.LibraryFilter
 import senada.catalog.dailymix.DailyMix
 
@@ -63,11 +64,54 @@ class DetailPageChromeTest {
     }
 
     @Test
-    fun heroAnchorResetClearsStaleTitleBottom() {
+    fun heroAnchorResetClearsStaleTitleBottomAndTitle() {
         val anchor = DetailHeroAnchor()
         anchor.titleBottomPx = 920
+        anchor.title = "Loaded Artist Name"
         anchor.reset()
         assertEquals(0, anchor.titleBottomPx)
+        assertEquals(null, anchor.title)
+    }
+
+    @Test
+    fun detailBarTitlePrefersPublishedHeroTitleOverRouteLabel() {
+        val route = CatalogRoute.Artist(id = "uc1", name = "Short Route")
+        assertEquals(
+            "Loaded Full Artist Name",
+            detailBarTitle(
+                kind = DetailPageKind.Catalog,
+                catalogRoute = route,
+                openedPlaylist = null,
+                playlists = emptyList(),
+                openedPlaylistId = null,
+                language = AppLanguage.English,
+                heroTitle = "Loaded Full Artist Name",
+            ),
+        )
+        assertEquals(
+            "Short Route",
+            detailBarTitle(
+                kind = DetailPageKind.Catalog,
+                catalogRoute = route,
+                openedPlaylist = null,
+                playlists = emptyList(),
+                openedPlaylistId = null,
+                language = AppLanguage.English,
+                heroTitle = "  ",
+            ),
+        )
+        assertEquals(
+            "",
+            detailBarTitle(
+                kind = DetailPageKind.Favorites,
+                catalogRoute = null,
+                openedPlaylist = null,
+                playlists = emptyList(),
+                openedPlaylistId = null,
+                language = AppLanguage.English,
+                heroTitle = "Favorites",
+            ),
+        )
     }
 
     @Test
