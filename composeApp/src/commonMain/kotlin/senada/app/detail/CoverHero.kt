@@ -278,7 +278,7 @@ private fun CoverHeroTopButtons(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 download?.let {
-                    CollectionDownloadIconButton(title = title, controller = it, glass = true)
+                    CollectionDownloadIconButton(title = title, controller = it)
                 }
                 if (hasMenu) {
                     HeroGlassCircle(

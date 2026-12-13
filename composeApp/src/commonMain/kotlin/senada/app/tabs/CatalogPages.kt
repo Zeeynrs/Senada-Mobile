@@ -1,6 +1,5 @@
 package senada.app.tabs
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,8 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,12 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,15 +46,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
@@ -74,7 +64,6 @@ import senada.app.BrowseRowSkeletonCard
 import senada.app.BrowseSectionHeader
 import senada.app.CollectionKind
 import senada.app.CollectionMenuAction
-import senada.app.CollectionTopBar
 import senada.app.LibraryActions
 import senada.app.LibraryState
 import senada.app.LocalAppLanguage
@@ -97,9 +86,7 @@ import senada.app.rememberCollectionDownloadController
 import senada.app.nowplaying.PlaySource
 import senada.app.shell.CatalogRoute
 import senada.app.shell.SenadaIcons
-import senada.app.textOnAccent
 import senada.app.theme.LocalSenadaLook
-import senada.app.theme.MonoLabel
 import senada.catalog.AlbumDetail
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistDetail
@@ -117,10 +104,8 @@ import senada.model.Track
 import senada.resources.Res
 import senada.resources.a11y_open_album_named
 import senada.resources.a11y_open_artist_named
-import senada.resources.action_play
 import senada.resources.action_retry
 import senada.resources.action_see_all
-import senada.resources.action_shuffle
 import senada.resources.catalog_album_empty
 import senada.resources.catalog_album_load_failed
 import senada.resources.catalog_album_loading
@@ -133,19 +118,16 @@ import senada.resources.catalog_artist_load_failed
 import senada.resources.catalog_artist_loading
 import senada.resources.catalog_artist_newest_albums
 import senada.resources.catalog_artist_not_followed
-import senada.resources.catalog_artist_play_top_a11y
 import senada.resources.catalog_artist_popular_albums
 import senada.resources.catalog_artist_popular_songs
 import senada.resources.catalog_artist_popular_songs_named
 import senada.resources.catalog_artist_see_all_a11y
-import senada.resources.catalog_artist_shuffle_top_a11y
 import senada.resources.catalog_artist_unfollow_a11y
 import senada.resources.catalog_error_eyebrow
 import senada.resources.catalog_mood_load_failed
 import senada.resources.catalog_playlist_load_failed
 import senada.resources.catalog_top_badge
 import senada.resources.catalog_tracklist_heading
-import senada.resources.catalog_type_artist
 import senada.resources.search_albums_empty
 import senada.resources.search_albums_failed
 import senada.resources.search_albums_heading
@@ -1009,205 +991,6 @@ internal fun artistFollowControlState(
         stateLabel = if (followed) followingLabel else AppStrings.get(Res.string.catalog_artist_not_followed, language),
         followed = followed,
     )
-}
-
-@Composable
-private fun ArtistHeroCard(
-    displayName: String,
-    artworkUrl: String?,
-    monthlyListeners: String?,
-    canPlay: Boolean,
-    followed: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    onToggleFollow: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val largeFont = LocalDensity.current.fontScale >= 1.5f
-    val playContainer = if (canPlay) colors.primary else colors.surfaceContainerHighest
-    val playContent = if (canPlay) textOnAccent(playContainer) else colors.onSurface.copy(alpha = 0.38f)
-
-    val identityText: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            MonoLabel(appString(Res.string.catalog_type_artist))
-            Text(
-                text = displayName,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 28.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.04).em,
-                ),
-                color = colors.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-            monthlyListeners?.takeIf { it.isNotBlank() }?.let { listeners ->
-                Text(
-                    text = listeners,
-                    style = browseRowSubtitleStyle(),
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        }
-    }
-
-    SenadaCard {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(1.dp).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            if (largeFont) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CatalogArtwork(
-                        artworkUrl = artworkUrl,
-                        shape = CircleShape,
-                        fallbackIcon = SenadaIcons.Person,
-                        imageSize = 544,
-                        modifier = Modifier.size(84.dp),
-                    )
-                    identityText()
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    CatalogArtwork(
-                        artworkUrl = artworkUrl,
-                        shape = CircleShape,
-                        fallbackIcon = SenadaIcons.Person,
-                        imageSize = 544,
-                        modifier = Modifier.size(84.dp),
-                    )
-                    Box(Modifier.weight(1f)) { identityText() }
-                }
-            }
-            HorizontalDivider(color = colors.outline)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val playTopDesc = appString(Res.string.catalog_artist_play_top_a11y, displayName)
-                val shuffleTopDesc = appString(Res.string.catalog_artist_shuffle_top_a11y, displayName)
-                Button(
-                    onClick = onPlay,
-                    enabled = canPlay,
-                    shape = RoundedCornerShape(24.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = playContainer,
-                        contentColor = playContent,
-                        disabledContainerColor = colors.surfaceContainerHighest,
-                        disabledContentColor = colors.onSurface.copy(alpha = 0.38f),
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).semantics {
-                        contentDescription = playTopDesc
-                    },
-                ) {
-                    Icon(
-                        imageVector = SenadaIcons.Play,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        appString(Res.string.action_play),
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        ),
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
-                Surface(
-                    onClick = onShuffle,
-                    enabled = canPlay,
-                    shape = RoundedCornerShape(24.dp),
-                    color = if (canPlay) colors.surfaceContainerHigh else Color.Transparent,
-                    border = BorderStroke(1.dp, if (canPlay) colors.outline else colors.outlineVariant),
-                    modifier = Modifier.heightIn(min = 48.dp).semantics {
-                        role = Role.Button
-                        contentDescription = shuffleTopDesc
-                    },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val contentTint = if (canPlay) colors.onSurface else colors.onSurface.copy(alpha = 0.38f)
-                        Icon(
-                            imageVector = SenadaIcons.Shuffle,
-                            contentDescription = null,
-                            tint = contentTint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            appString(Res.string.action_shuffle),
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                            ),
-                            color = contentTint,
-                            modifier = Modifier.clearAndSetSemantics {},
-                        )
-                    }
-                }
-                ArtistFollowButton(
-                    displayName = displayName,
-                    followed = followed,
-                    onClick = onToggleFollow,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ArtistFollowButton(
-    displayName: String,
-    followed: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val control = artistFollowControlState(displayName, followed, LocalAppLanguage.current)
-    val containerColor = if (control.followed) colors.onSurface else colors.surfaceContainerHigh
-    val contentColor = if (control.followed) colors.background else colors.onSurface
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        color = containerColor,
-        border = if (control.followed) null else BorderStroke(1.dp, colors.outline),
-        modifier = Modifier.heightIn(min = 48.dp).semantics {
-            role = Role.Button
-            contentDescription = control.accessibilityLabel
-            stateDescription = control.stateLabel
-        },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = if (control.followed) SenadaIcons.Check else SenadaIcons.Add,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = control.label,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = contentColor,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
 }
 
 @Composable
