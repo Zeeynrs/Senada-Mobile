@@ -634,15 +634,7 @@ internal fun CollectionHeader(
                     subtitle = meta?.display,
                     cover = cover,
                     menuItems = menuItems,
-                    onMenuAction = { action ->
-                        when (action) {
-                            CollectionMenuAction.DownloadAll -> download?.requestDownloadAll() ?: onMenuAction(action)
-                            CollectionMenuAction.CancelDownloads -> download?.cancelDownloads() ?: onMenuAction(action)
-                            CollectionMenuAction.RetryFailedDownloads -> download?.requestRetryFailed() ?: onMenuAction(action)
-                            CollectionMenuAction.RemoveDownloads -> download?.requestRemoveDownloads() ?: onMenuAction(action)
-                            else -> onMenuAction(action)
-                        }
-                    },
+                    onMenuAction = { action -> routeCollectionMenuAction(action, download, onMenuAction) },
                     canPlay = canPlay,
                     onPlay = onPlay,
                     onShuffle = onShuffle,
@@ -813,29 +805,14 @@ private fun CollectionActionRow(
                     }
                 }
                 if (menuOpen) {
-                    OverflowActionSheet(
+                    CollectionMenuSheet(
                         title = title,
                         subtitle = subtitle,
-                        artwork = { OverflowActionArtwork(cover) },
+                        cover = cover,
+                        menuItems = menuItems,
                         onDismiss = { menuOpen = false },
-                    ) { select ->
-                        menuItems.forEach { item ->
-                            val icon = when (item.action) {
-                                CollectionMenuAction.RenamePlaylist -> SenadaIcons.Edit
-                                CollectionMenuAction.DeletePlaylist -> SenadaIcons.Trash
-                                CollectionMenuAction.EnqueueAll -> SenadaIcons.Queue
-                                CollectionMenuAction.OpenArtist -> SenadaIcons.Person
-                                CollectionMenuAction.SaveToLibrary -> SenadaIcons.Library
-                                CollectionMenuAction.DownloadAll -> SenadaIcons.Download
-                                CollectionMenuAction.CancelDownloads -> SenadaIcons.Close
-                                CollectionMenuAction.RetryFailedDownloads -> SenadaIcons.Download
-                                CollectionMenuAction.RemoveDownloads -> SenadaIcons.Trash
-                            }
-                            OverflowActionItem(item.label, icon, enabled = item.enabled) {
-                                select { onMenuAction(item.action) }
-                            }
-                        }
-                    }
+                        onAction = onMenuAction,
+                    )
                 }
             }
             download?.let { CollectionDownloadIconButton(title = title, controller = it) }
@@ -848,6 +825,55 @@ private fun CollectionActionRow(
             isPlaying = isPlaying,
         )
     }
+}
+
+internal fun routeCollectionMenuAction(
+    action: CollectionMenuAction,
+    download: CollectionDownloadController?,
+    onMenuAction: (CollectionMenuAction) -> Unit,
+) {
+    when (action) {
+        CollectionMenuAction.DownloadAll -> download?.requestDownloadAll() ?: onMenuAction(action)
+        CollectionMenuAction.CancelDownloads -> download?.cancelDownloads() ?: onMenuAction(action)
+        CollectionMenuAction.RetryFailedDownloads -> download?.requestRetryFailed() ?: onMenuAction(action)
+        CollectionMenuAction.RemoveDownloads -> download?.requestRemoveDownloads() ?: onMenuAction(action)
+        else -> onMenuAction(action)
+    }
+}
+
+@Composable
+internal fun CollectionMenuSheet(
+    title: String,
+    subtitle: String?,
+    cover: CollectionCover,
+    menuItems: List<CollectionMenuItem>,
+    onDismiss: () -> Unit,
+    onAction: (CollectionMenuAction) -> Unit,
+) {
+    OverflowActionSheet(
+        title = title,
+        subtitle = subtitle,
+        artwork = { OverflowActionArtwork(cover) },
+        onDismiss = onDismiss,
+    ) { select ->
+        menuItems.forEach { item ->
+            OverflowActionItem(item.label, collectionMenuIcon(item.action), enabled = item.enabled) {
+                select { onAction(item.action) }
+            }
+        }
+    }
+}
+
+private fun collectionMenuIcon(action: CollectionMenuAction): ImageVector = when (action) {
+    CollectionMenuAction.RenamePlaylist -> SenadaIcons.Edit
+    CollectionMenuAction.DeletePlaylist -> SenadaIcons.Trash
+    CollectionMenuAction.EnqueueAll -> SenadaIcons.Queue
+    CollectionMenuAction.OpenArtist -> SenadaIcons.Person
+    CollectionMenuAction.SaveToLibrary -> SenadaIcons.Library
+    CollectionMenuAction.DownloadAll -> SenadaIcons.Download
+    CollectionMenuAction.CancelDownloads -> SenadaIcons.Close
+    CollectionMenuAction.RetryFailedDownloads -> SenadaIcons.Download
+    CollectionMenuAction.RemoveDownloads -> SenadaIcons.Trash
 }
 
 /** Sepasang tombol Acak (48 dp) dan Putar aksen (56 dp) bersama untuk header koleksi penuh dan ringkas. */
