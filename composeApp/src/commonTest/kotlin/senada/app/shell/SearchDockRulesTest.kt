@@ -1,5 +1,6 @@
 package senada.app.shell
 
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -86,5 +87,47 @@ class SearchDockRulesTest {
         assertFalse(searchMiniPlayerVisible(hasQueue = true, imeVisible = true))
         assertFalse(searchMiniPlayerVisible(hasQueue = false, imeVisible = false))
         assertFalse(searchMiniPlayerVisible(hasQueue = false, imeVisible = true))
+    }
+
+    @Test
+    fun searchModeOverlayKeepsDockVisibleWithKeyboardAndReservesBottomSpace() {
+        val openKeyboard = bottomOverlayVisibility(
+            imeVisible = true,
+            profileDetail = false,
+            miniPlayerVisible = true,
+            searchMode = true,
+        )
+        assertTrue(openKeyboard.showNavBar)
+        assertFalse(openKeyboard.showMiniPlayer)
+        assertTrue(openKeyboard.visible)
+
+        val closedKeyboard = bottomOverlayVisibility(
+            imeVisible = false,
+            profileDetail = false,
+            miniPlayerVisible = true,
+            searchMode = true,
+        )
+        assertTrue(closedKeyboard.showNavBar)
+        assertTrue(closedKeyboard.showMiniPlayer)
+
+        val openPadding = shellBottomPadding(
+            imeVisible = true,
+            paddingOverlay = openKeyboard,
+            safeBottom = 24.dp,
+            dockBottomInset = 24.dp,
+            dockHeight = 56.dp,
+            searchMode = true,
+        )
+        assertEquals(SearchImeDockGap + 56.dp + DockRowGap + FloatingFiltersHeight + 16.dp, openPadding)
+
+        val closedWithPlayerPadding = shellBottomPadding(
+            imeVisible = false,
+            paddingOverlay = closedKeyboard,
+            safeBottom = 24.dp,
+            dockBottomInset = 24.dp,
+            dockHeight = 56.dp,
+            searchMode = true,
+        )
+        assertEquals(24.dp + 56.dp * 2 + DockRowGap + 16.dp, closedWithPlayerPadding)
     }
 }

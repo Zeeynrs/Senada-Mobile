@@ -59,4 +59,14 @@ class DockScrollStateTest {
 
         assertFalse(dock.compact)
     }
+
+    @Test
+    fun lockedDockIgnoresScroll() {
+        val dock = DockScrollState()
+        dock.locked = true
+
+        dock.onScroll(120f, atStart = false)
+
+        assertFalse(dock.compact)
+    }
 }

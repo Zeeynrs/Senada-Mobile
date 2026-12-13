@@ -1,5 +1,6 @@
 package senada.app.shell
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -344,7 +347,7 @@ internal fun AppShell(
     val hasQueue = showsMiniPlayer(state)
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
-    val imeVisible = imeInsets.getBottom(density) > 0
+    val imeVisible by remember(imeInsets, density) { derivedStateOf { imeInsets.getBottom(density) > 0 } }
     val homePage = navigator.destination == AppDestination.Home && currentCatalogRoute == null && profileRoute == null
     val listState = key(navigator.destination, currentCatalogRoute, profileRoute, openedPlaylistId, librarySection.takeIf { libraryRoot }) {
         rememberLazyListState()
@@ -369,12 +372,13 @@ internal fun AppShell(
     }
     val safeTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
     val safeBottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-    val paddingOverlay = bottomOverlayVisibility(imeVisible, profileDetail, hasQueue)
     val dockBottomInset = maxOf(24.dp, safeBottom)
     val dockHeight = dockRowHeight()
-    val bottomPadding = shellBottomPadding(imeVisible, paddingOverlay, safeBottom, dockBottomInset, dockHeight)
     val dockScroll = remember(listState, imeVisible) { DockScrollState() }
     val dockScrollConnection = rememberDockScrollConnection(dockScroll, listState)
+    val searchDock = rememberShellSearchDockState(navigator, dockScroll, imeVisible)
+    val paddingOverlay = bottomOverlayVisibility(imeVisible, profileDetail, hasQueue, searchDock.searchMode)
+    val bottomPadding = shellBottomPadding(imeVisible, paddingOverlay, safeBottom, dockBottomInset, dockHeight, searchDock.searchMode)
     LaunchedEffect(profileRoute, focusSoundFxSpeed) {
         if (profileRoute == ProfileRoute.SoundFx && focusSoundFxSpeed) {
             listState.animateScrollToItem(soundFxSpeedItemIndex(fullAudioEffectsAvailable))
@@ -437,7 +441,8 @@ internal fun AppShell(
             Modifier
                 .fillMaxSize()
                 .backSwipe(enabled = !nowPlayingPanel.visible && (navigator.canGoBack || imeVisible)) {
-                    if (imeVisible) focusManager.clearFocus() else navigator.back()
+                    if (imeVisible) focusManager.clearFocus()
+                    else searchDock.backTarget?.let(navigator::select) ?: navigator.back()
                 }
                 .onSizeChanged { size ->
                     nowPlayingPanel.updateHeight(size.height)
@@ -452,6 +457,13 @@ internal fun AppShell(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (searchDock.searchMode && (imeVisible || searchDock.focused)) {
+                            Modifier.pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(if (paddingOverlay.showNavBar) Modifier.nestedScroll(dockScrollConnection) else Modifier)
                     .shellPageMotion(pageKey, look)
                     .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
@@ -688,6 +700,9 @@ internal fun AppShell(
                 dock = ShellDockConfig(dockScroll, dockHeight, dockBottomInset, profile.name, profilePhoto),
                 nowPlayingPanel = nowPlayingPanel,
                 look = look,
+                searchDock = searchDock,
+                search = search,
+                onRecordSearch = recordSearch,
             )
 
             if (nowPlayingPanel.visible) {
