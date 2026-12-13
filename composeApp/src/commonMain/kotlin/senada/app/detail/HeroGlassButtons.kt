@@ -1,6 +1,10 @@
 package senada.app.detail
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,9 +20,12 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -39,6 +46,19 @@ import senada.app.glass.glassIconShadow
 import senada.app.minTouchTarget
 
 private const val DISABLED_CONTENT_ALPHA = 0.38f
+private const val FOCUS_FILL_ALPHA = 0.12f
+private const val FOCUS_BORDER_ALPHA = 0.60f
+private val FOCUS_BORDER_WIDTH = 2.dp
+private val HeroPillShape = RoundedCornerShape(50)
+
+internal fun Modifier.glassFocusOverlay(focused: Boolean, shape: Shape): Modifier =
+    if (!focused) {
+        this
+    } else {
+        this
+            .background(Color.White.copy(alpha = FOCUS_FILL_ALPHA), shape)
+            .border(FOCUS_BORDER_WIDTH, Color.White.copy(alpha = FOCUS_BORDER_ALPHA), shape)
+    }
 
 @Composable
 internal fun HeroGlassCircle(
@@ -49,6 +69,8 @@ internal fun HeroGlassCircle(
     size: Dp = 44.dp,
     enabled: Boolean = true,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     val iconSize = when {
         size >= 52.dp -> 24.dp
         size <= 40.dp -> 18.dp
@@ -57,13 +79,7 @@ internal fun HeroGlassCircle(
     Box(
         modifier = modifier
             .minTouchTarget()
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -72,7 +88,7 @@ internal fun HeroGlassCircle(
         contentAlignment = Alignment.Center,
     ) {
         GlassPanel(shape = CircleShape, modifier = Modifier.size(size), kind = GlassKind.Lens) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().glassFocusOverlay(focused, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -99,12 +115,14 @@ internal fun HeroGlassPill(
     fillWidth: Boolean = false,
     stateDescription: String? = null,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     val contentAlpha = if (enabled) 1f else DISABLED_CONTENT_ALPHA
     val widthModifier = if (fillWidth) Modifier.fillMaxWidth() else Modifier
     Box(
         modifier = modifier
             .minTouchTarget()
-            .clickable(interactionSource = null, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 role = Role.Button
                 this.contentDescription = contentDescription
@@ -113,8 +131,13 @@ internal fun HeroGlassPill(
             },
         contentAlignment = Alignment.Center,
     ) {
-        GlassPanel(shape = RoundedCornerShape(50), modifier = widthModifier.heightIn(min = height), kind = GlassKind.Panel) {
-            HeroGlassPillContent(text, icon, contentAlpha, widthModifier.heightIn(min = height))
+        GlassPanel(shape = HeroPillShape, modifier = widthModifier.heightIn(min = height), kind = GlassKind.Panel) {
+            HeroGlassPillContent(
+                text = text,
+                icon = icon,
+                contentAlpha = contentAlpha,
+                modifier = widthModifier.heightIn(min = height).glassFocusOverlay(focused, HeroPillShape),
+            )
         }
     }
 }

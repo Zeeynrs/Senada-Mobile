@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,6 +60,7 @@ import senada.app.AppLanguage
 import senada.app.AppStrings
 import senada.app.appString
 import senada.app.detail.detailTitleBarVisible
+import senada.app.detail.glassFocusOverlay
 import senada.app.glass.GlassKind
 import senada.app.glass.GlassPanel
 import senada.app.glass.LocalLiquidState
@@ -274,11 +277,13 @@ private fun DetailTitleBarScrim(statusTop: Dp) {
 
 @Composable
 private fun DetailBarBackButton(contentDescription: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     Box(
         modifier = Modifier
             .size(TITLE_BAR_TOUCH_SIZE)
             .clickable(
-                interactionSource = null,
+                interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = onClick,
@@ -290,7 +295,7 @@ private fun DetailBarBackButton(contentDescription: String, onClick: () -> Unit)
         contentAlignment = Alignment.Center,
     ) {
         GlassPanel(shape = CircleShape, modifier = Modifier.size(TITLE_BAR_BUTTON_SIZE), kind = GlassKind.Lens) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().glassFocusOverlay(focused, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = SenadaIcons.ChevronLeft,
                     contentDescription = null,
