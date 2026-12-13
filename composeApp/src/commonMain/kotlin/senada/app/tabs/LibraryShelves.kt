@@ -620,8 +620,8 @@ private fun rememberPlaylistAccent(artworkUrl: String?): Color? {
     val context = LocalPlatformContext.current
     val cleanUrl = artworkUrl?.takeIf(String::isNotBlank)
     var loaded by remember(cleanUrl) { mutableStateOf(cleanUrl?.let(libraryShelfAccentCache::peek)) }
-    LaunchedEffect(cleanUrl, context) {
-        if (cleanUrl != null) {
+    if (cleanUrl != null && !libraryShelfAccentCache.contains(cleanUrl)) {
+        LaunchedEffect(cleanUrl, context) {
             loaded = libraryShelfAccentCache.get(cleanUrl) {
                 fetchArtworkAccent(context, resizeGoogleArtwork(cleanUrl, ACCENT_ARTWORK_PX))
             }

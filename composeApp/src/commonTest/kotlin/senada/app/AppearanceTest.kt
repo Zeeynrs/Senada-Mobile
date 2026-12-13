@@ -293,10 +293,13 @@ class AppearanceTest {
     @Test
     fun accent_cache_peek_returns_cached_color_without_suspending() = runTest {
         val cache = ArtworkAccentCache()
+        assertFalse(cache.contains("a"))
         assertNull(cache.peek("a"))
         assertEquals(Color.Red, cache.get("a") { Color.Red })
+        assertTrue(cache.contains("a"))
         assertEquals(Color.Red, cache.peek("a"))
         assertNull(cache.get("empty") { null })
+        assertTrue(cache.contains("empty"))
         assertNull(cache.peek("empty"))
     }
 
