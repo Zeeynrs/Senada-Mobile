@@ -88,6 +88,7 @@ import senada.app.offlineDownloads
 import senada.app.profilePhotoModel
 import senada.app.userProfileStore
 import senada.app.nowplaying.NowPlayingScreen
+import senada.app.detail.DetailPagePadding
 import senada.app.glass.LocalLiquidState
 import senada.app.nowplaying.PlayerBackdropBitmaps
 import senada.app.nowplaying.PlaySourceState
@@ -419,10 +420,11 @@ internal fun AppShell(
             focusSoundFxSpeed = false
         }
     }
+    val detailKind = detailPageKind(navigator.destination, currentCatalogRoute, openedPlaylistId, librarySection)
     val horizontalPadding = when {
         homePage -> 0.dp
         profileRoute == ProfileRoute.AudioLab -> 12.dp
-        else -> 16.dp
+        else -> DetailPagePadding
     }
     val verticalSpacing = when {
         homePage -> 0.dp
@@ -465,10 +467,12 @@ internal fun AppShell(
         catalogId = currentCatalogRoute?.id,
         openedPlaylistId = openedPlaylistId,
     )
+    val heroAnchor = remember(pageKey) { DetailHeroAnchor() }
     CompositionLocalProvider(
         LocalDataSaverActive provides saveData,
         LocalLiquidState provides liquidState,
         LocalNowPlayingTarget provides flightState,
+        LocalDetailHeroAnchor provides heroAnchor,
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(
@@ -506,15 +510,18 @@ internal fun AppShell(
                     .shellPageMotion(pageKey, look)
                     .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
                     .then(
-                        if (homePage) Modifier
-                        else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                        when {
+                            homePage -> Modifier
+                            detailKind.edgeToEdge -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            else -> Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        },
                     )
                     .windowInsetsPadding(imeInsets),
                 contentPadding = PaddingValues(
                     start = horizontalPadding,
                     end = horizontalPadding,
                     top = when {
-                        homePage -> 0.dp
+                        homePage || detailKind.edgeToEdge -> 0.dp
                         profilePage -> ((if (profileDetail) 52.dp else 56.dp) - safeTop).coerceAtLeast(0.dp)
                         imeVisible -> 8.dp
                         else -> (52.dp - safeTop).coerceAtLeast(12.dp)
@@ -711,6 +718,13 @@ internal fun AppShell(
             }
 
             ShellHomeTopScrim(visible = homePage, listState = listState)
+            val titleBarVisible by rememberDetailTitleBarVisible(detailKind, listState, heroAnchor, safeTop)
+            DetailStatusScrim(visible = detailKind.edgeToEdge)
+            if (detailKind.edgeToEdge) {
+                val detailTitle = detailBarTitle(detailKind, currentCatalogRoute, openedPlaylist, playlists, openedPlaylistId, appLanguage)
+                val detailBackLabel = detailBarBackLabel(detailKind, navigator, appLanguage)
+                key(pageKey) { DetailTitleBar(titleBarVisible, detailTitle, { navigator.back() }, detailBackLabel) }
+            }
 
             ShellBottomOverlay(
                 state = state,
