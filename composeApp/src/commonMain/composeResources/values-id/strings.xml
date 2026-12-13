@@ -898,6 +898,7 @@
     <string name="library_filter_history">Riwayat</string>
     <string name="library_filter_a11y">Filter Library %1$s</string>
     <string name="library_filter_close_a11y">Tutup %1$s</string>
+    <string name="library_shelf_see_all_a11y">Lihat semua %1$s</string>
     <string name="library_shortcut_favorites">Favorit</string>
     <string name="library_shortcut_offline">Offline</string>
     <string name="library_shortcut_offline_sub">Lagu yang diunduh</string>

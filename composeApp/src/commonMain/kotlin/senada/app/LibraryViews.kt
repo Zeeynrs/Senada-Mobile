@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -840,12 +841,7 @@ private fun PlaylistRow(
     onOpen: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    val language = LocalAppLanguage.current
-    val rowSubtitle = playlistRowSubtitle(playlist.trackCount, language)
-    val openLabel = appString(Res.string.action_open)
-    val openPlaylistDesc = appString(Res.string.a11y_open_playlist_named, playlist.name)
+    val rowSubtitle = playlistRowSubtitle(playlist.trackCount, LocalAppLanguage.current)
     val openPlaylistMenuDesc = appString(Res.string.a11y_open_playlist_menu, playlist.name)
     Surface(color = Color.Transparent) {
         AdaptiveRow(
@@ -855,71 +851,95 @@ private fun PlaylistRow(
                 .padding(start = 4.dp, end = 2.dp, top = 2.dp, bottom = 2.dp),
             minPrimaryWidth = 180.dp,
             horizontalSpacing = 12.dp,
-            primary = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minTouchTarget()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
-                        .semantics { contentDescription = openPlaylistDesc }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    PlaylistRowCover(cover)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = playlist.name,
-                            style = browseRowTitleStyle(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = rowSubtitle,
-                            style = browseRowSubtitleStyle(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            },
+            primary = { PlaylistRowContent(playlist, rowSubtitle, cover, onOpen) },
             trailing = {
-                Box {
-                    IconButton(
-                        onClick = { menuOpen = true },
-                        modifier = Modifier.minTouchTarget().semantics {
-                            contentDescription = openPlaylistMenuDesc
-                        },
-                    ) {
-                        Icon(
-                            imageVector = SenadaIcons.More,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (menuOpen) {
-                        OverflowActionSheet(
-                            title = playlist.name,
-                            subtitle = rowSubtitle,
-                            artwork = { PlaylistRowCover(cover, size = 48.dp) },
-                            onDismiss = { menuOpen = false },
-                        ) { select ->
-                            OverflowActionItem(appString(Res.string.action_rename), SenadaIcons.Edit) { select { renaming = true } }
-                            OverflowActionItem(
-                                appString(Res.string.playlist_delete_title).removeSuffix("?"),
-                                SenadaIcons.Trash,
-                            ) { select { deleting = true } }
-                        }
-                    }
+                IconButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.minTouchTarget().semantics { contentDescription = openPlaylistMenuDesc },
+                ) {
+                    Icon(
+                        imageVector = SenadaIcons.More,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
         )
+    }
+    PlaylistMenu(
+        playlist = playlist,
+        expanded = menuOpen,
+        onDismiss = { menuOpen = false },
+        actions = actions,
+        cover = cover,
+    )
+}
+
+@Composable
+private fun PlaylistRowContent(
+    playlist: PlaylistSummary,
+    subtitle: String,
+    cover: PlaylistCover,
+    onOpen: () -> Unit,
+) {
+    val openLabel = appString(Res.string.action_open)
+    val openPlaylistDesc = appString(Res.string.a11y_open_playlist_named, playlist.name)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minTouchTarget()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+            .semantics { contentDescription = openPlaylistDesc }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PlaylistRowCover(cover)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = playlist.name,
+                style = browseRowTitleStyle(),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = browseRowSubtitleStyle(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Menu ganti nama dan hapus playlist; dipakai bersama tombol ⋯ di daftar dan tekan lama di rak. */
+@Composable
+internal fun PlaylistMenu(
+    playlist: PlaylistSummary,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    actions: LibraryActions,
+    cover: PlaylistCover = PlaylistCover.Placeholder,
+) {
+    var renaming by remember(playlist.id) { mutableStateOf(false) }
+    var deleting by remember(playlist.id) { mutableStateOf(false) }
+    val rowSubtitle = playlistRowSubtitle(playlist.trackCount, LocalAppLanguage.current)
+    if (expanded) {
+        OverflowActionSheet(
+            title = playlist.name,
+            subtitle = rowSubtitle,
+            artwork = { PlaylistRowCover(cover, size = 48.dp) },
+            onDismiss = onDismiss,
+        ) { select ->
+            OverflowActionItem(appString(Res.string.action_rename), SenadaIcons.Edit) { select { renaming = true } }
+            OverflowActionItem(
+                appString(Res.string.playlist_delete_title).removeSuffix("?"),
+                SenadaIcons.Trash,
+            ) { select { deleting = true } }
+        }
     }
     if (renaming) {
         RenamePlaylistDialog(
@@ -944,39 +964,46 @@ private fun PlaylistRow(
 }
 
 @Composable
-private fun PlaylistRowCover(cover: PlaylistCover, size: Dp = 56.dp) {
-    val coverShape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius)
+internal fun PlaylistRowCover(
+    cover: PlaylistCover,
+    size: Dp = 56.dp,
+    shape: Shape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius),
+    imageSize: Int = 120,
+    iconSize: Dp = 24.dp,
+) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(coverShape)
+            .clip(shape)
             .background(MaterialTheme.colorScheme.primaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), coverShape),
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = SenadaIcons.Library,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(iconSize),
         )
         when (cover) {
             PlaylistCover.Placeholder -> Unit
             is PlaylistCover.Single -> {
                 CoverArtworkImage(
                     url = cover.artworkUrl,
+                    imageSize = imageSize,
                     modifier = Modifier.matchParentSize(),
                 )
             }
             is PlaylistCover.Mosaic -> {
+                val tileSize = (imageSize / 2).coerceAtLeast(120)
                 Column(modifier = Modifier.matchParentSize()) {
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        CoverArtworkImage(cover.artworkUrls[0], Modifier.weight(1f).fillMaxHeight())
-                        CoverArtworkImage(cover.artworkUrls[1], Modifier.weight(1f).fillMaxHeight())
+                        CoverArtworkImage(cover.artworkUrls[0], tileSize, Modifier.weight(1f).fillMaxHeight())
+                        CoverArtworkImage(cover.artworkUrls[1], tileSize, Modifier.weight(1f).fillMaxHeight())
                     }
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        CoverArtworkImage(cover.artworkUrls[2], Modifier.weight(1f).fillMaxHeight())
-                        CoverArtworkImage(cover.artworkUrls[3], Modifier.weight(1f).fillMaxHeight())
+                        CoverArtworkImage(cover.artworkUrls[2], tileSize, Modifier.weight(1f).fillMaxHeight())
+                        CoverArtworkImage(cover.artworkUrls[3], tileSize, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
             }
@@ -985,9 +1012,9 @@ private fun PlaylistRowCover(cover: PlaylistCover, size: Dp = 56.dp) {
 }
 
 @Composable
-private fun CoverArtworkImage(url: String, modifier: Modifier = Modifier) {
+private fun CoverArtworkImage(url: String, imageSize: Int = 120, modifier: Modifier = Modifier) {
     AsyncImage(
-        model = remember(url) { resizeGoogleArtwork(url, 120) },
+        model = remember(url, imageSize) { resizeGoogleArtwork(url, imageSize) },
         contentDescription = null,
         contentScale = ContentScale.Crop,
         modifier = modifier,
@@ -1098,7 +1125,7 @@ private fun WithPlaylistCreation(
 }
 
 @Composable
-private fun NewPlaylistDialog(actions: LibraryActions, onDismiss: () -> Unit) {
+internal fun NewPlaylistDialog(actions: LibraryActions, onDismiss: () -> Unit) {
     NameDialog(
         title = appString(Res.string.library_new_playlist),
         initial = "",
