@@ -71,8 +71,6 @@ import senada.app.ArtworkAccentCache
 import senada.app.LibraryActions
 import senada.app.NewPlaylistDialog
 import senada.app.PlaylistCover
-import senada.app.PlaylistMenu
-import senada.app.PlaylistRowCover
 import senada.app.appPlural
 import senada.app.appString
 import senada.app.fetchArtworkAccent
