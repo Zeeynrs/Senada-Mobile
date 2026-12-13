@@ -38,11 +38,19 @@ class DetailPageChromeTest {
         assertEquals(DetailPageKind.None, detailPageKind(AppDestination.Library, mood, "pl", LibraryFilter.Favorites))
         assertEquals(
             DetailPageKind.LibraryPlaylist,
-            detailPageKind(AppDestination.Library, null, "pl", LibraryFilter.Playlists),
+            detailPageKind(AppDestination.Library, null, "pl", LibraryFilter.Playlists, playlistLoaded = true),
+        )
+        assertEquals(
+            DetailPageKind.None,
+            detailPageKind(AppDestination.Library, null, "pl", LibraryFilter.Playlists, playlistLoaded = false),
+        )
+        assertEquals(
+            DetailPageKind.None,
+            detailPageKind(AppDestination.Library, null, "pl", LibraryFilter.Favorites, playlistLoaded = false),
         )
         assertEquals(
             DetailPageKind.Favorites,
-            detailPageKind(AppDestination.Library, null, null, LibraryFilter.Favorites),
+            detailPageKind(AppDestination.Library, null, null, LibraryFilter.Favorites, playlistLoaded = false),
         )
         assertEquals(DetailPageKind.None, detailPageKind(AppDestination.Library, null, null, LibraryFilter.All))
         assertEquals(DetailPageKind.None, detailPageKind(AppDestination.Home, null, null, LibraryFilter.Favorites))
@@ -52,6 +60,14 @@ class DetailPageChromeTest {
         assertTrue(DetailPageKind.LibraryPlaylist.edgeToEdge)
         assertFalse(DetailPageKind.Favorites.edgeToEdge)
         assertFalse(DetailPageKind.None.edgeToEdge)
+    }
+
+    @Test
+    fun heroAnchorResetClearsStaleTitleBottom() {
+        val anchor = DetailHeroAnchor()
+        anchor.titleBottomPx = 920
+        anchor.reset()
+        assertEquals(0, anchor.titleBottomPx)
     }
 
     @Test

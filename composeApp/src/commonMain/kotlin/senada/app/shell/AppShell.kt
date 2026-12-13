@@ -420,7 +420,7 @@ internal fun AppShell(
             focusSoundFxSpeed = false
         }
     }
-    val detailKind = detailPageKind(navigator.destination, currentCatalogRoute, openedPlaylistId, librarySection)
+    val detailKind = detailPageKind(navigator.destination, currentCatalogRoute, openedPlaylistId, librarySection, openedPlaylist != null)
     val horizontalPadding = when {
         homePage -> 0.dp
         profileRoute == ProfileRoute.AudioLab -> 12.dp
