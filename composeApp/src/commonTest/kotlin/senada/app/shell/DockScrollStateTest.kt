@@ -17,14 +17,15 @@ class DockScrollStateTest {
     }
 
     @Test
-    fun oppositeScrollReopensDockAndIgnoresSmallReversals() {
+    fun scrollingBackStaysCompactUntilTheListReachesTheTop() {
         val dock = DockScrollState()
         dock.onScroll(40f, atStart = false)
 
         dock.onScroll(-12f, atStart = false)
+        dock.onScroll(-400f, atStart = false)
         assertTrue(dock.compact)
 
-        dock.onScroll(-20f, atStart = false)
+        dock.onScroll(-5f, atStart = true)
         assertFalse(dock.compact)
     }
 
@@ -51,13 +52,25 @@ class DockScrollStateTest {
     @Test
     fun openingDockFromCompactButtonClearsPendingTravel() {
         val dock = DockScrollState()
-        dock.onScroll(40f, atStart = false)
-        dock.onScroll(-20f, atStart = false)
+        dock.onScroll(20f, atStart = false)
 
         dock.expand()
         dock.onScroll(18f, atStart = false)
 
         assertFalse(dock.compact)
+    }
+
+    @Test
+    fun dockOpenedByButtonCompactsAgainOnFurtherScrollDown() {
+        val dock = DockScrollState()
+        dock.onScroll(40f, atStart = false)
+        dock.expand()
+
+        dock.onScroll(-60f, atStart = false)
+        assertFalse(dock.compact)
+
+        dock.onScroll(30f, atStart = false)
+        assertTrue(dock.compact)
     }
 
     @Test
