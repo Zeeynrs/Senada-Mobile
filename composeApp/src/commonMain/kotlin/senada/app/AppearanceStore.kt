@@ -12,8 +12,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
-import senada.app.tabs.parseListenPeriod
 import senada.library.ListenPeriod
+import senada.library.parseListenPeriod
 import senada.lyrics.LyricsAppearance
 import senada.lyrics.lyricsAppearanceFromJson
 import senada.lyrics.toJson

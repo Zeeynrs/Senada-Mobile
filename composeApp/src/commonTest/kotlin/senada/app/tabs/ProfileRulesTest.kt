@@ -5,7 +5,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import senada.catalog.ArtistResolveResult
-import senada.library.ListenPeriod
 import senada.library.ListeningArtist
 import senada.library.ListeningSummary
 import senada.library.ListeningTrack
@@ -69,16 +68,6 @@ class ProfileRulesTest {
         assertEquals(0L to 41L, hoursAndMinutes(2_486_000L))
         assertEquals(2L to 30L, hoursAndMinutes(9_000_000L))
         assertEquals(0L to 0L, hoursAndMinutes(0L))
-    }
-
-    @Test
-    fun parseListenPeriodFallsBackToMonth() {
-        assertEquals(ListenPeriod.Year, parseListenPeriod("Year"))
-        assertEquals(ListenPeriod.Week, parseListenPeriod("Week"))
-        assertEquals(ListenPeriod.All, parseListenPeriod("All"))
-        assertEquals(ListenPeriod.Month, parseListenPeriod(null))
-        assertEquals(ListenPeriod.Month, parseListenPeriod(""))
-        assertEquals(ListenPeriod.Month, parseListenPeriod("Decade"))
     }
 
     @Test

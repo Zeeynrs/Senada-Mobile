@@ -73,4 +73,14 @@ class ListeningStatsTest {
         assertEquals(LocalDate(2025, 12, 1), all.bars.first().date)
         assertTrue(all.bars.all { it.date.day == 1 })
     }
+
+    @Test
+    fun parseListenPeriodFallsBackToMonth() {
+        assertEquals(ListenPeriod.Year, parseListenPeriod("Year"))
+        assertEquals(ListenPeriod.Week, parseListenPeriod("Week"))
+        assertEquals(ListenPeriod.All, parseListenPeriod("All"))
+        assertEquals(ListenPeriod.Month, parseListenPeriod(null))
+        assertEquals(ListenPeriod.Month, parseListenPeriod(""))
+        assertEquals(ListenPeriod.Month, parseListenPeriod("Decade"))
+    }
 }
