@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import senada.catalog.ArtistResolveResult
 import senada.library.ListenPeriod
 import senada.library.ListeningArtist
 import senada.library.ListeningSummary
@@ -90,11 +91,14 @@ class ProfileRulesTest {
                 track = sampleTrack("k$index", "Track $index", "Artist $index"),
             )
         }
-        val knownNames = setOf("Artist 1", "Artist 2")
+        val knownByName = mapOf(
+            "Artist 1" to ArtistResolveResult.Found("UC_1", "Artist 1", artworkUrl = "https://img/1.jpg"),
+            "Artist 2" to ArtistResolveResult.Found("UC_2", "Artist 2", artworkUrl = "https://img/2.jpg"),
+        )
 
         val queued = artistsToResolve(
             artists = artists,
-            known = { it.name in knownNames },
+            known = { knownByName[it.name] },
             saveData = false,
             visible = true,
         )
@@ -102,11 +106,11 @@ class ProfileRulesTest {
 
         assertEquals(
             emptyList(),
-            artistsToResolve(artists = artists, known = { it.name in knownNames }, saveData = true, visible = true),
+            artistsToResolve(artists = artists, known = { knownByName[it.name] }, saveData = true, visible = true),
         )
         assertEquals(
             emptyList(),
-            artistsToResolve(artists = artists, known = { it.name in knownNames }, saveData = false, visible = false),
+            artistsToResolve(artists = artists, known = { knownByName[it.name] }, saveData = false, visible = false),
         )
 
         val localArtist = ListeningArtist(
@@ -117,8 +121,54 @@ class ProfileRulesTest {
         )
         assertEquals(
             listOf("Artist 3"),
-            artistsToResolve(artists + localArtist, known = { it.name in knownNames }, saveData = false, visible = true)
+            artistsToResolve(artists + localArtist, known = { knownByName[it.name] }, saveData = false, visible = true)
                 .map { it.name },
+        )
+    }
+
+    @Test
+    fun artistWithIdButNoArtworkIsResolvedWhenDataSaverOff() {
+        val artists = (1..3).map { index ->
+            ListeningArtist(
+                name = "Artist $index",
+                plays = 10 - index,
+                listenedMs = (10 - index) * 180_000L,
+                track = sampleTrack("a$index", "Track $index", "Artist $index"),
+            )
+        }
+        val knownByName = mapOf(
+            "Artist 1" to ArtistResolveResult.Found("UC_1", "Artist 1", artworkUrl = "https://img/1.jpg"),
+            "Artist 2" to ArtistResolveResult.Found("UC_2", "Artist 2", artworkUrl = null),
+            "Artist 3" to ArtistResolveResult.Found("UC_3", "Artist 3", artworkUrl = "   "),
+        )
+
+        val queued = artistsToResolve(
+            artists = artists,
+            known = { knownByName[it.name] },
+            saveData = false,
+            visible = true,
+        )
+        assertEquals(listOf("Artist 2", "Artist 3"), queued.map { it.name })
+    }
+
+    @Test
+    fun artistWithIdButNoArtworkIsNotResolvedWhenDataSaverOn() {
+        val artist = ListeningArtist(
+            name = "Artist 1",
+            plays = 5,
+            listenedMs = 900_000L,
+            track = sampleTrack("a1", "Track 1", "Artist 1"),
+        )
+        val known = ArtistResolveResult.Found("UC_1", "Artist 1", artworkUrl = null)
+
+        assertEquals(
+            emptyList(),
+            artistsToResolve(
+                artists = listOf(artist),
+                known = { known },
+                saveData = true,
+                visible = true,
+            ),
         )
     }
 

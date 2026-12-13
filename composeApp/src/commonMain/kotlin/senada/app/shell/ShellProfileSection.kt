@@ -21,9 +21,11 @@ import senada.app.tabs.ProfileTab
 import senada.app.tabs.artistsToResolve
 import senada.app.tabs.profileTopArtists
 import senada.catalog.ArtistResolveResult
+import senada.catalog.ArtistResolver
 import senada.catalog.canOpenArtist
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
+import senada.library.ListeningArtist
 import senada.library.ListeningSummary
 import senada.library.listeningStats
 import senada.library.oldestListeningStartedAt
@@ -76,32 +78,49 @@ internal fun rememberProfileArtists(
     val artistNames = remember(topArtists) { topArtists.map { it.name } }
     val resolver = SenadaSources.artistResolver
     var resolvedByName by remember(artistNames) {
-        mutableStateOf(
-            topArtists.mapNotNull { artist ->
-                if (!canOpenArtist(artist.track)) return@mapNotNull null
-                resolver.knownArtist(artist.track, artist.name)?.let { artist.name to it }
-            }.toMap(),
-        )
+        mutableStateOf(syncKnownArtists(topArtists, emptyMap(), resolver))
     }
     LaunchedEffect(artistNames, saveData, visible) {
+        if (!visible) return@LaunchedEffect
+        val synced = syncKnownArtists(topArtists, resolvedByName, resolver)
+        if (synced != resolvedByName) resolvedByName = synced
         val pending = artistsToResolve(
             artists = topArtists,
-            known = { it.name in resolvedByName || resolver.knownArtist(it.track, it.name) != null },
+            known = { synced[it.name] },
             saveData = saveData,
             visible = visible,
         )
         for (artist in pending) {
-            val found = resolver.resolve(artist.track, artist.name) as? ArtistResolveResult.Found ?: continue
+            val found = resolver.resolve(artist.track, artist.name, requireArtwork = true) as? ArtistResolveResult.Found
+                ?: continue
             resolvedByName = resolvedByName + (artist.name to found)
         }
     }
-    return remember(topArtists, resolvedByName, visible) {
+    return remember(topArtists, resolvedByName) {
         topArtists.map { artist ->
             val found = resolvedByName[artist.name]
                 ?: if (canOpenArtist(artist.track)) resolver.knownArtist(artist.track, artist.name) else null
             ProfileArtistItem(artist, found)
         }
     }
+}
+
+private fun syncKnownArtists(
+    topArtists: List<ListeningArtist>,
+    current: Map<String, ArtistResolveResult.Found>,
+    resolver: ArtistResolver,
+): Map<String, ArtistResolveResult.Found> {
+    var updated = current
+    for (artist in topArtists) {
+        if (!canOpenArtist(artist.track)) continue
+        val existing = updated[artist.name]
+        if (!existing?.artworkUrl.isNullOrBlank()) continue
+        val known = resolver.knownArtist(artist.track, artist.name) ?: continue
+        if (existing == null || !known.artworkUrl.isNullOrBlank()) {
+            updated = updated + (artist.name to known)
+        }
+    }
+    return updated
 }
 
 @Composable

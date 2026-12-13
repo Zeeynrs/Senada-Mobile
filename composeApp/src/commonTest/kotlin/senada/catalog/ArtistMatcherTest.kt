@@ -221,4 +221,62 @@ class ArtistMatcherTest {
         assertEquals("UC_different", known?.id)
         assertNull(known?.artworkUrl)
     }
+
+    @Test
+    fun resolveWithArtworkLooksUpByNameAndKeepsChannelIdWhenArtworkMissing() = runTest {
+        val index = ArtistIdIndex()
+        val track = Track("yt:track:1", "Teh Hijau", listOf("Tulus"), source = YOUTUBE_MUSIC_SOURCE)
+        index.record(track.id, "Tulus", "UC_tulus")
+
+        val browser = FakeBrowser {
+            ArtistPage(
+                listOf(
+                    ArtistSummary("UC_other", "Tulus", artworkUrl = "https://img/other.jpg"),
+                    ArtistSummary("UC_tulus", "Tulus", artworkUrl = "https://img/tulus.jpg"),
+                ),
+            )
+        }
+        val resolver = ArtistResolver(browser, index)
+
+        val direct = resolver.resolve(track, "Tulus") as ArtistResolveResult.Found
+        assertEquals("UC_tulus", direct.id)
+        assertNull(direct.artworkUrl)
+        assertEquals(emptyList(), browser.searchQueries)
+
+        val enriched = resolver.resolve(track, "Tulus", requireArtwork = true) as ArtistResolveResult.Found
+        assertEquals("UC_tulus", enriched.id)
+        assertEquals("https://img/tulus.jpg", enriched.artworkUrl)
+        assertEquals(listOf("Tulus"), browser.searchQueries)
+
+        val cached = resolver.knownArtist(track, "Tulus")
+        assertEquals("UC_tulus", cached?.id)
+        assertEquals("https://img/tulus.jpg", cached?.artworkUrl)
+
+        // Second requireArtwork call hits cache without another search.
+        val again = resolver.resolve(track, "Tulus", requireArtwork = true) as ArtistResolveResult.Found
+        assertEquals("https://img/tulus.jpg", again.artworkUrl)
+        assertEquals(listOf("Tulus"), browser.searchQueries)
+    }
+
+    @Test
+    fun resolveWithArtworkKeepsChannelIdWithoutWrongArtworkWhenSearchDiffersOrFails() = runTest {
+        val index = ArtistIdIndex()
+        val track = Track("yt:track:1", "Song", listOf("Nova"), source = YOUTUBE_MUSIC_SOURCE)
+        index.record(track.id, "Nova", "UC_nova")
+
+        val mismatchBrowser = FakeBrowser {
+            ArtistPage(listOf(ArtistSummary("UC_other", "Nova", artworkUrl = "https://img/other.jpg")))
+        }
+        val mismatchResolver = ArtistResolver(mismatchBrowser, index)
+        val mismatchResult = mismatchResolver.resolve(track, "Nova", requireArtwork = true) as ArtistResolveResult.Found
+        assertEquals("UC_nova", mismatchResult.id)
+        assertNull(mismatchResult.artworkUrl)
+        assertEquals(listOf("Nova"), mismatchBrowser.searchQueries)
+
+        val failingBrowser = FakeBrowser { throw IllegalStateException("offline") }
+        val failingResolver = ArtistResolver(failingBrowser, index)
+        val failingResult = failingResolver.resolve(track, "Nova", requireArtwork = true) as ArtistResolveResult.Found
+        assertEquals("UC_nova", failingResult.id)
+        assertNull(failingResult.artworkUrl)
+    }
 }
