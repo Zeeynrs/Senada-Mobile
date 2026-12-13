@@ -2,6 +2,8 @@ package senada.app
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import senada.app.detail.glassFocusOverlay
 import senada.app.glass.GlassKind
 import senada.app.glass.GlassPanel
 import senada.app.glass.glassIconShadow
@@ -292,12 +295,14 @@ internal fun CollectionDownloadIconButton(
     val button = remember(title, controller.summary, language) {
         collectionDownloadButtonState(title, controller.summary, language)
     }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(48.dp)
             .clickable(
                 enabled = button.enabled,
-                interactionSource = null,
+                interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
                 onClick = controller::onPrimaryButtonClick,
@@ -310,7 +315,7 @@ internal fun CollectionDownloadIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        GlassDownloadCircle(button = button, summary = controller.summary)
+        GlassDownloadCircle(button = button, summary = controller.summary, focused = focused)
     }
 }
 
@@ -318,10 +323,11 @@ internal fun CollectionDownloadIconButton(
 private fun GlassDownloadCircle(
     button: CollectionDownloadButtonState,
     summary: CollectionDownloadSummary,
+    focused: Boolean,
 ) {
     Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
         GlassPanel(shape = CircleShape, modifier = Modifier.fillMaxSize(), kind = GlassKind.Lens) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().glassFocusOverlay(focused, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = button.icon,
                     contentDescription = null,
