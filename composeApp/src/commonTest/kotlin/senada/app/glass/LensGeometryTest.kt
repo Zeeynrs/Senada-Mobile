@@ -41,4 +41,24 @@ class LensGeometryTest {
         assertEquals(0f, lensAlphaTarget(1, true))
         assertEquals(1f, lensAlphaTarget(1, false))
     }
+
+    @Test
+    fun tabIndexAtPicksTheTabUnderTheFinger() {
+        assertEquals(0, tabIndexAt(50.dp, 3.dp, 100.dp, 3))
+        assertEquals(1, tabIndexAt(160.dp, 3.dp, 100.dp, 3))
+        assertEquals(2, tabIndexAt(290.dp, 3.dp, 100.dp, 3))
+    }
+
+    @Test
+    fun tabIndexAtClampsOutsideTheBar() {
+        assertEquals(0, tabIndexAt((-20).dp, 3.dp, 100.dp, 3))
+        assertEquals(2, tabIndexAt(500.dp, 3.dp, 100.dp, 3))
+    }
+
+    @Test
+    fun dragLensCenterStaysBetweenFirstAndLastTab() {
+        assertEquals(53f, dragLensCenter(10.dp, 3.dp, 100.dp, 3).value, 0.0001f)
+        assertEquals(253f, dragLensCenter(400.dp, 3.dp, 100.dp, 3).value, 0.0001f)
+        assertEquals(170f, dragLensCenter(170.dp, 3.dp, 100.dp, 3).value, 0.0001f)
+    }
 }

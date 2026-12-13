@@ -74,7 +74,7 @@ private fun ReturnTabButton(
     val label = appString(Res.string.profile_back_to, tab.label(language))
     Box(
         modifier = Modifier.fillMaxSize().minTouchTarget()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
@@ -86,7 +86,7 @@ private fun ReturnTabButton(
 private fun CompactTabs(current: AppDestination, profileName: String, profilePhoto: Any?, onExpand: () -> Unit) {
     val label = appString(Res.string.nav_expand)
     Box(
-        modifier = Modifier.fillMaxSize().clickable(role = Role.Button, onClick = onExpand)
+        modifier = Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onExpand)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

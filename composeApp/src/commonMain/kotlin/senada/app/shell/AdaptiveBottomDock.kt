@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -207,29 +209,32 @@ internal fun AdaptiveBottomDock(
         verticalArrangement = Arrangement.spacedBy(DockRowGap),
     ) {
         if (floatingFilters != null) floatingFilters()
-        AdaptiveDockRowLayout(
-            rowHeight = rowHeight,
-            showMiniPlayer = showMiniPlayer,
-            progress = morph.progress,
-            searchProgress = morph.searchProgress,
-            tabsContent = {
-                FloatingNavBar(
-                    current = current,
-                    onSelect = onSelect,
-                    profileName = profileName,
-                    profilePhoto = profilePhoto,
-                    compact = morph.compactTabs,
-                    onExpand = dock::expand,
-                    compactTab = if (morph.showReturnTab) returnTab else null,
-                    onCompactClick = if (morph.showReturnTab) onReturn else null,
-                )
-            },
-            searchContent = {
-                if (morph.showSearchField) searchField(Modifier.fillMaxSize())
-                else DockSearchButton(current == AppDestination.Search) { onSelect(AppDestination.Search) }
-            },
-            playerContent = { Box { if (showMiniPlayer) miniPlayer(morph.compactPlayer) } },
-        )
+        // No white press highlight on the tabs, the search button or the mini player.
+        CompositionLocalProvider(LocalRippleConfiguration provides null) {
+            AdaptiveDockRowLayout(
+                rowHeight = rowHeight,
+                showMiniPlayer = showMiniPlayer,
+                progress = morph.progress,
+                searchProgress = morph.searchProgress,
+                tabsContent = {
+                    FloatingNavBar(
+                        current = current,
+                        onSelect = onSelect,
+                        profileName = profileName,
+                        profilePhoto = profilePhoto,
+                        compact = morph.compactTabs,
+                        onExpand = dock::expand,
+                        compactTab = if (morph.showReturnTab) returnTab else null,
+                        onCompactClick = if (morph.showReturnTab) onReturn else null,
+                    )
+                },
+                searchContent = {
+                    if (morph.showSearchField) searchField(Modifier.fillMaxSize())
+                    else DockSearchButton(current == AppDestination.Search) { onSelect(AppDestination.Search) }
+                },
+                playerContent = { Box { if (showMiniPlayer) miniPlayer(morph.compactPlayer) } },
+            )
+        }
     }
 }
 
