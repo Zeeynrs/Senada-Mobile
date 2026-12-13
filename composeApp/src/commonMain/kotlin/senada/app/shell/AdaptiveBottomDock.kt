@@ -1,13 +1,17 @@
 package senada.app.shell
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +49,12 @@ internal fun dockRowHeight(): Dp {
 internal class DockScrollState {
     var compact by mutableStateOf(false)
         private set
+    var locked by mutableStateOf(false)
     private var travel = 0f
 
     /** Positive travel moves toward later items. Count movement consumed by the list. */
     fun onScroll(deltaDp: Float, atStart: Boolean) {
+        if (locked) return
         if (atStart) {
             expand()
             return
@@ -89,6 +95,90 @@ internal fun rememberDockScrollConnection(dock: DockScrollState, list: LazyListS
     }
 }
 
+private data class DockPlacement(
+    val tabsX: Int,
+    val tabsWidth: Int,
+    val tabsHeight: Int,
+    val searchX: Int,
+    val searchWidth: Int,
+    val searchHeight: Int,
+    val playerX: Int,
+    val tabsY: Int,
+    val totalHeight: Int,
+)
+
+private fun computeDockPlacement(
+    width: Int,
+    rowHeightPx: Int,
+    gap: Int,
+    minTarget: Int,
+    minSizePx: Int,
+    controlInsetPx: Int,
+    minInlinePlayerPx: Int,
+    showMiniPlayer: Boolean,
+    scrollProgress: Float,
+    searchProgress: Float,
+): DockPlacement {
+    val tabsMinWidth = 3 * minTarget + 2 * controlInsetPx
+    val buttonWidth = minOf(minSizePx, (width - 2 * gap) / 3, (width - gap - tabsMinWidth).coerceAtLeast(minTarget))
+    val expandedTabsWidth = width - buttonWidth - gap
+    val inlinePlayer = showMiniPlayer && width - 2 * (buttonWidth + gap) >= minInlinePlayerPx
+    val compactTabsX = if (inlinePlayer) 0 else (width - 2 * buttonWidth - gap) / 2
+    val expandedSearchX = width - buttonWidth
+    val compactSearchX = if (inlinePlayer) expandedSearchX else compactTabsX + buttonWidth + gap
+
+    // Make room horizontally before dropping the player between the two buttons.
+    val narrow = (scrollProgress * 2f).coerceIn(0f, 1f)
+    val lower = (scrollProgress * 2f - 1f).coerceIn(0f, 1f)
+    val searchT = searchProgress.coerceIn(0f, 1f)
+    val stackedHeight = if (showMiniPlayer) rowHeightPx + gap else 0
+
+    val normalPlayerX = if (inlinePlayer) lerp(0, buttonWidth + gap, narrow) else 0
+    val normalTabsY = if (inlinePlayer) lerp(stackedHeight, 0, lower) else stackedHeight
+    val tabsY = lerp(normalTabsY, stackedHeight, searchT)
+
+    return DockPlacement(
+        tabsX = lerp(lerp(0, compactTabsX, narrow), 0, searchT),
+        tabsWidth = lerp(lerp(expandedTabsWidth, buttonWidth, narrow), buttonWidth, searchT),
+        tabsHeight = lerp(lerp(rowHeightPx, buttonWidth, narrow), buttonWidth, searchT),
+        searchX = lerp(lerp(expandedSearchX, compactSearchX, narrow), buttonWidth + gap, searchT),
+        searchWidth = lerp(buttonWidth, expandedTabsWidth, searchT),
+        searchHeight = lerp(buttonWidth, rowHeightPx, searchT),
+        playerX = lerp(normalPlayerX, 0, searchT),
+        tabsY = tabsY,
+        totalHeight = tabsY + rowHeightPx,
+    )
+}
+
+private data class DockMorphState(
+    val progress: State<Float>,
+    val searchProgress: State<Float>,
+    val compactTabs: Boolean,
+    val compactPlayer: Boolean,
+    val showReturnTab: Boolean,
+    val showSearchField: Boolean,
+)
+
+@Composable
+private fun rememberDockMorphState(compact: Boolean, searchMode: Boolean): DockMorphState {
+    val look = LocalSenadaLook.current
+    val progress = animateFloatAsState(if (compact) 1f else 0f, look.tweenOrSnap(300), label = "Bottom dock")
+    val searchProgress = animateFloatAsState(if (searchMode) 1f else 0f, look.tweenOrSnap(300), label = "Search dock")
+    val compactTabs by remember(progress, searchProgress) {
+        derivedStateOf { progress.value >= 0.24f || searchProgress.value >= 0.24f }
+    }
+    val compactPlayer by remember(progress, searchProgress) {
+        derivedStateOf { progress.value >= 0.10f && searchProgress.value < 0.24f }
+    }
+    val showReturnTab by remember(searchMode, searchProgress) {
+        derivedStateOf { searchMode || searchProgress.value >= 0.24f }
+    }
+    val showSearchField by remember(searchMode, searchProgress) {
+        derivedStateOf { searchMode || searchProgress.value > 0.01f }
+    }
+    return DockMorphState(progress, searchProgress, compactTabs, compactPlayer, showReturnTab, showSearchField)
+}
+
 @Composable
 internal fun AdaptiveBottomDock(
     dock: DockScrollState,
@@ -99,56 +189,84 @@ internal fun AdaptiveBottomDock(
     profilePhoto: Any?,
     showMiniPlayer: Boolean,
     miniPlayer: @Composable (compact: Boolean) -> Unit,
+    searchMode: Boolean = false,
+    returnTab: AppDestination = AppDestination.Home,
+    onReturn: () -> Unit = {},
+    searchField: @Composable (Modifier) -> Unit = {},
+    floatingFilters: (@Composable () -> Unit)? = null,
 ) {
-    val look = LocalSenadaLook.current
-    val progress = animateFloatAsState(
-        targetValue = if (dock.compact) 1f else 0f,
-        animationSpec = look.tweenOrSnap(300),
-        label = "Bottom dock",
-    )
-    val compactTabs by remember(progress) { derivedStateOf { progress.value >= 0.24f } }
-    val compactPlayer by remember(progress) { derivedStateOf { progress.value >= 0.10f } }
+    val morph = rememberDockMorphState(dock.compact, searchMode)
+    Column(
+        modifier = Modifier.widthIn(max = DockMaxWidth).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(DockRowGap),
+    ) {
+        if (floatingFilters != null) floatingFilters()
+        AdaptiveDockRowLayout(
+            rowHeight = rowHeight,
+            showMiniPlayer = showMiniPlayer,
+            progress = morph.progress,
+            searchProgress = morph.searchProgress,
+            tabsContent = {
+                FloatingNavBar(
+                    current = current,
+                    onSelect = onSelect,
+                    profileName = profileName,
+                    profilePhoto = profilePhoto,
+                    compact = morph.compactTabs,
+                    onExpand = dock::expand,
+                    compactTab = if (morph.showReturnTab) returnTab else null,
+                    onCompactClick = if (morph.showReturnTab) onReturn else null,
+                )
+            },
+            searchContent = {
+                if (morph.showSearchField) searchField(Modifier.fillMaxSize())
+                else DockSearchButton(current == AppDestination.Search) { onSelect(AppDestination.Search) }
+            },
+            playerContent = { Box { if (showMiniPlayer) miniPlayer(morph.compactPlayer) } },
+        )
+    }
+}
 
+@Composable
+private fun AdaptiveDockRowLayout(
+    rowHeight: Dp,
+    showMiniPlayer: Boolean,
+    progress: State<Float>,
+    searchProgress: State<Float>,
+    tabsContent: @Composable () -> Unit,
+    searchContent: @Composable () -> Unit,
+    playerContent: @Composable () -> Unit,
+) {
     Layout(
-        modifier = Modifier.widthIn(max = DockMaxWidth).fillMaxWidth().selectableGroup(),
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
         content = {
-            FloatingNavBar(current, onSelect, profileName, profilePhoto, compactTabs, dock::expand)
-            DockSearchButton(current == AppDestination.Search) { onSelect(AppDestination.Search) }
-            Box { if (showMiniPlayer) miniPlayer(compactPlayer) }
+            tabsContent()
+            searchContent()
+            playerContent()
         },
     ) { (tabs, search, player), constraints ->
         val width = constraints.maxWidth
         val rowHeightPx = rowHeight.roundToPx()
-        val gap = minOf(DockRowGap.roundToPx(), width / 8)
-        val minTarget = DockMinimumTouchTarget.roundToPx()
-        val tabsMinWidth = 3 * minTarget + 2 * DockControlInset.roundToPx()
-        val buttonWidth = minOf(
-            DockMinimumSize.roundToPx(),
-            (width - 2 * gap) / 3,
-            (width - gap - tabsMinWidth).coerceAtLeast(minTarget),
+        val p = computeDockPlacement(
+            width = width,
+            rowHeightPx = rowHeightPx,
+            gap = minOf(DockRowGap.roundToPx(), width / 8),
+            minTarget = DockMinimumTouchTarget.roundToPx(),
+            minSizePx = DockMinimumSize.roundToPx(),
+            controlInsetPx = DockControlInset.roundToPx(),
+            minInlinePlayerPx = MinimumInlinePlayerWidth.roundToPx(),
+            showMiniPlayer = showMiniPlayer,
+            scrollProgress = progress.value,
+            searchProgress = searchProgress.value,
         )
-        val expandedTabsWidth = width - buttonWidth - gap
-        val inlinePlayer = showMiniPlayer && width - 2 * (buttonWidth + gap) >= MinimumInlinePlayerWidth.roundToPx()
-        val compactTabsX = if (inlinePlayer) 0 else (width - 2 * buttonWidth - gap) / 2
-        val expandedSearchX = width - buttonWidth
-        val compactSearchX = if (inlinePlayer) expandedSearchX else compactTabsX + buttonWidth + gap
+        val tabsPlaceable = tabs.measure(Constraints.fixed(p.tabsWidth, p.tabsHeight))
+        val searchPlaceable = search.measure(Constraints.fixed(p.searchWidth, p.searchHeight))
+        val playerPlaceable = player.measure(Constraints.fixed(width - 2 * p.playerX, rowHeightPx))
 
-        // Make room horizontally before dropping the player between the two buttons.
-        val narrow = (progress.value * 2f).coerceIn(0f, 1f)
-        val lower = (progress.value * 2f - 1f).coerceIn(0f, 1f)
-        val playerX = if (inlinePlayer) lerp(0, buttonWidth + gap, narrow) else 0
-        val stackedHeight = if (showMiniPlayer) rowHeightPx + gap else 0
-        val tabsY = if (inlinePlayer) lerp(stackedHeight, 0, lower) else stackedHeight
-        val tabsWidth = lerp(expandedTabsWidth, buttonWidth, narrow)
-        val tabsHeight = lerp(rowHeightPx, buttonWidth, narrow)
-        val tabsPlaceable = tabs.measure(Constraints.fixed(tabsWidth, tabsHeight))
-        val searchPlaceable = search.measure(Constraints.fixed(buttonWidth, buttonWidth))
-        val playerPlaceable = player.measure(Constraints.fixed(width - 2 * playerX, rowHeightPx))
-
-        layout(width, constraints.constrainHeight(tabsY + rowHeightPx)) {
-            if (showMiniPlayer) playerPlaceable.placeRelative(playerX, 0)
-            tabsPlaceable.placeRelative(lerp(0, compactTabsX, narrow), tabsY + (rowHeightPx - tabsHeight) / 2)
-            searchPlaceable.placeRelative(lerp(expandedSearchX, compactSearchX, narrow), tabsY + (rowHeightPx - buttonWidth) / 2)
+        layout(width, constraints.constrainHeight(p.totalHeight)) {
+            if (showMiniPlayer) playerPlaceable.placeRelative(p.playerX, 0)
+            tabsPlaceable.placeRelative(p.tabsX, p.tabsY + (rowHeightPx - p.tabsHeight) / 2)
+            searchPlaceable.placeRelative(p.searchX, p.tabsY + (rowHeightPx - p.searchHeight) / 2)
         }
     }
 }

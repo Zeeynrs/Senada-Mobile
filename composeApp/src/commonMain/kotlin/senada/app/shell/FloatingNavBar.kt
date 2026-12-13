@@ -21,9 +21,11 @@ import senada.app.appString
 import senada.app.glass.GlassIconButton
 import senada.app.glass.GlassTabBar
 import senada.app.glass.glassIconShadow
+import senada.app.minTouchTarget
 import senada.app.theme.LocalSenadaLook
 import senada.resources.Res
 import senada.resources.nav_expand
+import senada.resources.profile_back_to
 
 private val PrimaryTabs = listOf(AppDestination.Home, AppDestination.Library, AppDestination.Profile)
 
@@ -35,6 +37,8 @@ internal fun FloatingNavBar(
     profilePhoto: Any?,
     compact: Boolean,
     onExpand: () -> Unit,
+    compactTab: AppDestination? = null,
+    onCompactClick: (() -> Unit)? = null,
 ) {
     val language = LocalAppLanguage.current
     GlassTabBar(
@@ -43,13 +47,38 @@ internal fun FloatingNavBar(
         onSelect = { onSelect(PrimaryTabs[it]) },
         compact = compact,
         modifier = Modifier.fillMaxSize(),
-        compactContent = { CompactTabs(current, profileName, profilePhoto, onExpand) },
+        compactContent = {
+            if (compactTab != null && onCompactClick != null) {
+                ReturnTabButton(compactTab, profileName, profilePhoto, onCompactClick)
+            } else {
+                CompactTabs(current, profileName, profilePhoto, onExpand)
+            }
+        },
     ) { index, selected ->
         val destination = PrimaryTabs[index]
         val label = destination.label(language)
         Box(Modifier.semantics { contentDescription = label }) {
             DockTabIcon(destination, selected, dockTabTint(selected), profileName, profilePhoto)
         }
+    }
+}
+
+@Composable
+private fun ReturnTabButton(
+    tab: AppDestination,
+    profileName: String,
+    profilePhoto: Any?,
+    onClick: () -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val label = appString(Res.string.profile_back_to, tab.label(language))
+    Box(
+        modifier = Modifier.fillMaxSize().minTouchTarget()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        DockTabIcon(tab, true, Color.White, profileName, profilePhoto)
     }
 }
 
