@@ -39,7 +39,7 @@ private val MinimumInlinePlayerWidth = 144.dp
 internal val DockControlInset = 3.dp
 internal val DockRowGap = 8.dp
 internal val DockMaxWidth = 540.dp
-private val StackedPlayerInset = 14.dp
+private val StackedPlayerInset = 0.dp
 private val StackedPlayerHeight = 48.dp
 
 @Composable
@@ -144,7 +144,7 @@ internal fun computeDockPlacement(
     val narrow = (scrollProgress * 2f).coerceIn(0f, 1f)
     val lower = (scrollProgress * 2f - 1f).coerceIn(0f, 1f)
     val searchT = searchProgress.coerceIn(0f, 1f)
-    // Stacked above the tabs, the mini player is shorter and narrower than the bar, like Apple Music.
+    // Stacked above the tabs, the mini player spans the dock but is slimmer than the tab bar, like Apple Music.
     val stackedHeight = if (showMiniPlayer) stackedPlayerHeightPx + gap else 0
 
     val normalPlayerX = if (inlinePlayer) lerp(stackedPlayerInsetPx, buttonWidth + gap, narrow) else stackedPlayerInsetPx
