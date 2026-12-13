@@ -123,6 +123,9 @@
     <string name="profile_card_a11y_empty">%1$s, %2$s, %3$s. %4$s</string>
     <string name="profile_card_a11y_loading">%1$s, %2$s, loading listening stats</string>
     <string name="profile_card_open_stats_a11y">Open listening stats</string>
+    <string name="profile_top_track_a11y">Play #%1$d, %2$s</string>
+    <string name="profile_settings_search_open_a11y">Open settings search</string>
+    <string name="profile_settings_search_close_a11y">Close settings search</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_name_field">Name</string>
     <string name="profile_name_a11y">Profile name</string>

@@ -80,6 +80,48 @@ class ProfileRulesTest {
         assertEquals(ListenPeriod.Month, parseListenPeriod("Decade"))
     }
 
+    @Test
+    fun knownArtistsNeedNoLookup() {
+        val artists = (1..3).map { index ->
+            ListeningArtist(
+                name = "Artist $index",
+                plays = 10 - index,
+                listenedMs = (10 - index) * 180_000L,
+                track = sampleTrack("k$index", "Track $index", "Artist $index"),
+            )
+        }
+        val knownNames = setOf("Artist 1", "Artist 2")
+
+        val queued = artistsToResolve(
+            artists = artists,
+            known = { it.name in knownNames },
+            saveData = false,
+            visible = true,
+        )
+        assertEquals(listOf("Artist 3"), queued.map { it.name })
+
+        assertEquals(
+            emptyList(),
+            artistsToResolve(artists = artists, known = { it.name in knownNames }, saveData = true, visible = true),
+        )
+        assertEquals(
+            emptyList(),
+            artistsToResolve(artists = artists, known = { it.name in knownNames }, saveData = false, visible = false),
+        )
+
+        val localArtist = ListeningArtist(
+            name = "Local Artist",
+            plays = 1,
+            listenedMs = 60_000L,
+            track = Track(id = "local:1", title = "Demo", artists = listOf("Local Artist"), source = "demo"),
+        )
+        assertEquals(
+            listOf("Artist 3"),
+            artistsToResolve(artists + localArtist, known = { it.name in knownNames }, saveData = false, visible = true)
+                .map { it.name },
+        )
+    }
+
     private fun sampleTrack(id: String, title: String, artist: String) = Track(
         id = id,
         title = title,
