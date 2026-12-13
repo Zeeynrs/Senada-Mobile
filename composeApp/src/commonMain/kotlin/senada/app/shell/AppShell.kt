@@ -146,6 +146,25 @@ import senada.liquid.rememberLiquidState
 private fun PlaybackState.withoutPosition(): PlaybackState =
     copy(audio = audio.copy(positionMs = 0L, sampledAtMs = null, discontinuityVersion = 0L))
 
+/** Urutan prioritas aksi kembali di shell: tutup papan ketik, lalu kembali di Koleksi, lalu tab asal Cari, lalu navigasi. */
+internal sealed interface ShellBackAction {
+    data object ClearFocus : ShellBackAction
+    data class SelectLibrary(val target: LibraryFilter) : ShellBackAction
+    data class SelectTab(val target: AppDestination) : ShellBackAction
+    data object NavigateBack : ShellBackAction
+}
+
+internal fun shellBackAction(
+    imeVisible: Boolean,
+    libraryBack: LibraryFilter?,
+    searchBack: AppDestination? = null,
+): ShellBackAction = when {
+    imeVisible -> ShellBackAction.ClearFocus
+    libraryBack != null -> ShellBackAction.SelectLibrary(libraryBack)
+    searchBack != null -> ShellBackAction.SelectTab(searchBack)
+    else -> ShellBackAction.NavigateBack
+}
+
 /**
  * Kerangka aplikasi: isi tab yang aktif, mini player dan navigasi yang mengambang di bawah, serta
  * Sedang diputar sebagai layar penuh di atasnya.
@@ -345,12 +364,14 @@ internal fun AppShell(
         if (current.isNotBlank()) uiScope.launch { library.recordSearch(current) }
     }
 
-    PlatformBackHandler(enabled = navigator.canGoBack) { navigator.back() }
-
     val nowPlayingPanel = rememberNowPlayingPanel(navigator)
-    val libraryBack = if (libraryRoot) libraryBackTarget(librarySection) else null
-    PlatformBackHandler(enabled = libraryBack != null && !nowPlayingPanel.visible) {
-        librarySection = LibraryFilter.All
+    val libraryBack = if (libraryRoot && !nowPlayingPanel.visible) libraryBackTarget(librarySection) else null
+    PlatformBackHandler(enabled = navigator.canGoBack || libraryBack != null) {
+        when (val action = shellBackAction(imeVisible = false, libraryBack = libraryBack)) {
+            ShellBackAction.ClearFocus -> Unit
+            is ShellBackAction.SelectLibrary -> librarySection = action.target
+            ShellBackAction.NavigateBack -> navigator.back()
+        }
     }
     val focusManager = LocalFocusManager.current
     // Hentikan kedipan kursor kolom input di tab belakang saat layar Sedang diputar menutup layar.
@@ -469,10 +490,11 @@ internal fun AppShell(
             Modifier
                 .fillMaxSize()
                 .backSwipe(enabled = !nowPlayingPanel.visible && (navigator.canGoBack || imeVisible || libraryBack != null)) {
-                    when {
-                        imeVisible -> focusManager.clearFocus()
-                        libraryBack != null -> librarySection = libraryBack
-                        else -> searchDock.backTarget?.let(navigator::select) ?: navigator.back()
+                    when (val action = shellBackAction(imeVisible, libraryBack, searchDock.backTarget)) {
+                        ShellBackAction.ClearFocus -> focusManager.clearFocus()
+                        is ShellBackAction.SelectLibrary -> librarySection = action.target
+                        is ShellBackAction.SelectTab -> navigator.select(action.target)
+                        ShellBackAction.NavigateBack -> navigator.back()
                     }
                 }
                 .onSizeChanged { size ->
