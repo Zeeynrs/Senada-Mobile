@@ -47,4 +47,23 @@ class LanjutkanLayoutTest {
         assertEquals(1f, homeTopScrimProgress(firstVisibleItemIndex = 0, firstVisibleItemScrollOffsetDp = 280f), 0.001f)
         assertEquals(1f, homeTopScrimProgress(firstVisibleItemIndex = 1, firstVisibleItemScrollOffsetDp = 0f), 0.001f)
     }
+
+    @Test
+    fun coverGlowFadesSmoothlyIntoThePage() {
+        val stops = lanjutkanGlowFadeStops()
+        assertEquals(0f, stops.first().first)
+        assertEquals(1f, stops.last().first)
+        assertEquals(1f, stops.last().second, "the glow must end in the page colour")
+        assertTrue(stops.first().second < 0.3f)
+        stops.zipWithNext().forEach { (a, b) ->
+            assertTrue(b.first > a.first, "positions increase")
+            assertTrue(b.second >= a.second, "the page colour only grows")
+            assertTrue(b.second - a.second <= 0.25f, "no step is abrupt")
+        }
+    }
+
+    @Test
+    fun coverGlowReachesPastTheCard() {
+        assertTrue(LANJUTKAN_GLOW_OVERFLOW_DP >= 120)
+    }
 }
