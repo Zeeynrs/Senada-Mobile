@@ -18,8 +18,8 @@ internal data class GlassValues(
 )
 
 internal object GlassStyle {
-    private val panel = GlassValues(0.2f, 0.5f, 0.1f, 0.55f, Color.Unspecified)
-    private val lens = GlassValues(0.22f, 0.6f, 0.12f, 0.7f, Color.Unspecified)
+    private val panel = GlassValues(0.2f, 0.5f, 0.1f, 1.0f, Color.Unspecified)
+    private val lens = GlassValues(0.22f, 0.6f, 0.12f, 1.0f, Color.Unspecified)
     private val sheet = GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f))
 
     val frost = 0.dp

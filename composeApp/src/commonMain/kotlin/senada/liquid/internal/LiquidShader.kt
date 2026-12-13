@@ -11,6 +11,7 @@ package senada.liquid.internal
  *   until it mirrors at the outermost edge.
  * - `dispersion`: how differently each color channel refracts (rainbow on the edge strip).
  * - `edge`: rim highlight strength, brightest on the side facing the top-left light.
+ * - The tint and the rim cover the whole panel, so the glass stays visible over an empty background.
  * - The center is slightly magnified (`MAGNIFY`).
  */
 internal const val LiquidShader = """
@@ -28,6 +29,8 @@ internal const val LiquidShader = """
   const float MAGNIFY = 0.05;
   const float SLOPE_CAP = 3.2;
   const float GRAD_STEP = 0.75;
+  const float RIM_WIDTH = 3.5;
+  const float BEVEL_GLOW = 0.12;
 
   // cornerRadii: x = bottom right, y = top right, z = bottom left, w = top left.
   float computeSdf(float2 p, float2 b, float4 r) {
@@ -74,12 +77,14 @@ internal const val LiquidShader = """
     half4 fragColor = half4(colorR.r, colorG.g, colorB.b, colorG.a);
 
     fragColor.rgb = applyColorAdjustments(fragColor.rgb);
-    fragColor.rgb = mix(fragColor.rgb, tint.rgb * fragColor.a, tint.a);
+    fragColor = half4(fragColor.rgb * (1.0 - tint.a) + tint.rgb * tint.a, fragColor.a * (1.0 - tint.a) + tint.a);
 
     float light = pow(abs(dot(normal, normalize(float2(-0.6, -1.0)))), 1.5);
-    float rim = 1.0 - smoothstep(0.0, 1.8, depth);
+    float rim = 1.0 - smoothstep(0.0, RIM_WIDTH, depth);
     float band = 1.0 - smoothstep(0.0, bezel, depth);
-    fragColor.rgb += (rim * edge * (0.25 + 0.75 * light) + band * 0.05 * light) * fragColor.a;
+    half glow = half(rim * edge * (0.25 + 0.75 * light) + band * BEVEL_GLOW * light);
+    fragColor.rgb += glow;
+    fragColor.a = min(1.0, fragColor.a + glow);
 
     float aaAlpha = clamp(0.5 - sd, 0.0, 1.0);
     return fragColor * aaAlpha;
