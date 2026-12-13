@@ -19,8 +19,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -40,6 +42,7 @@ import senada.app.appPlural
 import senada.app.appString
 import senada.app.minTouchTarget
 import senada.library.ListenPeriod
+import senada.library.ListeningBar
 import senada.library.ListeningSummary
 import senada.resources.Res
 import senada.resources.a11y_play_track
@@ -192,29 +195,33 @@ private fun ListeningTotal(value: String, label: String) {
 }
 
 @Composable
-private fun ListeningChart(summary: ListeningSummary, period: ListenPeriod) {
+internal fun ListeningChart(
+    summary: ListeningSummary,
+    period: ListenPeriod,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    if (compact) {
+        CompactListeningChart(summary.bars, modifier)
+    } else {
+        FullListeningChart(summary, period, modifier)
+    }
+}
+
+@Composable
+private fun FullListeningChart(summary: ListeningSummary, period: ListenPeriod, modifier: Modifier = Modifier) {
     val language = LocalAppLanguage.current
     val bars = summary.bars
     val title = appString(if (period.daily) Res.string.stats_minutes_per_day else Res.string.stats_minutes_per_month)
     val busiest = bars.maxByOrNull { it.listenedMs }?.takeIf { it.listenedMs > 0 }
-    val description = if (busiest == null) {
-        appString(Res.string.stats_chart_no_time, title)
-    } else {
-        appString(
-            Res.string.stats_chart_busiest,
-            title,
-            chartDate(busiest.date, period.daily, language),
-            listeningMinutes(busiest.listenedMs, language),
-            listeningMinutes(summary.listenedMs, language),
-        )
-    }
+    val description = chartAccessibilitySummary(title, summary, period, busiest, language)
     val colors = MaterialTheme.colorScheme
     val color = accessibleAccent(colors.primary, colors.surfaceContainer)
     val baseline = colors.onSurfaceVariant
     val maxMs = busiest?.listenedMs ?: 1L
 
     StatsCard(title) {
-        Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
+        Canvas(modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = description }) {
             val slot = size.width / bars.size.coerceAtLeast(1)
             val width = (slot * 0.65f).coerceAtMost(28.dp.toPx())
             for ((index, bar) in bars.withIndex()) {
@@ -225,21 +232,77 @@ private fun ListeningChart(summary: ListeningSummary, period: ListenPeriod) {
             drawLine(baseline, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f))
         }
         if (bars.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    chartDate(bars.first().date, period.daily, language),
-                    modifier = Modifier.weight(1f).clearAndSetSemantics {},
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                if (bars.size > 1) {
-                    Text(
-                        chartDate(bars.last().date, period.daily, language),
-                        modifier = Modifier.weight(1f).clearAndSetSemantics {},
-                        style = MaterialTheme.typography.labelMedium,
-                        textAlign = TextAlign.End,
-                    )
-                }
+            ListeningChartAxes(bars, period.daily, language)
+        }
+    }
+}
+
+@Composable
+private fun chartAccessibilitySummary(
+    title: String,
+    summary: ListeningSummary,
+    period: ListenPeriod,
+    busiest: ListeningBar?,
+    language: AppLanguage,
+): String = if (busiest == null) {
+    appString(Res.string.stats_chart_no_time, title)
+} else {
+    appString(
+        Res.string.stats_chart_busiest,
+        title,
+        chartDate(busiest.date, period.daily, language),
+        listeningMinutes(busiest.listenedMs, language),
+        listeningMinutes(summary.listenedMs, language),
+    )
+}
+
+@Composable
+private fun ListeningChartAxes(bars: List<ListeningBar>, daily: Boolean, language: AppLanguage) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            chartDate(bars.first().date, daily, language),
+            modifier = Modifier.weight(1f).clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelMedium,
+        )
+        if (bars.size > 1) {
+            Text(
+                chartDate(bars.last().date, daily, language),
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.End,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactListeningChart(bars: List<ListeningBar>, modifier: Modifier = Modifier) {
+    val maxMs = bars.maxOfOrNull { it.listenedMs } ?: 0L
+    Canvas(modifier.fillMaxWidth().height(34.dp)) {
+        if (bars.isEmpty()) return@Canvas
+        val count = bars.size
+        val preferredGap = if (count > 24) 2.dp.toPx() else 3.dp.toPx()
+        val minBarWidth = 1.5.dp.toPx()
+        val gap = if (count > 1 && (size.width - (count - 1) * preferredGap) / count >= minBarWidth) preferredGap else 0f
+        val barWidth = ((size.width - (count - 1) * gap) / count).coerceAtLeast(1f)
+        val radius = CornerRadius(2.dp.toPx())
+        val zeroHeight = 3.dp.toPx()
+        val minActiveHeight = 4.dp.toPx()
+        for ((index, bar) in bars.withIndex()) {
+            val isPeak = maxMs > 0L && bar.listenedMs == maxMs
+            val height = if (bar.listenedMs <= 0L || maxMs <= 0L) zeroHeight
+                else (size.height * (bar.listenedMs.toFloat() / maxMs)).coerceAtLeast(minActiveHeight)
+            val barColor = when {
+                isPeak -> Color.White
+                bar.listenedMs > 0L -> Color.White.copy(alpha = 0.28f)
+                else -> Color.White.copy(alpha = 0.10f)
             }
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(index * (barWidth + gap), size.height - height),
+                size = Size(barWidth, height),
+                cornerRadius = radius,
+            )
         }
     }
 }
