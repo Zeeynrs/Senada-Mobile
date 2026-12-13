@@ -1,5 +1,6 @@
 package senada.app.shell
 
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,5 +52,26 @@ class DetailPageChromeTest {
         assertTrue(DetailPageKind.LibraryPlaylist.edgeToEdge)
         assertFalse(DetailPageKind.Favorites.edgeToEdge)
         assertFalse(DetailPageKind.None.edgeToEdge)
+    }
+
+    @Test
+    fun titleBarScrimHoldsAlphaThroughBarAndFadesOverNext24Dp() {
+        assertEquals(80.dp, detailTitleBarScrimHeight(0.dp))
+        assertEquals(120.dp, detailTitleBarScrimHeight(40.dp))
+        assertEquals(80.dp, detailTitleBarScrimHeight((-10).dp))
+
+        val zeroInset = detailTitleBarScrimStops(0.dp)
+        assertEquals(3, zeroInset.size)
+        assertEquals(0f, zeroInset[0].first, 0.001f)
+        assertEquals(0.92f, zeroInset[0].second, 0.001f)
+        assertEquals(56f / 80f, zeroInset[1].first, 0.001f)
+        assertEquals(0.92f, zeroInset[1].second, 0.001f)
+        assertEquals(1f, zeroInset[2].first, 0.001f)
+        assertEquals(0f, zeroInset[2].second, 0.001f)
+
+        val tallInset = detailTitleBarScrimStops(40.dp)
+        assertEquals(96f / 120f, tallInset[1].first, 0.001f)
+        assertEquals(0.92f, tallInset[1].second, 0.001f)
+        assertEquals(0f, tallInset[2].second, 0.001f)
     }
 }
