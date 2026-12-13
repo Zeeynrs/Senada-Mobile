@@ -64,7 +64,7 @@ import senada.app.LocalAppLanguage
 import senada.app.UserProfile
 import senada.app.appPlural
 import senada.app.appString
-import senada.app.loadArtworkAccent
+import senada.app.fetchArtworkAccent
 import senada.app.minTouchTarget
 import senada.app.shell.ProfileAvatar
 import senada.app.theme.LocalSenadaLook
@@ -110,12 +110,12 @@ private val profileAccentCache = ArtworkAccentCache()
 @Composable
 internal fun rememberProfileArtworkAccent(artworkUrl: String?): Color? {
     val context = LocalPlatformContext.current
-    val url = artworkUrl?.takeIf { it.isNotBlank() }
-    var loaded by remember(url) { mutableStateOf<Color?>(null) }
-    LaunchedEffect(url, context) {
-        if (url != null) {
+    val url = artworkUrl?.takeIf(String::isNotBlank)
+    var loaded by remember(url) { mutableStateOf(url?.let(profileAccentCache::peek)) }
+    if (url != null && !profileAccentCache.contains(url)) {
+        LaunchedEffect(url, context) {
             loaded = profileAccentCache.get(url) {
-                loadArtworkAccent(context, resizeGoogleArtwork(url, PROFILE_ACCENT_ARTWORK_PX))
+                fetchArtworkAccent(context, resizeGoogleArtwork(url, PROFILE_ACCENT_ARTWORK_PX))
             }
         }
     }
@@ -201,21 +201,11 @@ private fun ProfileCardHeader(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ProfileAvatar(
-            name = rawName,
-            size = 52.dp,
-            borderWidth = 2.dp,
-            borderColor = Color.White.copy(alpha = 0.9f),
-            photoModel = photo,
-        )
+        ProfileAvatar(rawName, size = 52.dp, borderWidth = 2.dp, borderColor = Color.White.copy(alpha = 0.9f), photoModel = photo)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = displayName,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,6 @@
 package senada.app.tabs
 
+import senada.catalog.canOpenArtist
 import senada.library.ListenPeriod
 import senada.library.ListeningArtist
 import senada.library.ListeningSummary
@@ -24,3 +25,13 @@ internal fun hoursAndMinutes(listenedMs: Long): Pair<Long, Long> {
 
 internal fun parseListenPeriod(name: String?): ListenPeriod =
     ListenPeriod.entries.firstOrNull { it.name == name } ?: ListenPeriod.Month
+
+internal fun artistsToResolve(
+    artists: List<ListeningArtist>,
+    known: (ListeningArtist) -> Boolean,
+    saveData: Boolean,
+    visible: Boolean,
+): List<ListeningArtist> {
+    if (saveData || !visible) return emptyList()
+    return artists.take(PROFILE_TOP_ARTISTS).filter { canOpenArtist(it.track) && !known(it) }
+}

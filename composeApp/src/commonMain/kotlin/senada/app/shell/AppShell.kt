@@ -27,7 +27,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,7 +78,6 @@ import senada.app.appString
 import senada.app.rememberAudioImportController
 import senada.resources.Res
 import senada.resources.error_playlist_save_failed
-import senada.resources.updater_available_badge
 import senada.app.audiolab.audioLabScreen
 import senada.app.audiolab.equalizerScreen
 import senada.app.audiolab.soundFxScreen
@@ -110,7 +108,6 @@ import senada.app.tabs.rememberCatalogPageState
 import senada.app.tabs.rememberSearchTabState
 import senada.app.tabs.searchMoodChips
 import senada.app.tabs.searchTab
-import senada.app.tabs.ProfileTab
 import senada.app.tabs.profileHeader
 import senada.app.tabs.shouldRefreshDiscover
 import senada.app.tabs.unclippedBoundsInWindow
@@ -118,17 +115,13 @@ import senada.app.theme.LocalSenadaLook
 import senada.audio.AudioEffects
 import senada.audio.AudioEffectsController
 import senada.catalog.youtube.DiscoverSeeds
-import senada.catalog.ArtistResolveResult
-import senada.catalog.canOpenArtist
 import senada.library.FollowedArtist
 import senada.library.LibraryRepository
 import senada.library.ListenPeriod
-import senada.library.ListeningSummary
 import senada.library.Playlist
 import senada.library.discoverSeeds
 import senada.library.listeningStats
 import senada.library.mostPlayed
-import senada.library.oldestListeningStartedAt
 import senada.lyrics.LyricsOffsetController
 import senada.lyrics.LyricsSourceController
 import senada.lyrics.lyricsSourceStore
@@ -310,30 +303,15 @@ internal fun AppShell(
         if (screenVisible) updater.checkIfDue(saveDataActive = saveData)
     }
     val profileRoot = navigator.destination == AppDestination.Profile && profileRoute == null && currentCatalogRoute == null
-    var lastProfileSummary by remember { mutableStateOf<ListeningSummary?>(null) }
-    val liveProfileSummary = if (profileRoot) {
-        remember(library, listenPeriod, screenVisible) { library.listeningStats(listenPeriod) }
-            .collectAsState(lastProfileSummary).value
-    } else null
-    LaunchedEffect(liveProfileSummary) {
-        if (liveProfileSummary != null) lastProfileSummary = liveProfileSummary
-    }
-    val profileSummary = if (profileRoot) liveProfileSummary ?: lastProfileSummary else null
-    val oldestListening = if (profileRoot) {
-        remember(library) { library.oldestListeningStartedAt() }.collectAsState(null).value
-    } else null
-    val topArtist = profileSummary?.topArtists?.firstOrNull()
-    val profileArtist = if (topArtist != null && canOpenArtist(topArtist.track)) {
-        val resolver = SenadaSources.artistResolver
-        val known = resolver.knownArtist(topArtist.track, topArtist.name)
-        key(topArtist.name, topArtist.track.id) {
-            produceState(known, saveData, screenVisible) {
-                value = known ?: if (!saveData && screenVisible) {
-                    resolver.resolve(topArtist.track, topArtist.name) as? ArtistResolveResult.Found
-                } else null
-            }.value
-        }
-    } else null
+    val profileState = rememberShellProfileState(
+        library = library,
+        listenPeriod = listenPeriod,
+        profileRoot = profileRoot,
+        saveData = saveData,
+        screenVisible = screenVisible,
+        navigator = navigator,
+        uiScope = uiScope,
+    )
     val discoverSeeds by remember(library) { library.discoverSeeds() }.collectAsState(null)
     val discoverController = remember(uiScope) { DiscoverController(SenadaSources.discover, uiScope) }
     val refreshDiscover: () -> Unit = {
@@ -718,23 +696,18 @@ internal fun AppShell(
                         reorderingPlaylist = reorderingPlaylist,
                         onToggleReorderPlaylist = { reorderingPlaylist = !reorderingPlaylist },
                     )
-                    AppDestination.Profile -> item(key = "profile") {
-                        val badge = updateState.availableCandidate
-                            ?.takeIf { updateState.hasUndismissedUpdate }
-                            ?.let { appString(Res.string.updater_available_badge, it.release.tagName) }
-                        ProfileTab(
-                            controller = profileController,
-                            photo = profilePhoto,
-                            summary = profileSummary,
-                            oldestListening = oldestListening,
-                            artist = profileArtist,
-                            onOpen = navigator::openProfileRoute,
-                            onOpenArtist = { navigator.openArtist(it.id, it.name, it.artworkUrl) },
-                            developerUnlocked = versionTaps == 7,
-                            onVersionTap = { if (versionTaps < 7) versionTaps++ },
-                            updateBadge = badge,
-                        )
-                    }
+                    AppDestination.Profile -> shellProfileTab(
+                        controller = profileController,
+                        photo = profilePhoto,
+                        profileState = profileState,
+                        listenPeriod = listenPeriod,
+                        onPeriod = appearance::selectListenPeriod,
+                        actions = actions,
+                        navigator = navigator,
+                        developerUnlocked = versionTaps == 7,
+                        onVersionTap = { if (versionTaps < 7) versionTaps++ },
+                        updateState = updateState,
+                    )
                 }
             }
 
