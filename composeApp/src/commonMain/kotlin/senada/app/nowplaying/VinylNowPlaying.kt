@@ -62,21 +62,30 @@ internal fun VinylNowPlaying(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerGlassButton(SenadaIcons.Close, appString(Res.string.action_close), scale = .85f, onClick = onClose)
+                    NowPlayingGlassIcon(SenadaIcons.Close, appString(Res.string.action_close), 40.dp * .85f, .85f, onClick = onClose)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PlayerGlassButton(SenadaIcons.Appearance, appString(Res.string.appearance_full_view_theme_title), scale = .85f, onClick = onTheme)
+                        NowPlayingGlassIcon(
+                            SenadaIcons.Appearance, appString(Res.string.appearance_full_view_theme_title),
+                            40.dp * .85f, .85f, onClick = onTheme,
+                        )
                         if (onLyricsSync != null) {
-                            PlayerGlassButton(
+                            NowPlayingGlassIcon(
                                 SenadaIcons.LyricsSync,
                                 lyricsSyncLabel ?: appString(Res.string.player_lyrics_sync),
-                                scale = .85f,
+                                size = 40.dp * .85f, scale = .85f,
                                 active = lyricsSyncActive,
                                 onClick = onLyricsSync,
                             )
                         }
-                        PlayerGlassButton(SenadaIcons.Settings, appString(Res.string.player_lyrics_settings), scale = .85f, onClick = onLyricsSettings)
+                        NowPlayingGlassIcon(
+                            SenadaIcons.Settings, appString(Res.string.player_lyrics_settings),
+                            40.dp * .85f, .85f, onClick = onLyricsSettings,
+                        )
                         SleepTimerButton(timer, state.audio.canStopAfterTrack, playback, scale = .85f)
-                        PlayerGlassButton(NowPlayingIcons.Queue, appString(Res.string.player_queue_button), scale = .85f, onClick = onQueue)
+                        NowPlayingGlassIcon(
+                            NowPlayingIcons.Queue, appString(Res.string.player_queue_button),
+                            40.dp * .85f, .85f, onClick = onQueue,
+                        )
                     }
                 }
             }

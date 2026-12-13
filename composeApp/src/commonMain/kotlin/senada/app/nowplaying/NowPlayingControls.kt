@@ -1,7 +1,5 @@
 package senada.app.nowplaying
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -20,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -36,7 +32,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import senada.app.accessibleDuration
 import senada.app.shell.SenadaIcons
-import senada.app.theme.LocalSenadaLook
 import senada.playback.PlaybackController
 import senada.playback.PlaybackState
 import senada.playback.RepeatMode
@@ -66,58 +61,8 @@ import senada.resources.player_status_offline
 import senada.resources.player_status_paused
 import senada.resources.player_status_ytm
 
-internal val PlayerGlassTint = Color.White.copy(alpha = .12f)
-internal val PlayerGlassBorder = Color.White.copy(alpha = .14f)
-
-internal data class PlayerGlassStyle(
-    val useBackdropBlur: Boolean,
-    val fillColor: Color = PlayerGlassTint,
-    val borderColor: Color = PlayerGlassBorder,
-)
-
-internal fun playerGlassStyle(glassEnabled: Boolean): PlayerGlassStyle =
-    PlayerGlassStyle(useBackdropBlur = glassEnabled)
-
-@Composable
-internal fun Modifier.playerGlass(shape: Shape, borderWidth: Dp = 1.dp): Modifier {
-    val style = playerGlassStyle(LocalSenadaLook.current.glass)
-    return clip(shape)
-        .then(if (style.useBackdropBlur) Modifier.playerGlassBackdrop() else Modifier)
-        .background(style.fillColor)
-        .border(borderWidth, style.borderColor, shape)
-}
-
 internal fun playerActiveMarkerColor(active: Boolean, accent: Color): Color =
     if (active && accent == Color.White) Color.White.copy(alpha = 0.2f) else Color.Transparent
-
-@Composable
-internal fun PlayerGlassButton(
-    icon: ImageVector,
-    label: String,
-    scale: Float,
-    enabled: Boolean = true,
-    tint: Color = PlayerWhite,
-    active: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val iconTint = if (active) MaterialTheme.colorScheme.primary else tint
-    Box(
-        Modifier.size((44.dp * scale).coerceAtLeast(48.dp))
-            .clip(CircleShape)
-            .background(playerActiveMarkerColor(active, iconTint))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier.size(44.dp * scale)
-                .playerGlass(CircleShape, borderWidth = 1.dp * scale),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, Modifier.size(20.dp * scale), tint = if (enabled) iconTint else iconTint.copy(alpha = .38f))
-        }
-    }
-}
 
 @Composable
 internal fun NowPlayingControls(state: PlaybackState, playback: PlaybackController, scale: Float) {
@@ -131,10 +76,10 @@ internal fun NowPlayingControls(state: PlaybackState, playback: PlaybackControll
             NowPlayingIcons.Previous, appString(Res.string.player_previous), 64.dp * scale, scale,
             enabled = audio.selection != null, onClick = playback::previous,
         )
-        TransportButton(
+        PlayerPlayButton(
             if (audio.isActive) NowPlayingIcons.Pause else NowPlayingIcons.Play,
             appString(if (audio.isActive) Res.string.action_pause else Res.string.action_play),
-            76.dp * scale, scale,
+            scale,
             enabled = audio.selection != null || state.queue.entries.isNotEmpty(),
         ) { if (audio.isActive) playback.pause() else playback.resume() }
         TransportButton(

@@ -31,6 +31,8 @@ internal fun GlassIconButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     size: Dp = 64.dp,
+    kind: GlassKind = if (selected) GlassKind.Lens else GlassKind.Panel,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -42,7 +44,9 @@ internal fun GlassIconButton(
     )
     Box(
         modifier.minTouchTarget()
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick,
+            )
             .semantics {
                 this.contentDescription = contentDescription
                 this.selected = selected
@@ -52,7 +56,7 @@ internal fun GlassIconButton(
         GlassPanel(
             CircleShape,
             Modifier.size(size).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-            if (selected) GlassKind.Lens else GlassKind.Panel,
+            kind,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
         }

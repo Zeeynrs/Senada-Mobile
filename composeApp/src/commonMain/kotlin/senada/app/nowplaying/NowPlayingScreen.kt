@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +62,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -86,12 +84,9 @@ import senada.app.TrackMenu
 import senada.app.appString
 import senada.app.glass.LocalLiquidState
 import senada.resources.Res
-import senada.resources.action_close
 import senada.resources.action_keep_outro
 import senada.resources.action_more_options
 import senada.resources.action_retry
-import senada.resources.appearance_full_view_theme_title
-import senada.resources.player_audiolab_button
 import senada.resources.player_close_lyrics
 import senada.resources.player_close_queue
 import senada.resources.player_keep_outro
@@ -239,7 +234,6 @@ internal fun NowPlayingScreen(
     val fullViewTheme = appearance.settings?.fullViewTheme ?: FullViewTheme.Standard
     val showThemePicker = { if (appearance.settings != null) themePickerOpen = true }
     val language = LocalAppLanguage.current
-    val sourceLabel = source.label(language)
     val lyricsSyncLabel = if (lyricsOffsetMs != 0) {
         appString(Res.string.player_lyrics_sync_active_a11y, formatLyricsOffset(lyricsOffsetMs, language))
     } else {
@@ -272,81 +266,88 @@ internal fun NowPlayingScreen(
                 val safeBottom = with(density) { insets.getBottom(this).toDp() }
                 val look = LocalSenadaLook.current
                 val backdrop = rememberPlayerBackdrop(accent, backdropFromCover, scale, backdropBitmaps)
-                NowPlayingBackdrop(backdrop)
                 CompositionLocalProvider(LocalPlayerBackdrop provides backdrop, LocalLiquidState provides null) {
-                    AnimatedContent(
-                        targetState = sheet,
-                        transitionSpec = { playerSheetTransitionSpec(opening = targetState != null, look = look) },
-                        modifier = Modifier.fillMaxSize(),
-                    ) { currentSheet ->
-                        if (currentSheet == null && fullViewTheme == FullViewTheme.Vinyl) {
-                            VinylNowPlaying(
-                                state = state, playback = playback, artwork = coverUrl,
-                                visible = screenVisible && immersive && sheet == null,
-                                safeTop = safeTop, safeBottom = safeBottom, panel = panel,
-                                onClose = onClose, onTheme = showThemePicker,
-                                onLyricsSync = if (canSyncLyrics) ({ lyricsSyncOpen = true }) else null,
-                                lyricsSyncActive = lyricsOffsetMs != 0,
-                                lyricsSyncLabel = lyricsSyncLabel,
-                                onLyricsSettings = { vinylLyricsSettingsOpen = true },
-                                onQueue = { sheet = PlayerSheet.Queue },
-                                lyrics = {
-                                    LyricsPanel(
-                                        track, lyrics, playback, lyricsAppearance,
-                                        offsetMs = lyricsOffsetMs,
-                                        showTrackHeader = false,
-                                        onShareLines = { shareSelection = it },
-                                    ) {
-                                        lyricsAttempt++
+                    NowPlayingGlassScope { glassSource ->
+                        NowPlayingBackdrop(backdrop, glassSource)
+                        AnimatedContent(
+                            targetState = sheet,
+                            transitionSpec = { playerSheetTransitionSpec(opening = targetState != null, look = look) },
+                            modifier = Modifier.fillMaxSize(),
+                        ) { currentSheet ->
+                            if (currentSheet == null && fullViewTheme == FullViewTheme.Vinyl) {
+                                VinylNowPlaying(
+                                    state = state, playback = playback, artwork = coverUrl,
+                                    visible = screenVisible && immersive && sheet == null,
+                                    safeTop = safeTop, safeBottom = safeBottom, panel = panel,
+                                    onClose = onClose, onTheme = showThemePicker,
+                                    onLyricsSync = if (canSyncLyrics) ({ lyricsSyncOpen = true }) else null,
+                                    lyricsSyncActive = lyricsOffsetMs != 0,
+                                    lyricsSyncLabel = lyricsSyncLabel,
+                                    onLyricsSettings = { vinylLyricsSettingsOpen = true },
+                                    onQueue = { sheet = PlayerSheet.Queue },
+                                    lyrics = {
+                                        LyricsPanel(
+                                            track, lyrics, playback, lyricsAppearance,
+                                            offsetMs = lyricsOffsetMs,
+                                            showTrackHeader = false,
+                                            onShareLines = { shareSelection = it },
+                                        ) {
+                                            lyricsAttempt++
+                                        }
+                                    },
+                                    trackInfo = { trackScale ->
+                                        PlayerTrack(
+                                            state, playback, track, library, actions, outroKeep, trimLongOutros,
+                                            onOpenAudioLab, trackScale, Modifier, glassSource,
+                                        )
+                                    },
+                                )
+                            } else if (currentSheet == null) {
+                                PlayerMainContent(
+                                    state = state, playback = playback, track = track, library = library, actions = actions,
+                                    outroKeep = outroKeep, trimLongOutros = trimLongOutros,
+                                    coverUrl = coverUrl,
+                                    sourceTitle = if (track == null) null else source.nowPlayingTitle(),
+                                    sourceDescription = source.playerLabel(language).takeIf { track != null },
+                                    glassSource = glassSource,
+                                    synced = synced, accent = accent, panel = panel, onClose = onClose,
+                                    onTheme = showThemePicker,
+                                    onLyrics = { sheet = PlayerSheet.Lyrics }, onQueue = { sheet = PlayerSheet.Queue },
+                                    onOpenAudioLab = onOpenAudioLab, scale = scale, viewportHeight = maxHeight,
+                                    lyricsAppearance = lyricsAppearance,
+                                    lyricsOffsetMs = lyricsOffsetMs,
+                                    safeTop = safeTop, safeBottom = safeBottom,
+                                )
+                            } else {
+                                val isLyrics = currentSheet == PlayerSheet.Lyrics
+                                var settingsOpen by rememberSaveable { mutableStateOf(false) }
+                                PlayerSheetContent(
+                                    title = appString(if (isLyrics) Res.string.player_lyrics_button else Res.string.player_queue_button),
+                                    closeLabel = appString(if (isLyrics) Res.string.player_close_lyrics else Res.string.player_close_queue),
+                                    onClose = { sheet = null },
+                                    onOpenSettings = if (isLyrics) ({ settingsOpen = true }) else null,
+                                    onOpenLyricsSync = if (isLyrics && canSyncLyrics) ({ lyricsSyncOpen = true }) else null,
+                                    lyricsSyncActive = lyricsOffsetMs != 0,
+                                    lyricsSyncLabel = lyricsSyncLabel,
+                                    glassSource = glassSource,
+                                ) {
+                                    if (isLyrics) {
+                                        LyricsPanel(
+                                            track, lyrics, playback, lyricsAppearance,
+                                            offsetMs = lyricsOffsetMs,
+                                            onShareLines = { shareSelection = it },
+                                        ) {
+                                            lyricsAttempt++
+                                        }
+                                    } else {
+                                        PlayerQueue(state, playback, library, actions)
                                     }
-                                },
-                                trackInfo = { trackScale ->
-                                    PlayerTrack(
-                                        state, playback, track, library, actions, outroKeep, trimLongOutros,
-                                        onOpenAudioLab, trackScale, Modifier,
-                                    )
-                                },
-                            )
-                        } else if (currentSheet == null) {
-                            PlayerMainContent(
-                                state = state, playback = playback, track = track, library = library, actions = actions,
-                                outroKeep = outroKeep, trimLongOutros = trimLongOutros,
-                                coverUrl = coverUrl,
-                                sourceLabel = source.playerLabel().takeIf { track != null },
-                                synced = synced, accent = accent, panel = panel, onClose = onClose,
-                                onTheme = showThemePicker,
-                                onLyrics = { sheet = PlayerSheet.Lyrics }, onQueue = { sheet = PlayerSheet.Queue },
-                                onOpenAudioLab = onOpenAudioLab, scale = scale, viewportHeight = maxHeight,
-                                lyricsAppearance = lyricsAppearance,
-                                lyricsOffsetMs = lyricsOffsetMs,
-                                safeTop = safeTop, safeBottom = safeBottom,
-                            )
-                        } else {
-                            val isLyrics = currentSheet == PlayerSheet.Lyrics
-                            var settingsOpen by rememberSaveable { mutableStateOf(false) }
-                            PlayerSheetContent(
-                                title = appString(if (isLyrics) Res.string.player_lyrics_button else Res.string.player_queue_button),
-                                closeLabel = appString(if (isLyrics) Res.string.player_close_lyrics else Res.string.player_close_queue),
-                                onClose = { sheet = null },
-                                onOpenSettings = if (isLyrics) ({ settingsOpen = true }) else null,
-                                onOpenLyricsSync = if (isLyrics && canSyncLyrics) ({ lyricsSyncOpen = true }) else null,
-                                lyricsSyncActive = lyricsOffsetMs != 0,
-                                lyricsSyncLabel = lyricsSyncLabel,
-                            ) {
-                                if (isLyrics) {
-                                    LyricsPanel(
-                                        track, lyrics, playback, lyricsAppearance,
-                                        offsetMs = lyricsOffsetMs,
-                                        onShareLines = { shareSelection = it },
-                                    ) {
-                                        lyricsAttempt++
-                                    }
-                                } else {
-                                    PlayerQueue(state, playback, library, actions)
                                 }
-                            }
-                            if (immersive && isLyrics && settingsOpen) {
-                                LyricsSettingsSheet(appearance, { settingsOpen = false }, lyricsSourceHeader)
+                                if (immersive && isLyrics && settingsOpen) {
+                                    CompositionLocalProvider(LocalLiquidState provides null) {
+                                        LyricsSettingsSheet(appearance, { settingsOpen = false }, lyricsSourceHeader)
+                                    }
+                                }
                             }
                         }
                     }
@@ -393,7 +394,9 @@ private fun PlayerMainContent(
     actions: LibraryActions,
     outroKeep: OutroKeepController,
     trimLongOutros: Boolean,
-    sourceLabel: String?,
+    sourceTitle: String?,
+    sourceDescription: String?,
+    glassSource: Modifier,
     synced: LyricsDocument.Synced?,
     accent: Color?,
     panel: NowPlayingPanelState,
@@ -413,8 +416,8 @@ private fun PlayerMainContent(
     val timer by playback.sleepTimerState.collectAsState()
     val coverSize = (342.dp * scale).coerceAtMost(342.dp)
     val inset = 24.dp * scale
-    val glassTouchInset = ((48.dp - 44.dp * scale) / 2).coerceAtLeast(0.dp)
-    val bottom = maxOf(safeBottom, 34.dp * scale - glassTouchInset)
+    val actionTouchInset = ((48.dp - 36.dp * scale) / 2).coerceAtLeast(0.dp)
+    val bottom = maxOf(safeBottom, 34.dp * scale)
     Column(
         Modifier.fillMaxWidth().verticalScroll(scroll)
             .nowPlayingSwipe(panel, opening = false) { !scroll.canScrollBackward }
@@ -422,71 +425,26 @@ private fun PlayerMainContent(
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            PlayerHeader(sourceLabel ?: appString(Res.string.player_now_playing), scale, safeTop, onClose, onTheme)
-            Cover(coverUrl, accent, coverSize, panel)
+            PlayerHeader(sourceTitle, sourceDescription, scale, safeTop, glassSource, onClose, onTheme)
+            Cover(coverUrl, accent, coverSize, panel, glassSource)
             Spacer(Modifier.height(372.dp * scale - coverSize))
             PlayerTrack(
                 state, playback, track, library, actions, outroKeep, trimLongOutros, onOpenAudioLab, scale,
-                Modifier.padding(start = inset, end = (inset - glassTouchInset).coerceAtLeast(0.dp)),
+                Modifier.padding(start = inset, end = (inset - actionTouchInset).coerceAtLeast(0.dp)), glassSource,
             )
             Spacer(Modifier.height(4.dp * scale))
             Column(Modifier.padding(horizontal = inset)) {
-                PlayerActiveLyric(synced, playback, scale, lyricsAppearance, lyricsOffsetMs, onLyrics)
+                PlayerActiveLyric(synced, playback, scale, lyricsAppearance, lyricsOffsetMs, glassSource, onLyrics)
                 NowPlayingPosition(state.audio, playback, scale)
                 Spacer(Modifier.height((70.dp * scale - (48.dp * scale).coerceAtLeast(48.dp)).coerceAtLeast(0.dp)))
                 NowPlayingControls(state, playback, scale)
             }
         }
-        Row(
-            Modifier.fillMaxWidth()
-                .padding(horizontal = (32.dp * scale - glassTouchInset).coerceAtLeast(0.dp))
-                .padding(top = 28.dp * scale, bottom = bottom),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlayerGlassButton(NowPlayingIcons.Lyrics, appString(Res.string.player_lyrics_button), scale, onClick = onLyrics)
-            SleepTimerButton(timer, state.audio.canStopAfterTrack, playback, scale)
-            PlayerGlassButton(NowPlayingIcons.AudioLab, appString(Res.string.player_audiolab_button), scale, onClick = onOpenAudioLab)
-            PlayerGlassButton(NowPlayingIcons.Queue, appString(Res.string.player_queue_button), scale, onClick = onQueue)
-        }
-    }
-}
-
-@Composable
-private fun PlayerHeader(sourceLabel: String, scale: Float, safeTop: Dp, onClose: () -> Unit, onTheme: () -> Unit) {
-    val touch = (48.dp * scale).coerceAtLeast(48.dp)
-    val gripHeight = 5.dp * scale
-    val gripInset = (touch - gripHeight) / 2
-    val top = maxOf(50.dp * scale - gripInset, safeTop)
-    Box(Modifier.fillMaxWidth().heightIn(min = 112.dp * scale).padding(top = top)) {
-        Column(
-            Modifier.fillMaxWidth().padding(top = gripInset + 15.dp * scale)
-                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                sourceLabel,
-                fontSize = playerSp(13, scale), lineHeight = playerSp(17, scale), fontWeight = FontWeight.SemiBold,
-                color = PlayerWhite.copy(alpha = .85f), textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        val closeLabel = appString(Res.string.action_close)
-        val themeLabel = appString(Res.string.appearance_full_view_theme_title)
-        Box(
-            Modifier.align(Alignment.TopCenter).size(touch)
-                .clickable(role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = closeLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier.size(40.dp * scale, gripHeight)
-                    .background(Color.White.copy(alpha = .45f), RoundedCornerShape(3.dp * scale)),
-            )
-        }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 14.dp)) {
-            PlayerGlassButton(SenadaIcons.Appearance, themeLabel, scale = .85f, onClick = onTheme)
-        }
+        PlayerBottomControls(
+            timer, state.audio.canStopAfterTrack, playback, scale,
+            Modifier.padding(horizontal = inset).padding(top = 28.dp * scale, bottom = bottom),
+            onLyrics, onOpenAudioLab, onQueue,
+        )
     }
 }
 
@@ -502,6 +460,7 @@ private fun PlayerTrack(
     onOpenAudioLab: () -> Unit,
     scale: Float,
     modifier: Modifier,
+    glassSource: Modifier,
 ) {
     val language = LocalAppLanguage.current
     val title = track?.title ?: state.audio.selection?.title ?: appString(Res.string.queue_empty)
@@ -517,7 +476,7 @@ private fun PlayerTrack(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(actionGap),
         ) {
-            Column(Modifier.weight(1f).align(Alignment.Top)) {
+            Column(Modifier.weight(1f).align(Alignment.Top).then(glassSource)) {
                 Text(
                     title, color = PlayerWhite, fontSize = playerSp(24, scale), lineHeight = playerSp(30, scale),
                     fontWeight = FontWeight.ExtraBold, letterSpacing = (-.02).em,
@@ -548,10 +507,11 @@ private fun PlayerTrack(
                 }
             }
             val favorite = track != null && track.id in library.favoriteIds
-            PlayerGlassButton(
+            NowPlayingGlassIcon(
                 if (favorite) NowPlayingIcons.HeartFilled else NowPlayingIcons.Heart,
                 appString(if (favorite) Res.string.player_unlike else Res.string.player_like),
-                scale, enabled = track != null, tint = if (favorite) SenadaPalette.Favorite else PlayerWhite,
+                36.dp * scale, scale, enabled = track != null,
+                tint = if (favorite) SenadaPalette.Favorite else PlayerWhite,
             ) { if (track != null) actions.toggleFavorite(track) }
             PlayerTrackMenu(track, library, actions, state, playback, outroKeep, trimLongOutros, onOpenAudioLab, scale)
         }
@@ -610,7 +570,7 @@ private fun PlayerTrackMenu(
     trimLongOutros: Boolean, onOpenAudioLab: () -> Unit, scale: Float,
 ) {
     val trigger: @Composable (() -> Unit) -> Unit = { open ->
-        PlayerGlassButton(NowPlayingIcons.More, appString(Res.string.action_more_options), scale, onClick = open)
+        NowPlayingGlassIcon(NowPlayingIcons.More, appString(Res.string.action_more_options), 36.dp * scale, scale, onClick = open)
     }
     val playbackItems: @Composable ((() -> Unit) -> Unit) -> Unit = { select ->
         PlayerPlaybackMenu(state, playback, select)
@@ -639,12 +599,14 @@ private fun PlayerTrackMenu(
         Box {
             trigger { expanded = true }
             if (expanded) {
-                OverflowActionSheet(
-                    title = state.audio.selection?.title ?: appString(Res.string.player_now_playing),
-                    onDismiss = { expanded = false },
-                ) { select ->
-                    playbackItems(select)
-                    audioLabItem(select)
+                CompositionLocalProvider(LocalLiquidState provides null) {
+                    OverflowActionSheet(
+                        title = state.audio.selection?.title ?: appString(Res.string.player_now_playing),
+                        onDismiss = { expanded = false },
+                    ) { select ->
+                        playbackItems(select)
+                        audioLabItem(select)
+                    }
                 }
             }
         }
@@ -658,6 +620,7 @@ private fun PlayerActiveLyric(
     scale: Float,
     appearance: LyricsAppearance,
     offsetMs: Int,
+    glassSource: Modifier,
     onClick: () -> Unit,
 ) {
     val line = if (synced != null) {
@@ -669,11 +632,18 @@ private fun PlayerActiveLyric(
     val reading = remember(line, appearance.romanization) {
         if (appearance.romanization) line?.let { lyricRomanization(it.text, it.romanization) } else null
     }
-    ActiveLyric(line?.text, reading, scale, appearance.size.scale, onClick)
+    ActiveLyric(line?.text, reading, scale, appearance.size.scale, glassSource, onClick)
 }
 
 @Composable
-private fun ActiveLyric(line: String?, reading: String?, scale: Float, textScale: Float, onClick: () -> Unit) {
+private fun ActiveLyric(
+    line: String?,
+    reading: String?,
+    scale: Float,
+    textScale: Float,
+    glassSource: Modifier,
+    onClick: () -> Unit,
+) {
     val target = (48.dp * scale).coerceAtLeast(48.dp)
     if (line == null) {
         Spacer(Modifier.height(target))
@@ -684,7 +654,7 @@ private fun ActiveLyric(line: String?, reading: String?, scale: Float, textScale
                 .padding(top = 14.dp * scale, bottom = 4.dp * scale),
             horizontalArrangement = Arrangement.spacedBy(6.dp * scale),
         ) {
-            Column(Modifier.weight(1f, fill = false)) {
+            Column(Modifier.weight(1f, fill = false).then(glassSource)) {
                 Text(
                     line, fontSize = (15f * scale * textScale).sp, lineHeight = (20f * scale * textScale).sp,
                     fontWeight = FontWeight.Bold,
@@ -704,7 +674,7 @@ private fun ActiveLyric(line: String?, reading: String?, scale: Float, textScale
 }
 
 @Composable
-private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanelState) {
+private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanelState, glassSource: Modifier) {
     val backdropState = LocalPlayerBackdrop.current
     val flight = LocalNowPlayingTarget.current
     val motionEnabled = LocalSenadaLook.current.animationScale > 0f
@@ -717,6 +687,7 @@ private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanel
                         flight?.reportTarget(measured, panel.progress, panel.heightPx)
                     }
                 }
+                .then(glassSource)
                 .graphicsLayer {
                     val hide = flight != null &&
                         flight.kind == FlightKind.Cover &&

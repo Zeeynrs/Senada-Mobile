@@ -1,5 +1,6 @@
 package senada.app.nowplaying
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -88,6 +90,7 @@ internal fun PlayerSheetContent(
     onOpenLyricsSync: (() -> Unit)? = null,
     lyricsSyncActive: Boolean = false,
     lyricsSyncLabel: String? = null,
+    glassSource: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -101,23 +104,24 @@ internal fun PlayerSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                title, modifier = Modifier.weight(1f).semantics { heading() },
+                title, modifier = Modifier.weight(1f).then(glassSource).semantics { heading() },
                 color = PlayerWhite, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (onOpenLyricsSync != null) {
-                PlayerGlassButton(
+                NowPlayingGlassIcon(
                     SenadaIcons.LyricsSync,
                     lyricsSyncLabel ?: appString(Res.string.player_lyrics_sync),
+                    size = 40.dp,
                     scale = 1f,
                     active = lyricsSyncActive,
                     onClick = onOpenLyricsSync,
                 )
             }
             if (onOpenSettings != null) {
-                PlayerGlassButton(SenadaIcons.Settings, appString(Res.string.player_lyrics_settings), scale = 1f, onClick = onOpenSettings)
+                NowPlayingGlassIcon(SenadaIcons.Settings, appString(Res.string.player_lyrics_settings), 40.dp, 1f, onClick = onOpenSettings)
             }
-            PlayerGlassButton(SenadaIcons.Close, closeLabel, scale = 1f, onClick = onClose)
+            NowPlayingGlassIcon(SenadaIcons.Close, closeLabel, 40.dp, 1f, onClick = onClose)
         }
         content()
     }
@@ -255,7 +259,7 @@ internal fun PlayerQueue(state: PlaybackState, playback: PlaybackController, lib
                             fadeOutSpec = null,
                         )
                         .then(reorderMotion)
-                        .playerGlass(shape)
+                        .background(Color.White.copy(alpha = .12f), shape)
                         .then(
                             if (activeProgress > 0f) {
                                 Modifier.border(1.5.dp, PlayerWhite.copy(alpha = 0.42f * activeProgress), shape)

@@ -274,6 +274,7 @@
 
     <!-- Now Playing, MiniPlayer, Vinyl, Queue, Sleep Timer -->
     <string name="player_now_playing">Now playing</string>
+    <string name="player_from_heading">PLAYING FROM</string>
     <string name="player_source_search">From Search</string>
     <string name="player_source_favorites">From Favorites</string>
     <string name="player_source_playlist">From playlist %1$s</string>

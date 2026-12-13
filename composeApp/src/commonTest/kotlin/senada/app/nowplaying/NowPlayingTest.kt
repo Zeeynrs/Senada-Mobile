@@ -89,19 +89,6 @@ class NowPlayingTest {
     }
 
     @Test
-    fun playerGlassStyleDisablesBlurWithoutChangingFillOrBorder() {
-        val withGlass = playerGlassStyle(glassEnabled = true)
-        val withoutGlass = playerGlassStyle(glassEnabled = false)
-
-        assertTrue(withGlass.useBackdropBlur)
-        assertFalse(withoutGlass.useBackdropBlur)
-        assertEquals(PlayerGlassTint, withGlass.fillColor)
-        assertEquals(PlayerGlassTint, withoutGlass.fillColor)
-        assertEquals(PlayerGlassBorder, withGlass.borderColor)
-        assertEquals(PlayerGlassBorder, withoutGlass.borderColor)
-    }
-
-    @Test
     fun plainBackdropUsesSolidDarkBaseAndNoCoverGlow() {
         val fromCover = playerBackdropColors(accent = Color(0xFF3B4FA0), fromCover = true)
         val plain = playerBackdropColors(accent = Color(0xFF3B4FA0), fromCover = false)
@@ -142,7 +129,6 @@ class NowPlayingTest {
         assertNotEquals(blueKey, backdropCacheKey(blueCover, Size(1080f, 2200f), density = 3f, scale = 1f))
         assertNotEquals(blueKey, backdropCacheKey(blueCover, frame, density = 2f, scale = 1f))
         assertNotEquals(blueKey, backdropCacheKey(blueCover, frame, density = 3f, scale = 1.1f))
-        assertNotEquals(blueKey, backdropCacheKey(blueCover, frame, density = 3f, scale = 1f, glass = true))
     }
 
     @Test
