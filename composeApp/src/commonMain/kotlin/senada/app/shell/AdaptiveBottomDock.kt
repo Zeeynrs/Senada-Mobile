@@ -39,6 +39,8 @@ private val MinimumInlinePlayerWidth = 144.dp
 internal val DockControlInset = 3.dp
 internal val DockRowGap = 8.dp
 internal val DockMaxWidth = 540.dp
+private val StackedPlayerInset = 14.dp
+private val StackedPlayerHeight = 48.dp
 
 @Composable
 internal fun dockRowHeight(): Dp {
@@ -111,6 +113,7 @@ internal data class DockPlacement(
     val searchWidth: Int,
     val searchHeight: Int,
     val playerX: Int,
+    val playerHeight: Int,
     val tabsY: Int,
     val totalHeight: Int,
 )
@@ -126,6 +129,8 @@ internal fun computeDockPlacement(
     showMiniPlayer: Boolean,
     scrollProgress: Float,
     searchProgress: Float,
+    stackedPlayerInsetPx: Int = 0,
+    stackedPlayerHeightPx: Int = rowHeightPx,
 ): DockPlacement {
     val tabsMinWidth = 3 * minTarget + 2 * controlInsetPx
     val buttonWidth = minOf(minSizePx, (width - 2 * gap) / 3, (width - gap - tabsMinWidth).coerceAtLeast(minTarget))
@@ -139,9 +144,11 @@ internal fun computeDockPlacement(
     val narrow = (scrollProgress * 2f).coerceIn(0f, 1f)
     val lower = (scrollProgress * 2f - 1f).coerceIn(0f, 1f)
     val searchT = searchProgress.coerceIn(0f, 1f)
-    val stackedHeight = if (showMiniPlayer) rowHeightPx + gap else 0
+    // Stacked above the tabs, the mini player is shorter and narrower than the bar, like Apple Music.
+    val stackedHeight = if (showMiniPlayer) stackedPlayerHeightPx + gap else 0
 
-    val normalPlayerX = if (inlinePlayer) lerp(0, buttonWidth + gap, narrow) else 0
+    val normalPlayerX = if (inlinePlayer) lerp(stackedPlayerInsetPx, buttonWidth + gap, narrow) else stackedPlayerInsetPx
+    val normalPlayerHeight = if (inlinePlayer) lerp(stackedPlayerHeightPx, rowHeightPx, narrow) else stackedPlayerHeightPx
     val normalTabsY = if (inlinePlayer) lerp(stackedHeight, 0, lower) else stackedHeight
     val tabsY = lerp(normalTabsY, stackedHeight, searchT)
 
@@ -152,7 +159,8 @@ internal fun computeDockPlacement(
         searchX = lerp(lerp(expandedSearchX, compactSearchX, narrow), buttonWidth + gap, searchT),
         searchWidth = lerp(buttonWidth, expandedTabsWidth, searchT),
         searchHeight = lerp(buttonWidth, rowHeightPx, searchT),
-        playerX = lerp(normalPlayerX, 0, searchT),
+        playerX = lerp(normalPlayerX, stackedPlayerInsetPx, searchT),
+        playerHeight = lerp(normalPlayerHeight, stackedPlayerHeightPx, searchT),
         tabsY = tabsY,
         totalHeight = tabsY + rowHeightPx,
     )
@@ -268,10 +276,12 @@ private fun AdaptiveDockRowLayout(
             showMiniPlayer = showMiniPlayer,
             scrollProgress = progress.value,
             searchProgress = searchProgress.value,
+            stackedPlayerInsetPx = StackedPlayerInset.roundToPx(),
+            stackedPlayerHeightPx = minOf(StackedPlayerHeight.roundToPx(), rowHeightPx),
         )
         val tabsPlaceable = tabs.measure(Constraints.fixed(p.tabsWidth, p.tabsHeight))
         val searchPlaceable = search.measure(Constraints.fixed(p.searchWidth, p.searchHeight))
-        val playerPlaceable = player.measure(Constraints.fixed(width - 2 * p.playerX, rowHeightPx))
+        val playerPlaceable = player.measure(Constraints.fixed(width - 2 * p.playerX, p.playerHeight))
 
         layout(width, constraints.constrainHeight(p.totalHeight)) {
             if (showMiniPlayer) playerPlaceable.placeRelative(p.playerX, 0)

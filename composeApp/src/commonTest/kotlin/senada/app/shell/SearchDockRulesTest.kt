@@ -254,6 +254,7 @@ class SearchDockRulesTest {
                 searchWidth = buttonWidth,
                 searchHeight = buttonWidth,
                 playerX = playerX,
+                playerHeight = rowHeightPx,
                 tabsY = tabsY,
                 totalHeight = tabsY + rowHeightPx,
             )
@@ -274,7 +275,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 196, tabsHeight = 58,
                     searchX = 204, searchWidth = 196, searchHeight = 58,
-                    playerX = 0, tabsY = 68, totalHeight = 128,
+                    playerX = 0, playerHeight = 60, tabsY = 68, totalHeight = 128,
                 ),
             ),
             Case(
@@ -283,7 +284,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 64, searchWidth = 336, searchHeight = 60,
-                    playerX = 0, tabsY = 68, totalHeight = 128,
+                    playerX = 0, playerHeight = 60, tabsY = 68, totalHeight = 128,
                 ),
             ),
             Case(
@@ -297,7 +298,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 204, searchWidth = 196, searchHeight = 58,
-                    playerX = 32, tabsY = 34, totalHeight = 94,
+                    playerX = 32, playerHeight = 60, tabsY = 34, totalHeight = 94,
                 ),
             ),
             Case(
@@ -306,7 +307,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 64, searchWidth = 336, searchHeight = 60,
-                    playerX = 0, tabsY = 68, totalHeight = 128,
+                    playerX = 0, playerHeight = 60, tabsY = 68, totalHeight = 128,
                 ),
             ),
             Case(
@@ -320,7 +321,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 196, tabsHeight = 58,
                     searchX = 204, searchWidth = 196, searchHeight = 58,
-                    playerX = 0, tabsY = 0, totalHeight = 60,
+                    playerX = 0, playerHeight = 60, tabsY = 0, totalHeight = 60,
                 ),
             ),
             Case(
@@ -329,7 +330,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 64, searchWidth = 336, searchHeight = 60,
-                    playerX = 0, tabsY = 0, totalHeight = 60,
+                    playerX = 0, playerHeight = 60, tabsY = 0, totalHeight = 60,
                 ),
             ),
             Case(
@@ -343,7 +344,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 70, tabsWidth = 56, tabsHeight = 56,
                     searchX = 134, searchWidth = 196, searchHeight = 58,
-                    playerX = 0, tabsY = 0, totalHeight = 60,
+                    playerX = 0, playerHeight = 60, tabsY = 0, totalHeight = 60,
                 ),
             ),
             Case(
@@ -352,7 +353,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 64, searchWidth = 336, searchHeight = 60,
-                    playerX = 0, tabsY = 0, totalHeight = 60,
+                    playerX = 0, playerHeight = 60, tabsY = 0, totalHeight = 60,
                 ),
             ),
             Case(
@@ -366,7 +367,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 33, tabsWidth = 56, tabsHeight = 56,
                     searchX = 97, searchWidth = 121, searchHeight = 58,
-                    playerX = 0, tabsY = 68, totalHeight = 128,
+                    playerX = 0, playerHeight = 60, tabsY = 68, totalHeight = 128,
                 ),
             ),
             Case(
@@ -375,7 +376,7 @@ class SearchDockRulesTest {
                 expected = DockPlacement(
                     tabsX = 0, tabsWidth = 56, tabsHeight = 56,
                     searchX = 64, searchWidth = 186, searchHeight = 60,
-                    playerX = 0, tabsY = 68, totalHeight = 128,
+                    playerX = 0, playerHeight = 60, tabsY = 68, totalHeight = 128,
                 ),
             ),
         )
@@ -399,5 +400,29 @@ class SearchDockRulesTest {
                 assertEquals(minSizePx, actual.tabsWidth, "${case.name}: tabsWidth")
             }
         }
+    }
+
+    @Test
+    fun stackedMiniPlayerIsSmallerThanTheTabBar() {
+        fun place(scroll: Float, search: Float = 0f) = computeDockPlacement(
+            width = 400, rowHeightPx = 60, gap = 8, minTarget = 48, minSizePx = 56, controlInsetPx = 3,
+            minInlinePlayerPx = 144, showMiniPlayer = true, scrollProgress = scroll, searchProgress = search,
+            stackedPlayerInsetPx = 16, stackedPlayerHeightPx = 48,
+        )
+        val expanded = place(0f)
+        assertEquals(16, expanded.playerX)
+        assertEquals(48, expanded.playerHeight)
+        assertEquals(56, expanded.tabsY)
+        assertEquals(116, expanded.totalHeight)
+
+        val compact = place(1f)
+        assertEquals(64, compact.playerX)
+        assertEquals(60, compact.playerHeight)
+        assertEquals(0, compact.tabsY)
+
+        val search = place(1f, search = 1f)
+        assertEquals(16, search.playerX)
+        assertEquals(48, search.playerHeight)
+        assertEquals(56, search.tabsY)
     }
 }

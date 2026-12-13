@@ -66,7 +66,7 @@ internal fun MiniPlayer(
     val openLabel = appString(Res.string.a11y_open_now_playing)
     val playPauseLabel = appString(if (playing) Res.string.action_pause else Res.string.action_play)
     val nextLabel = appString(Res.string.player_next)
-    val artworkSize = if (compact) 34.dp else 40.dp
+    val artworkSize = if (compact) 34.dp else 36.dp
     GlassPanel(shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = modifier
