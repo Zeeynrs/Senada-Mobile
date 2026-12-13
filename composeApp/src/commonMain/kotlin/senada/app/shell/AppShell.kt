@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,8 +40,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import kotlinx.coroutines.CancellationException
@@ -78,7 +75,6 @@ import senada.app.SharedMusicLinkHandler
 import senada.app.UserProfileController
 import senada.app.appString
 import senada.app.rememberAudioImportController
-import senada.app.browseDisplayTitleStyle
 import senada.resources.Res
 import senada.resources.error_playlist_save_failed
 import senada.resources.updater_available_badge
@@ -592,16 +588,6 @@ internal fun AppShell(
                     }
                     return@LazyColumn
                 }
-                if (navigator.destination == AppDestination.Search) {
-                    item(key = "title-${navigator.destination}") {
-                        Text(
-                            navigator.destination.label(appLanguage),
-                            style = browseDisplayTitleStyle(),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
-                        )
-                    }
-                }
                 when (navigator.destination) {
                     AppDestination.Home -> shellHomeTab(
                         library = libraryState,
@@ -636,6 +622,10 @@ internal fun AppShell(
                             )
                         },
                         onOpenMood = navigator::openMood,
+                        focused = searchDock.focused,
+                        filtersFloat = searchDock.filtersFloat,
+                        moodsExpanded = searchDock.moodsExpanded,
+                        onToggleMoods = searchDock.onToggleMoods,
                     )
                     AppDestination.Library -> libraryTab(
                         section = librarySection,

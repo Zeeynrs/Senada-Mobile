@@ -1,19 +1,26 @@
 package senada.app.tabs
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,10 +30,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.CoroutineContext
@@ -47,6 +60,8 @@ import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.shell.AppDestination
 import senada.app.shell.SenadaIcons
+import senada.app.theme.LocalSenadaLook
+import senada.app.trackAccessibilityLabel
 import senada.catalog.AlbumSummary
 import senada.catalog.ArtistSummary
 import senada.catalog.CatalogException
@@ -55,7 +70,9 @@ import senada.catalog.youtube.DiscoverSeeds
 import senada.catalog.youtube.DiscoverSource
 import senada.catalog.youtube.buildDiscoverRecommendations
 import senada.epochMillis
+import senada.model.Track
 import senada.resources.Res
+import senada.resources.a11y_play_track
 import senada.resources.action_load
 import senada.resources.action_loading
 import senada.resources.action_refresh
@@ -285,13 +302,13 @@ internal fun LazyListScope.discoverSection(
                 modifier = discoverPaddedModifier(horizontalPadding, itemSpacing),
             )
         }
-        item(key = "discover-tracks-quickpicks") {
-            QuickPicksShelf(
+        item(key = "discover-tracks-row") {
+            DiscoverTrackCoverRow(
                 tracks = result.tracks,
                 library = library,
-                actions = actions,
                 onPlayTrack = { index -> actions.playAll(result.tracks, startIndex = index) },
-                modifier = discoverPaddedModifier(horizontalPadding, itemSpacing),
+                horizontalPadding = horizontalPadding,
+                modifier = discoverRowModifier(horizontalPadding, itemSpacing),
             )
         }
     }
@@ -349,6 +366,82 @@ internal fun LazyListScope.discoverSection(
                         onClick = { onOpenAlbum(album) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverTrackCoverRow(
+    tracks: List<Track>,
+    library: LibraryState,
+    onPlayTrack: (index: Int) -> Unit,
+    horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        itemsIndexed(
+            items = tracks,
+            key = { index, track -> "discover-track-$index-${track.id}" },
+        ) { index, track ->
+            DiscoverTrackCoverCard(
+                track = track,
+                favorite = track.id in library.favoriteIds,
+                onClick = { onPlayTrack(index) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiscoverTrackCoverCard(
+    track: Track,
+    favorite: Boolean,
+    onClick: () -> Unit,
+) {
+    val language = LocalAppLanguage.current
+    val largeFont = LocalDensity.current.fontScale >= 1.5f
+    val cardWidth = if (largeFont) 140.dp else 120.dp
+    val coverShape = RoundedCornerShape(LocalSenadaLook.current.listCoverRadius)
+    val subtitle = track.artists.filter { it.isNotBlank() }.joinToString()
+    val a11yLabel = appString(Res.string.a11y_play_track, trackAccessibilityLabel(track, favorite, language))
+    Column(
+        modifier = Modifier
+            .width(cardWidth)
+            .minTouchTarget()
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = a11yLabel
+                role = Role.Button
+            },
+    ) {
+        HomeCover(
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(coverShape),
+            icon = SenadaIcons.MusicNote,
+            artworkUrl = track.artworkUrl,
+        )
+        Spacer(Modifier.height(6.dp))
+        Column(modifier = Modifier.clearAndSetSemantics {}) {
+            Text(
+                text = track.title,
+                style = homeTileTitleStyle(),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = if (largeFont) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = homeTileSubtitleStyle(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
