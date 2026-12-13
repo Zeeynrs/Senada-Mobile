@@ -498,4 +498,70 @@ class CollectionHeaderTest {
         assertEquals(CollectionMeta("Favorit", "Favorit"), withTypeLabel(null, "Favorit"))
         assertNull(withTypeLabel(null, null))
     }
+
+    @Test
+    fun menuActionsRouteDownloadsToTheController() {
+        val status = MutableStateFlow(OfflineStatusSnapshot(ready = true))
+        val gateway = object : OfflineDownloadGateway {
+            override val status: StateFlow<OfflineStatusSnapshot> = status.asStateFlow()
+
+            override fun downloadAll(tracks: List<Track>): CollectionDownloadQueueOutcome {
+                val ids = tracks.map { it.id }
+                status.update { it.copy(queuedIds = it.queuedIds + ids) }
+                return CollectionDownloadQueueOutcome(ids.size, 0, 0, 0)
+            }
+
+            override fun cancelAll(trackIds: Collection<String>): Int {
+                val targets = trackIds.toSet()
+                status.update { it.copy(queuedIds = it.queuedIds - targets, downloadingIds = it.downloadingIds - targets) }
+                return targets.size
+            }
+
+            override fun retryFailed(tracks: List<Track>): Int {
+                val targets = tracks.map { it.id }.filter { it in status.value.failedIds }
+                status.update { it.copy(queuedIds = it.queuedIds + targets, failedIds = it.failedIds - targets.toSet()) }
+                return targets.size
+            }
+
+            override fun removeAll(tracks: List<Track>): Int = 0
+        }
+
+        val tracks = listOf(Track("yt:track:1", "A", listOf("Senada"), source = "ytmusic"))
+        val dialogState = CollectionDownloadDialogState(gateway).apply {
+            latestTracks = tracks
+            latestSummary = summarizeCollectionDownloads(tracks, status.value)
+        }
+        fun controller() = CollectionDownloadController(
+            summary = summarizeCollectionDownloads(tracks, status.value).also { dialogState.latestSummary = it },
+            state = dialogState,
+        )
+
+        val forwarded = mutableListOf<CollectionMenuAction>()
+
+        routeCollectionMenuAction(CollectionMenuAction.DownloadAll, controller()) { forwarded += it }
+        assertEquals(setOf("yt:track:1"), status.value.queuedIds)
+        assertTrue(forwarded.isEmpty())
+
+        routeCollectionMenuAction(CollectionMenuAction.CancelDownloads, controller()) { forwarded += it }
+        assertTrue(status.value.queuedIds.isEmpty())
+        assertTrue(forwarded.isEmpty())
+
+        status.value = OfflineStatusSnapshot(ready = true, failedIds = setOf("yt:track:1"))
+        routeCollectionMenuAction(CollectionMenuAction.RetryFailedDownloads, controller()) { forwarded += it }
+        assertEquals(setOf("yt:track:1"), status.value.queuedIds)
+        assertTrue(status.value.failedIds.isEmpty())
+        assertTrue(forwarded.isEmpty())
+
+        status.value = OfflineStatusSnapshot(ready = true, downloadedIds = setOf("yt:track:1"))
+        routeCollectionMenuAction(CollectionMenuAction.RemoveDownloads, controller()) { forwarded += it }
+        assertTrue(dialogState.confirmingRemove)
+        assertTrue(forwarded.isEmpty())
+
+        routeCollectionMenuAction(CollectionMenuAction.EnqueueAll, controller()) { forwarded += it }
+        assertEquals(listOf(CollectionMenuAction.EnqueueAll), forwarded)
+
+        forwarded.clear()
+        routeCollectionMenuAction(CollectionMenuAction.DownloadAll, download = null) { forwarded += it }
+        assertEquals(listOf(CollectionMenuAction.DownloadAll), forwarded)
+    }
 }

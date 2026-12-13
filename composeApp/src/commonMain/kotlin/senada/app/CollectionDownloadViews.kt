@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +51,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import senada.app.glass.GlassKind
+import senada.app.glass.GlassPanel
+import senada.app.glass.glassIconShadow
 import senada.app.shell.SenadaIcons
 import senada.model.Track
 import senada.offline.CollectionDownloadDecision
@@ -286,16 +292,13 @@ internal fun CollectionDownloadIconButton(
     title: String,
     controller: CollectionDownloadController,
     modifier: Modifier = Modifier,
+    glass: Boolean = false,
 ) {
     val language = LocalAppLanguage.current
     val button = remember(title, controller.summary, language) {
         collectionDownloadButtonState(title, controller.summary, language)
     }
-    val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
-    val containerColor = if (button.emphasized) colors.onSurface else colors.surfaceContainerHigh
-    val iconTint = if (button.emphasized) colors.background else colors.onSurface
-
     Box(
         modifier = modifier
             .size(48.dp)
@@ -314,22 +317,79 @@ internal fun CollectionDownloadIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .graphicsLayer { alpha = if (button.enabled) 1f else 0.38f }
-                .clip(CircleShape)
-                .background(containerColor)
-                .indication(interactionSource, LocalIndication.current),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = button.icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
+        if (glass) {
+            GlassDownloadCircle(button = button, summary = controller.summary)
+        } else {
+            SolidDownloadCircle(button = button, interactionSource = interactionSource)
         }
+    }
+}
+
+@Composable
+private fun GlassDownloadCircle(
+    button: CollectionDownloadButtonState,
+    summary: CollectionDownloadSummary,
+) {
+    Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        GlassPanel(shape = CircleShape, modifier = Modifier.fillMaxSize(), kind = GlassKind.Lens) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = button.icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { alpha = if (button.enabled) 1f else 0.38f }
+                        .glassIconShadow(button.icon),
+                )
+            }
+        }
+        if (summary.phase == CollectionDownloadPhase.Downloading) {
+            val fraction = summary.progressFraction
+            val ringModifier = Modifier.size(44.dp)
+            if (fraction == null) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.22f),
+                    strokeWidth = 2.dp,
+                    modifier = ringModifier,
+                )
+            } else {
+                CircularProgressIndicator(
+                    progress = { fraction },
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.22f),
+                    strokeWidth = 2.dp,
+                    modifier = ringModifier,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SolidDownloadCircle(
+    button: CollectionDownloadButtonState,
+    interactionSource: MutableInteractionSource,
+) {
+    val colors = MaterialTheme.colorScheme
+    val containerColor = if (button.emphasized) colors.onSurface else colors.surfaceContainerHigh
+    val iconTint = if (button.emphasized) colors.background else colors.onSurface
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .graphicsLayer { alpha = if (button.enabled) 1f else 0.38f }
+            .clip(CircleShape)
+            .background(containerColor)
+            .indication(interactionSource, LocalIndication.current),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = button.icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 
