@@ -1,0 +1,269 @@
+package senada.app.shell
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import senada.app.AppLanguage
+import senada.app.AppStrings
+import senada.app.appString
+import senada.app.detail.detailTitleBarVisible
+import senada.app.glass.GlassKind
+import senada.app.glass.GlassPanel
+import senada.app.glass.glassIconShadow
+import senada.app.tabs.LibraryFilter
+import senada.app.theme.LocalSenadaLook
+import senada.library.Playlist
+import senada.library.PlaylistSummary
+import senada.resources.Res
+import senada.resources.action_back
+import senada.resources.playlist_back_all
+import senada.resources.profile_back_to
+
+private const val STATUS_SCRIM_ALPHA = 0.35f
+private const val TITLE_BAR_FADE_MS = 180
+private val STATUS_SCRIM_EXTRA = 24.dp
+private val TITLE_BAR_TOP_OFFSET = 6.dp
+private val TITLE_BAR_EDGE_PADDING = 12.dp
+private val TITLE_BAR_BUTTON_SIZE = 44.dp
+private val TITLE_BAR_TOUCH_SIZE = 48.dp
+
+internal enum class DetailPageKind {
+    None,
+    Catalog,
+    LibraryPlaylist,
+    Favorites,
+}
+
+internal fun detailPageKind(
+    destination: AppDestination,
+    catalogRoute: CatalogRoute?,
+    openedPlaylistId: String?,
+    librarySection: LibraryFilter,
+): DetailPageKind = when {
+    catalogRoute is CatalogRoute.Artist ||
+        catalogRoute is CatalogRoute.Album ||
+        catalogRoute is CatalogRoute.Playlist ||
+        catalogRoute is CatalogRoute.DailyMix -> DetailPageKind.Catalog
+    catalogRoute != null -> DetailPageKind.None
+    destination == AppDestination.Library && openedPlaylistId != null -> DetailPageKind.LibraryPlaylist
+    destination == AppDestination.Library && librarySection == LibraryFilter.Favorites -> DetailPageKind.Favorites
+    else -> DetailPageKind.None
+}
+
+internal val DetailPageKind.edgeToEdge: Boolean
+    get() = this == DetailPageKind.Catalog || this == DetailPageKind.LibraryPlaylist
+
+@Stable
+internal class DetailHeroAnchor {
+    var titleBottomPx by mutableIntStateOf(0)
+}
+
+internal val LocalDetailHeroAnchor = staticCompositionLocalOf<DetailHeroAnchor?> { null }
+
+@Composable
+internal fun rememberDetailTitleBarVisible(
+    detailKind: DetailPageKind,
+    listState: LazyListState,
+    heroAnchor: DetailHeroAnchor,
+    safeTop: Dp,
+): State<Boolean> {
+    val barBottomPx = with(LocalDensity.current) { (safeTop + 56.dp).roundToPx() }
+    return remember(detailKind, listState, heroAnchor, barBottomPx) {
+        derivedStateOf {
+            detailKind.edgeToEdge && detailTitleBarVisible(
+                heroVisible = listState.firstVisibleItemIndex == 0,
+                heroScrollPx = listState.firstVisibleItemScrollOffset,
+                titleBottomPx = heroAnchor.titleBottomPx,
+                barBottomPx = barBottomPx,
+            )
+        }
+    }
+}
+
+internal fun detailBarTitle(
+    kind: DetailPageKind,
+    catalogRoute: CatalogRoute?,
+    openedPlaylist: Playlist?,
+    playlists: List<PlaylistSummary>,
+    openedPlaylistId: String?,
+    language: AppLanguage,
+): String = when (kind) {
+    DetailPageKind.Catalog -> catalogRoute?.label(language).orEmpty()
+    DetailPageKind.LibraryPlaylist -> openedPlaylist?.name
+        ?: playlists.firstOrNull { it.id == openedPlaylistId }?.name.orEmpty()
+    DetailPageKind.Favorites, DetailPageKind.None -> ""
+}
+
+internal fun detailBarBackLabel(
+    kind: DetailPageKind,
+    navigator: AppNavigator,
+    language: AppLanguage,
+): String? = when (kind) {
+    DetailPageKind.Catalog -> navigator.previousCatalogLabel(language)
+    DetailPageKind.LibraryPlaylist -> AppStrings.get(Res.string.playlist_back_all, language)
+    DetailPageKind.Favorites, DetailPageKind.None -> null
+}
+
+@Composable
+internal fun BoxScope.DetailStatusScrim(visible: Boolean) {
+    if (!visible) return
+    val density = LocalDensity.current
+    val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+    val brush = remember {
+        Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = STATUS_SCRIM_ALPHA),
+            1f to Color.Transparent,
+        )
+    }
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .height(statusTop + STATUS_SCRIM_EXTRA)
+            .background(brush),
+    )
+}
+
+@Composable
+internal fun BoxScope.DetailTitleBar(
+    visible: Boolean,
+    title: String,
+    onBack: () -> Unit,
+    backLabel: String? = null,
+) {
+    val instant = LocalSenadaLook.current.animationScale == 0f
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (instant) EnterTransition.None else fadeIn(tween(TITLE_BAR_FADE_MS)),
+        exit = if (instant) ExitTransition.None else fadeOut(tween(TITLE_BAR_FADE_MS)),
+        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+    ) {
+        val density = LocalDensity.current
+        val statusTop = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() }
+        val backDescription = if (backLabel != null) {
+            appString(Res.string.profile_back_to, backLabel)
+        } else {
+            appString(Res.string.action_back)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(
+                    top = statusTop + TITLE_BAR_TOP_OFFSET,
+                    start = TITLE_BAR_EDGE_PADDING,
+                    end = TITLE_BAR_EDGE_PADDING,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailBarBackButton(contentDescription = backDescription, onClick = onBack)
+            if (title.isNotBlank()) {
+                DetailBarTitlePill(title = title, modifier = Modifier.weight(1f, fill = false))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailBarBackButton(contentDescription: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(TITLE_BAR_TOUCH_SIZE)
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        GlassPanel(shape = CircleShape, modifier = Modifier.size(TITLE_BAR_BUTTON_SIZE), kind = GlassKind.Lens) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = SenadaIcons.ChevronLeft,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp).glassIconShadow(SenadaIcons.ChevronLeft),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailBarTitlePill(title: String, modifier: Modifier = Modifier) {
+    GlassPanel(shape = RoundedCornerShape(50), modifier = modifier, kind = GlassKind.Panel) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = TITLE_BAR_BUTTON_SIZE)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    shadow = LocalTextStyle.current.shadow,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
