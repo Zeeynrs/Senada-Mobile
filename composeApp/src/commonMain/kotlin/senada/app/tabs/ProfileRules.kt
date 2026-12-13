@@ -34,3 +34,9 @@ internal fun artistsToResolve(
         canOpenArtist(artist.track) && known(artist)?.artworkUrl.isNullOrBlank()
     }
 }
+
+internal fun shouldFetchProfileAccent(
+    artworkUrl: String?,
+    alreadyCached: Boolean,
+    saveData: Boolean,
+): Boolean = !saveData && !artworkUrl.isNullOrBlank() && !alreadyCached

@@ -61,6 +61,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import senada.app.ArtworkAccentCache
 import senada.app.LocalAppLanguage
+import senada.app.LocalDataSaverActive
 import senada.app.UserProfile
 import senada.app.appPlural
 import senada.app.appString
@@ -110,12 +111,14 @@ private val profileAccentCache = ArtworkAccentCache()
 @Composable
 internal fun rememberProfileArtworkAccent(artworkUrl: String?): Color? {
     val context = LocalPlatformContext.current
+    val saveData = LocalDataSaverActive.current
     val url = artworkUrl?.takeIf(String::isNotBlank)
     var loaded by remember(url) { mutableStateOf(url?.let(profileAccentCache::peek)) }
-    if (url != null && !profileAccentCache.contains(url)) {
-        LaunchedEffect(url, context) {
-            loaded = profileAccentCache.get(url) {
-                fetchArtworkAccent(context, resizeGoogleArtwork(url, PROFILE_ACCENT_ARTWORK_PX))
+    if (shouldFetchProfileAccent(url, url != null && profileAccentCache.contains(url), saveData)) {
+        val targetUrl = requireNotNull(url)
+        LaunchedEffect(targetUrl, context) {
+            loaded = profileAccentCache.get(targetUrl) {
+                fetchArtworkAccent(context, resizeGoogleArtwork(targetUrl, PROFILE_ACCENT_ARTWORK_PX))
             }
         }
     }
