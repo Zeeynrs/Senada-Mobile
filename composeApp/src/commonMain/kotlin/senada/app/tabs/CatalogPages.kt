@@ -89,6 +89,7 @@ import senada.app.appString
 import senada.app.browseRowSubtitleStyle
 import senada.app.browseRowTitleStyle
 import senada.app.collectionMenuItems
+import senada.app.detail.ArtistHero
 import senada.app.detail.CoverHero
 import senada.app.detail.CoverHeroModel
 import senada.app.minTouchTarget
@@ -846,9 +847,6 @@ private fun LazyListScope.artistDetailScreen(
         ?.songs
         .orEmpty()
 
-    item(key = "artist-back-${route.id}") {
-        CollectionTopBar(previousLabel = previousLabel, onBack = onBack)
-    }
     item(key = "artist-header-${route.id}") {
         LaunchedEffect(route.id, route.source, detail?.id, detail?.name, detail?.artworkUrl, followed) {
             if (followed && detail != null) {
@@ -860,10 +858,11 @@ private fun LazyListScope.artistDetailScreen(
                 )
             }
         }
-        ArtistHeroCard(
-            displayName = displayName,
-            artworkUrl = artworkUrl,
+        ArtistHero(
+            name = displayName,
             monthlyListeners = detail?.monthlyListeners,
+            artworkUrl = detail?.artworkUrl,
+            placeholderUrl = route.artworkUrl,
             canPlay = popularSongs.isNotEmpty(),
             followed = followed,
             onPlay = { actions.playAll(popularSongs, PlaySource.Artist(displayName), resetShuffle = true) },
@@ -876,6 +875,8 @@ private fun LazyListScope.artistDetailScreen(
                     source = route.source,
                 )
             },
+            onBack = onBack,
+            backLabel = previousLabel,
         )
     }
 
@@ -902,51 +903,41 @@ private fun LazyListScope.artistDetailScreen(
                     )
                 }
                 item(key = "artist-songs-card-${route.id}") {
-                    val colors = MaterialTheme.colorScheme
-                    SenadaCard {
-                        Column(Modifier.fillMaxWidth().padding(1.dp)) {
-                            section.songs.forEachIndexed { index, track ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(horizontal = 16.dp),
-                                        color = colors.outline,
-                                    )
-                                }
-                                Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                                    TrackRow(
-                                        track = track,
-                                        favorite = track.id in library.favoriteIds,
-                                        trackNumber = index + 1,
-                                        showArtworkWithNumber = true,
-                                        onClick = {
-                                            actions.playAll(
-                                                section.songs,
-                                                PlaySource.Artist(displayName),
-                                                startIndex = index,
-                                            )
-                                        },
-                                    ) {
-                                        TrackMenu(track, library, actions)
-                                    }
-                                }
-                            }
-                            section.fullListPlaylistId?.let { playlistId ->
-                                val seeAllTitle = appString(Res.string.catalog_artist_popular_songs_named, displayName)
-                                HorizontalDivider(color = colors.outline)
-                                ArtistSeeAllFooterRow(
-                                    artistName = displayName,
+                    Column(Modifier.fillMaxWidth()) {
+                        section.songs.forEachIndexed { index, track ->
+                            Box(Modifier.padding(vertical = 6.dp)) {
+                                TrackRow(
+                                    track = track,
+                                    favorite = track.id in library.favoriteIds,
+                                    trackNumber = index + 1,
+                                    showArtworkWithNumber = true,
                                     onClick = {
-                                        onOpenPlaylist(
-                                            PlaylistSummary(
-                                                id = playlistId,
-                                                title = seeAllTitle,
-                                                subtitle = displayName,
-                                                artworkUrl = artworkUrl,
-                                            ),
+                                        actions.playAll(
+                                            section.songs,
+                                            PlaySource.Artist(displayName),
+                                            startIndex = index,
                                         )
                                     },
-                                )
+                                ) {
+                                    TrackMenu(track, library, actions)
+                                }
                             }
+                        }
+                        section.fullListPlaylistId?.let { playlistId ->
+                            val seeAllTitle = appString(Res.string.catalog_artist_popular_songs_named, displayName)
+                            ArtistSeeAllFooterRow(
+                                artistName = displayName,
+                                onClick = {
+                                    onOpenPlaylist(
+                                        PlaylistSummary(
+                                            id = playlistId,
+                                            title = seeAllTitle,
+                                            subtitle = displayName,
+                                            artworkUrl = artworkUrl,
+                                        ),
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -1231,7 +1222,7 @@ private fun ArtistSeeAllFooterRow(artistName: String, onClick: () -> Unit) {
                 contentDescription = seeAllDesc
                 role = Role.Button
             }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
