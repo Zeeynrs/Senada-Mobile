@@ -46,22 +46,28 @@ internal fun dockRowHeight(): Dp {
     }
 }
 
+private const val CompactTravelDp = 28f
+
 internal class DockScrollState {
     var compact by mutableStateOf(false)
         private set
     var locked by mutableStateOf(false)
     private var travel = 0f
 
-    /** Positive travel moves toward later items. Count movement consumed by the list. */
+    /**
+     * Positive travel moves toward later items. Count movement consumed by the list.
+     * Once compact, the dock stays compact while scrolling back and opens only at the top of the list.
+     */
     fun onScroll(deltaDp: Float, atStart: Boolean) {
         if (locked) return
         if (atStart) {
             expand()
             return
         }
-        travel = (travel + if (compact) -deltaDp else deltaDp).coerceAtLeast(0f)
-        if (travel >= 28f) {
-            compact = !compact
+        if (compact) return
+        travel = (travel + deltaDp).coerceAtLeast(0f)
+        if (travel >= CompactTravelDp) {
+            compact = true
             finishGesture()
         }
     }
