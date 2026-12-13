@@ -158,6 +158,7 @@ internal fun NowPlayingPosition(audio: SampleAudioState, playback: PlaybackContr
         durationMs = duration,
         entryId = entryId,
         enabled = audio.canSeek,
+        isLoading = audio.status == SampleAudioStatus.Loading,
         onSeek = { target ->
             val latest = playback.state.value.audio
             if (latest.selection?.queueEntryId == entryId && latest.canSeek) playback.seekTo(target)

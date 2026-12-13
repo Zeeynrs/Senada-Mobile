@@ -88,6 +88,13 @@ class PositionBarMathTest {
     }
 
     @Test
+    fun holdExtendsWhileLoadingUpToFiveSeconds() {
+        assertTrue(holdScrub(110_000L, 40_000L, 800L, isLoading = true))
+        assertTrue(holdScrub(110_000L, 40_000L, 4_999L, isLoading = true))
+        assertFalse(holdScrub(110_000L, 40_000L, 5_000L, isLoading = true))
+    }
+
+    @Test
     fun a11yStepIsFiveSeconds() {
         assertEquals(5_000L, POSITION_A11Y_STEP_MS)
     }
