@@ -72,8 +72,6 @@ import senada.app.BrowseMonoHeading
 import senada.app.BrowseNoticeCard
 import senada.app.BrowseRowSkeletonCard
 import senada.app.BrowseSectionHeader
-import senada.app.CollectionCover
-import senada.app.CollectionHeader
 import senada.app.CollectionKind
 import senada.app.CollectionMenuAction
 import senada.app.CollectionTopBar
@@ -87,11 +85,12 @@ import senada.app.TrackMenu
 import senada.app.TrackRow
 import senada.app.UiText
 import senada.app.albumCollectionMeta
-import senada.app.appPlural
 import senada.app.appString
 import senada.app.browseRowSubtitleStyle
 import senada.app.browseRowTitleStyle
 import senada.app.collectionMenuItems
+import senada.app.detail.CoverHero
+import senada.app.detail.CoverHeroModel
 import senada.app.minTouchTarget
 import senada.app.rememberCollectionDownloadController
 import senada.app.nowplaying.PlaySource
@@ -145,7 +144,6 @@ import senada.resources.catalog_mood_load_failed
 import senada.resources.catalog_playlist_load_failed
 import senada.resources.catalog_top_badge
 import senada.resources.catalog_tracklist_heading
-import senada.resources.catalog_type_album
 import senada.resources.catalog_type_artist
 import senada.resources.search_albums_empty
 import senada.resources.search_albums_failed
@@ -166,7 +164,6 @@ import senada.resources.search_filter_lyrics
 import senada.resources.search_filter_playlists
 import senada.resources.search_filter_songs
 import senada.resources.search_playlists_failed
-import senada.resources.song_count
 
 /** Pilihan filter jenis hasil di tab Cari. */
 internal enum class SearchFilter {
@@ -1270,7 +1267,6 @@ private fun LazyListScope.albumDetailScreen(
 ) {
     val detail = state.data
     val displayTitle = detail?.title?.takeIf { it.isNotBlank() } ?: route.label
-    val artworkUrl = detail?.artworkUrl ?: route.artworkUrl
     val tracks = detail?.tracks.orEmpty()
     val artistId = detail?.artistId?.takeIf { it.isNotBlank() }
     val primaryArtist = detail?.artists?.firstOrNull { it.isNotBlank() }.orEmpty()
@@ -1284,7 +1280,7 @@ private fun LazyListScope.albumDetailScreen(
             downloads = actions.downloads,
         )
         val meta = remember(detail, route.subtitle, language) {
-            albumCollectionMeta(detail, route.subtitle, language)
+            albumCollectionMeta(detail, route.subtitle, language, includeArtists = false)
         }
         val menuItems = remember(artistId != null, tracks.isNotEmpty(), download?.summary, language) {
             collectionMenuItems(
@@ -1294,11 +1290,18 @@ private fun LazyListScope.albumDetailScreen(
                 download = download?.summary,
             )
         }
-        CollectionHeader(
-            title = displayTitle,
-            meta = meta,
-            cover = CollectionCover(artworkUrl = artworkUrl, fallbackIcon = SenadaIcons.Album),
-            menuItems = menuItems,
+        CoverHero(
+            model = CoverHeroModel(
+                title = displayTitle,
+                nameLine = primaryArtist.takeIf { it.isNotBlank() },
+                nameIsAccent = true,
+                detail = meta,
+                artworkUrl = detail?.artworkUrl,
+                placeholderUrl = route.artworkUrl,
+                fallbackIcon = SenadaIcons.Album,
+                menuItems = menuItems,
+                canPlay = tracks.isNotEmpty(),
+            ),
             onMenuAction = { action ->
                 when (action) {
                     CollectionMenuAction.EnqueueAll -> actions.enqueueAll(tracks)
@@ -1306,23 +1309,16 @@ private fun LazyListScope.albumDetailScreen(
                     else -> Unit
                 }
             },
-            canPlay = tracks.isNotEmpty(),
             onPlay = { actions.playAll(tracks, PlaySource.Album(displayTitle), resetShuffle = true) },
             onShuffle = { actions.playShuffled(tracks, PlaySource.Album(displayTitle)) },
-            backLabel = previousLabel,
             onBack = onBack,
-            eyebrow = detail?.typeLabel?.takeIf { it.isNotBlank() } ?: appString(Res.string.catalog_type_album),
             download = download,
-            chips = if (artistId != null && primaryArtist.isNotBlank()) {
-                {
-                    AlbumArtistChip(
-                        artistName = primaryArtist,
-                        onClick = { onOpenArtist(artistId, primaryArtist) },
-                    )
-                }
+            onNameClick = if (artistId != null && primaryArtist.isNotBlank()) {
+                { onOpenArtist(artistId, primaryArtist) }
             } else {
                 null
             },
+            backLabel = previousLabel,
         )
     }
 
@@ -1338,13 +1334,6 @@ private fun LazyListScope.albumDetailScreen(
         }
     }
     if (tracks.isNotEmpty()) {
-        item(key = "album-tracks-heading-${route.id}") {
-            BrowseSectionHeader(
-                title = appString(Res.string.catalog_tracklist_heading),
-                monoLabel = appPlural(Res.plurals.song_count, tracks.size, tracks.size),
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
         itemsIndexed(tracks, key = { index, track -> "album-track-${route.id}-$index-${track.id}" }) { index, track ->
             CatalogTrackRow(
                 track = track,
@@ -1361,52 +1350,6 @@ private fun LazyListScope.albumDetailScreen(
             BrowseNoticeCard(
                 eyebrow = appString(Res.string.catalog_tracklist_heading),
                 message = appString(Res.string.catalog_album_empty),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AlbumArtistChip(artistName: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val openArtistDesc = appString(Res.string.a11y_open_artist_named, artistName)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = colors.surfaceContainerHigh,
-        border = BorderStroke(1.dp, colors.outline),
-        modifier = Modifier.minTouchTarget().semantics {
-            role = Role.Button
-            contentDescription = openArtistDesc
-        },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(
-                imageVector = SenadaIcons.Person,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = artistName,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-            Icon(
-                imageVector = SenadaIcons.ProfileChevron,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
             )
         }
     }
