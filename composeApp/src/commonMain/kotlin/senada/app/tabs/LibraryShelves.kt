@@ -71,7 +71,7 @@ import senada.app.PlaylistMenu
 import senada.app.PlaylistRowCover
 import senada.app.appPlural
 import senada.app.appString
-import senada.app.loadArtworkAccent
+import senada.app.fetchArtworkAccent
 import senada.app.minTouchTarget
 import senada.app.selectPlaylistCover
 import senada.app.shell.ProfileAvatar
@@ -582,11 +582,11 @@ private fun ArtistShelfCircle(artist: FollowedArtist, onClick: () -> Unit) {
 private fun rememberPlaylistAccent(artworkUrl: String?): Color? {
     val context = LocalPlatformContext.current
     val cleanUrl = artworkUrl?.takeIf(String::isNotBlank)
-    var loaded by remember(cleanUrl) { mutableStateOf<Color?>(null) }
+    var loaded by remember(cleanUrl) { mutableStateOf(cleanUrl?.let(libraryShelfAccentCache::peek)) }
     LaunchedEffect(cleanUrl, context) {
         if (cleanUrl != null) {
             loaded = libraryShelfAccentCache.get(cleanUrl) {
-                loadArtworkAccent(context, resizeGoogleArtwork(cleanUrl, ACCENT_ARTWORK_PX))
+                fetchArtworkAccent(context, resizeGoogleArtwork(cleanUrl, ACCENT_ARTWORK_PX))
             }
         }
     }

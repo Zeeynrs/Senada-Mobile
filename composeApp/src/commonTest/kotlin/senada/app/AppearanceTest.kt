@@ -6,7 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -285,5 +288,120 @@ class AppearanceTest {
         assertEquals(Color.Red, sample("a"))
         assertNull(sample("b"))
         assertEquals(listOf("a", "b"), calls)
+    }
+
+    @Test
+    fun accent_cache_peek_returns_cached_color_without_suspending() = runTest {
+        val cache = ArtworkAccentCache()
+        assertNull(cache.peek("a"))
+        assertEquals(Color.Red, cache.get("a") { Color.Red })
+        assertEquals(Color.Red, cache.peek("a"))
+        assertNull(cache.get("empty") { null })
+        assertNull(cache.peek("empty"))
+    }
+
+    @Test
+    fun accent_cache_does_not_cache_null_after_transient_failure() = runTest {
+        val cache = ArtworkAccentCache()
+        var attempts = 0
+        val failed = cache.get("flaky") {
+            attempts++
+            throw IllegalStateException("transient network error")
+        }
+        assertNull(failed)
+        assertNull(cache.peek("flaky"))
+        assertEquals(1, attempts)
+
+        val recovered = cache.get("flaky") {
+            attempts++
+            Color.Blue
+        }
+        assertEquals(Color.Blue, recovered)
+        assertEquals(Color.Blue, cache.peek("flaky"))
+        assertEquals(2, attempts)
+
+        assertEquals(Color.Blue, cache.get("flaky") {
+            attempts++
+            Color.Green
+        })
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun accent_cache_allows_concurrent_gets_for_different_urls_without_blocking() = runTest {
+        val cache = ArtworkAccentCache()
+        val slowStarted = CompletableDeferred<Unit>()
+        val releaseSlow = CompletableDeferred<Unit>()
+
+        val slow = async {
+            cache.get("slow") {
+                slowStarted.complete(Unit)
+                releaseSlow.await()
+                Color.Red
+            }
+        }
+        slowStarted.await()
+
+        val fast = cache.get("fast") { Color.Green }
+        assertEquals(Color.Green, fast)
+        assertEquals(Color.Green, cache.peek("fast"))
+        assertNull(cache.peek("slow"))
+
+        releaseSlow.complete(Unit)
+        assertEquals(Color.Red, slow.await())
+        assertEquals(Color.Red, cache.peek("slow"))
+    }
+
+    @Test
+    fun accent_cache_deduplicates_inflight_loads_and_recovers_when_leader_is_cancelled() = runTest {
+        val cache = ArtworkAccentCache()
+        val firstStarted = CompletableDeferred<Unit>()
+        val releaseFirst = CompletableDeferred<Unit>()
+        var sameUrlLoads = 0
+
+        val a = async {
+            cache.get("shared") {
+                sameUrlLoads++
+                firstStarted.complete(Unit)
+                releaseFirst.await()
+                Color.Cyan
+            }
+        }
+        firstStarted.await()
+        val b = async {
+            cache.get("shared") {
+                sameUrlLoads++
+                Color.Magenta
+            }
+        }
+        yield()
+        releaseFirst.complete(Unit)
+        assertEquals(Color.Cyan, a.await())
+        assertEquals(Color.Cyan, b.await())
+        assertEquals(1, sameUrlLoads)
+
+        val leaderStarted = CompletableDeferred<Unit>()
+        val holdLeader = CompletableDeferred<Unit>()
+        var cancelUrlLoads = 0
+        val leader = async {
+            cache.get("cancel-recover") {
+                cancelUrlLoads++
+                leaderStarted.complete(Unit)
+                holdLeader.await()
+                Color.Red
+            }
+        }
+        leaderStarted.await()
+        val waiter = async {
+            cache.get("cancel-recover") {
+                cancelUrlLoads++
+                Color.Yellow
+            }
+        }
+        yield()
+        leader.cancel()
+        assertEquals(Color.Yellow, waiter.await())
+        assertEquals(Color.Yellow, cache.peek("cancel-recover"))
+        assertEquals(2, cancelUrlLoads)
     }
 }

@@ -5,12 +5,18 @@ import androidx.compose.ui.graphics.luminance
 import coil3.BitmapImage
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
 import coil3.size.Scale
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -20,27 +26,107 @@ private const val SAMPLE_SIZE = 64
 internal expect fun artworkRequest(context: PlatformContext): ImageRequest.Builder
 internal expect fun BitmapImage.readPixels(): IntArray
 
-internal suspend fun loadArtworkAccent(context: PlatformContext, url: String): Color? = withContext(Dispatchers.Default) {
-    try {
-        val request = artworkRequest(context).data(url).size(SAMPLE_SIZE)
-            .precision(Precision.EXACT).scale(Scale.FIT).build()
-        val result = SingletonImageLoader.get(context).execute(request) as? SuccessResult
-        val image = result?.image as? BitmapImage ?: return@withContext null
-        if (image.width !in 1..SAMPLE_SIZE || image.height !in 1..SAMPLE_SIZE) return@withContext null
-        dominantAccent(image.readPixels())
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
+/** Memuat aksen sampul dan melempar kegagalan jaringan/decoder agar cache tidak menyimpan null sementara. */
+internal suspend fun fetchArtworkAccent(context: PlatformContext, url: String): Color? = withContext(Dispatchers.Default) {
+    val request = artworkRequest(context).data(url).size(SAMPLE_SIZE)
+        .precision(Precision.EXACT).scale(Scale.FIT).build()
+    when (val result = SingletonImageLoader.get(context).execute(request)) {
+        is ErrorResult -> throw result.throwable
+        is SuccessResult -> {
+            val image = result.image as? BitmapImage ?: return@withContext null
+            if (image.width !in 1..SAMPLE_SIZE || image.height !in 1..SAMPLE_SIZE) return@withContext null
+            dominantAccent(image.readPixels())
+        }
     }
 }
 
+internal suspend fun loadArtworkAccent(context: PlatformContext, url: String): Color? = try {
+    fetchArtworkAccent(context, url)
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
+}
+
 internal class ArtworkAccentCache {
-    private val colors = mutableMapOf<String, Color?>()
+    @Volatile
+    private var colors: Map<String, Color?> = emptyMap()
+    private val inFlight = mutableMapOf<String, CompletableDeferred<Color?>>()
     private val mutex = Mutex()
 
-    suspend fun get(url: String, load: suspend () -> Color?): Color? = mutex.withLock {
-        if (url in colors) colors[url] else load().also { colors[url] = it }
+    fun peek(url: String): Color? = colors[url]
+
+    suspend fun get(url: String, load: suspend () -> Color?): Color? {
+        while (true) {
+            val snapshot = colors
+            if (url in snapshot) return snapshot[url]
+
+            when (val slot = claimSlot(url)) {
+                is CacheSlot.Hit -> return slot.color
+                is CacheSlot.Join -> {
+                    try {
+                        return slot.deferred.await()
+                    } catch (_: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                    }
+                }
+                is CacheSlot.Owner -> return runLoad(url, slot.deferred, load)
+            }
+        }
+    }
+
+    private suspend fun claimSlot(url: String): CacheSlot = mutex.withLock {
+        val latest = colors
+        if (url in latest) return@withLock CacheSlot.Hit(latest[url])
+        val existing = inFlight[url]
+        if (existing != null) return@withLock CacheSlot.Join(existing)
+        val created = CompletableDeferred<Color?>()
+        inFlight[url] = created
+        CacheSlot.Owner(created)
+    }
+
+    private suspend fun runLoad(
+        url: String,
+        deferred: CompletableDeferred<Color?>,
+        load: suspend () -> Color?,
+    ): Color? {
+        val color = try {
+            load()
+        } catch (e: CancellationException) {
+            releaseInFlight(url, deferred)
+            deferred.cancel(e)
+            throw e
+        } catch (_: Exception) {
+            releaseInFlight(url, deferred)
+            deferred.complete(null)
+            return null
+        } catch (t: Throwable) {
+            releaseInFlight(url, deferred)
+            deferred.completeExceptionally(t)
+            throw t
+        }
+        withContext(NonCancellable) {
+            mutex.withLock {
+                colors = colors + (url to color)
+                if (inFlight[url] === deferred) inFlight.remove(url)
+            }
+        }
+        deferred.complete(color)
+        return color
+    }
+
+    private suspend fun releaseInFlight(url: String, deferred: CompletableDeferred<Color?>) {
+        withContext(NonCancellable) {
+            mutex.withLock {
+                if (inFlight[url] === deferred) inFlight.remove(url)
+            }
+        }
+    }
+
+    private sealed interface CacheSlot {
+        data class Hit(val color: Color?) : CacheSlot
+        data class Join(val deferred: CompletableDeferred<Color?>) : CacheSlot
+        data class Owner(val deferred: CompletableDeferred<Color?>) : CacheSlot
     }
 }
 
