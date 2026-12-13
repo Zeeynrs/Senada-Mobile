@@ -28,6 +28,9 @@ import senada.resources.nav_expand
 import senada.resources.profile_back_to
 
 private val PrimaryTabs = listOf(AppDestination.Home, AppDestination.Library, AppDestination.Profile)
+private val DockIconSize = 27.dp
+private val DockAvatarSize = 29.dp
+private val DockChevronSize = 15.dp
 
 @Composable
 internal fun FloatingNavBar(
@@ -92,7 +95,7 @@ private fun CompactTabs(current: AppDestination, profileName: String, profilePho
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (current == AppDestination.Search) {
-                Icon(SenadaIcons.More, null, Modifier.size(22.dp).glassIconShadow(SenadaIcons.More))
+                Icon(SenadaIcons.More, null, Modifier.size(DockIconSize).glassIconShadow(SenadaIcons.More))
             } else {
                 DockTabIcon(current, true, Color.White, profileName, profilePhoto)
             }
@@ -100,7 +103,7 @@ private fun CompactTabs(current: AppDestination, profileName: String, profilePho
             Icon(
                 SenadaIcons.ChevronUp,
                 null,
-                Modifier.size(13.dp).glassIconShadow(SenadaIcons.ChevronUp, chevronTint),
+                Modifier.size(DockChevronSize).glassIconShadow(SenadaIcons.ChevronUp, chevronTint),
                 tint = chevronTint,
             )
         }
@@ -112,7 +115,7 @@ internal fun DockSearchButton(selected: Boolean, onClick: () -> Unit) {
     val label = AppDestination.Search.label(LocalAppLanguage.current)
     GlassIconButton(onClick, label, Modifier.fillMaxSize(), selected) {
         val tint = dockTabTint(selected)
-        Icon(SenadaIcons.Search, null, Modifier.size(24.dp).glassIconShadow(SenadaIcons.Search, tint), tint = tint)
+        Icon(SenadaIcons.Search, null, Modifier.size(DockIconSize).glassIconShadow(SenadaIcons.Search, tint), tint = tint)
     }
 }
 
@@ -125,9 +128,9 @@ private fun DockTabIcon(destination: AppDestination, selected: Boolean, tint: Co
         AppDestination.Search -> SenadaIcons.Search
     }
     if (icon == null) {
-        ProfileAvatar(profileName, selected, size = 24.dp, photoModel = profilePhoto)
+        ProfileAvatar(profileName, selected, size = DockAvatarSize, photoModel = profilePhoto)
     } else {
-        Icon(icon, null, Modifier.size(22.dp).glassIconShadow(icon, tint), tint)
+        Icon(icon, null, Modifier.size(DockIconSize).glassIconShadow(icon, tint), tint)
     }
 }
 
