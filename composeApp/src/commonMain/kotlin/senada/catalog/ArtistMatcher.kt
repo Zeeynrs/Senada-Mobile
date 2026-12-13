@@ -165,20 +165,35 @@ internal class ArtistResolver(
         return null
     }
 
-    suspend fun resolve(track: Track, artistName: String): ArtistResolveResult {
+    suspend fun resolve(
+        track: Track,
+        artistName: String,
+        requireArtwork: Boolean = false,
+    ): ArtistResolveResult {
         val cleaned = stripFeat(artistName)
         val norm = normalizeArtistName(cleaned)
         if (norm.isEmpty()) return ArtistResolveResult.NotFound
-        knownArtist(track, cleaned)?.let { return it }
+        val known = knownArtist(track, cleaned)
+        if (known != null && (!requireArtwork || !known.artworkUrl.isNullOrBlank())) return known
 
         return try {
             val page = catalog.searchArtists(cleaned)
-            val matched = matchArtist(cleaned, page.items) ?: return ArtistResolveResult.NotFound
+            val matched = if (known != null) {
+                page.items.firstOrNull { it.id == known.id }
+            } else {
+                matchArtist(cleaned, page.items)
+            }
+            if (matched == null) return known ?: ArtistResolveResult.NotFound
             cacheByName(norm, matched)
-            ArtistResolveResult.Found(id = matched.id, name = matched.name, artworkUrl = matched.artworkUrl)
+            if (known != null) {
+                known.copy(artworkUrl = matched.artworkUrl?.takeIf(String::isNotBlank))
+            } else {
+                ArtistResolveResult.Found(id = matched.id, name = matched.name, artworkUrl = matched.artworkUrl)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (known != null) return known
             val text = (e as? CatalogException)?.uiText ?: UiText.Resource(Res.string.error_artist_resolve_failed)
             ArtistResolveResult.Error(text)
         }
