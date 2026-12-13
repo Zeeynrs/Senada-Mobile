@@ -54,6 +54,7 @@ private const val DISC_OFFSET_X_RATIO = 0.52f
 private const val SLEEVE_ARTWORK_SIZE_PX = 544
 internal const val VINYL_LABEL_RADIUS_RATIO = 0.36f
 private val DefaultVinylLabelColor = Color(0xFF343038)
+private val DefaultStaticVinylLabelColor = Color.White.copy(alpha = 0.30f)
 
 /**
  * Sampul lagu terakhir dengan piringan hitam mengintip keluar ke kanan.
@@ -150,6 +151,21 @@ private fun VinylSleeveCover(
             iconSize = 44.dp,
         )
     }
+}
+
+/** Piringan hitam statis atau berputar pada sudut [rotationDegrees], berbagi gambar alur yang di-cache. */
+@Composable
+internal fun VinylRecord(
+    labelColor: Color?,
+    rotationDegrees: Float,
+    modifier: Modifier = Modifier,
+) {
+    val positioned = if (rotationDegrees != 0f) {
+        modifier.graphicsLayer { rotationZ = rotationDegrees }
+    } else {
+        modifier
+    }
+    Box(modifier = positioned.drawCachedVinylDisc(accent = labelColor ?: DefaultStaticVinylLabelColor))
 }
 
 /** Piringan hitam dengan alur, label aksen, dan lubang tengah; berputar hanya saat [spinning] benar. */
