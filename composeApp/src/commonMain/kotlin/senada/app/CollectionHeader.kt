@@ -3,41 +3,28 @@ package senada.app
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,31 +32,26 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.StringResource
 import senada.app.shell.SenadaIcons
 import senada.app.tabs.PlaylistSaveStatus
-import senada.app.theme.LocalSenadaLook
 import senada.app.theme.MonoLabel
 import senada.app.theme.SenadaType
 import senada.catalog.AlbumDetail
 import senada.catalog.PlaylistDetail
-import senada.catalog.youtube.resizeGoogleArtwork
 import senada.model.Track
 import senada.offline.CollectionDownloadPhase
 import senada.offline.CollectionDownloadSummary
 import senada.resources.Res
-import senada.resources.a11y_open_menu_named
+import senada.resources.a11y_hours
+import senada.resources.a11y_minutes
 import senada.resources.a11y_pause_track
 import senada.resources.a11y_play_track
 import senada.resources.a11y_shuffle_play
-import senada.resources.action_delete
 import senada.resources.action_rename
 import senada.resources.action_saved
 import senada.resources.action_saving
@@ -90,8 +72,6 @@ import senada.resources.daily_mix_save_as_playlist
 import senada.resources.playlist_count
 import senada.resources.playlist_delete_title
 import senada.resources.profile_back_to
-import senada.resources.a11y_hours
-import senada.resources.a11y_minutes
 import senada.resources.song_count
 
 internal fun CollectionKind.labelOrFallback(): String = ""
@@ -516,183 +496,6 @@ internal fun CollectionBackButton(
     }
 }
 
-/** Bar atas halaman detail v2: tombol kembali bulat 44 dp di kiri dan label mono tujuan di kanan. */
-@Composable
-internal fun CollectionTopBar(
-    previousLabel: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        CollectionBackButton(
-            previousLabel = previousLabel,
-            onBack = onBack,
-            modifier = Modifier.offset(x = (-2).dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = previousLabel.uppercase(),
-            style = SenadaType.monoLabel,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-    }
-}
-
-/**
- * Header bersama gaya v2 untuk halaman koleksi (playlist library, Favorit, album, dan playlist YouTube Music):
- * bar atas tombol kembali opsional dengan label mono tujuan, diikuti kartu SenadaCard berisi label kategori,
- * sampul mengikuti pengaturan sudut sampul, judul display, baris meta, baris aksi (menu ⋯, acak,
- * tombol Putar aksen 56 dp), serta chip dan catatan kaki opsional.
- */
-@Composable
-internal fun CollectionHeader(
-    title: String,
-    meta: CollectionMeta?,
-    cover: CollectionCover,
-    menuItems: List<CollectionMenuItem>,
-    onMenuAction: (CollectionMenuAction) -> Unit,
-    canPlay: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    backLabel: String? = null,
-    onBack: (() -> Unit)? = null,
-    chips: (@Composable () -> Unit)? = null,
-    footer: (@Composable ColumnScope.() -> Unit)? = null,
-    eyebrow: String? = null,
-    isPlaying: Boolean = false,
-    download: CollectionDownloadController? = null,
-) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (onBack != null && backLabel != null) {
-            CollectionTopBar(
-                previousLabel = backLabel,
-                onBack = onBack,
-            )
-        }
-        SenadaCard {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(1.dp).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                eyebrow?.takeIf { it.isNotBlank() }?.let { label ->
-                    MonoLabel(
-                        text = label,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    )
-                }
-                CollectionCoverTile(
-                    cover = cover,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).size(184.dp),
-                )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontSize = 28.sp,
-                            lineHeight = 33.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.04).em,
-                        ),
-                        color = colors.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().semantics { heading() },
-                    )
-                    if (meta != null && meta.display.isNotEmpty()) {
-                        Text(
-                            text = meta.display,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
-                                contentDescription = meta.spoken
-                            },
-                        )
-                    }
-                }
-                HorizontalDivider(color = colors.outline)
-                CollectionActionRow(
-                    title = title,
-                    subtitle = meta?.display,
-                    cover = cover,
-                    menuItems = menuItems,
-                    onMenuAction = { action -> routeCollectionMenuAction(action, download, onMenuAction) },
-                    canPlay = canPlay,
-                    onPlay = onPlay,
-                    onShuffle = onShuffle,
-                    isPlaying = isPlaying,
-                    download = download,
-                )
-                download?.let { CollectionDownloadStatusCard(it) }
-                if (chips != null) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        chips()
-                    }
-                }
-                footer?.invoke(this)
-            }
-        }
-    }
-    download?.let { CollectionDownloadDialogs(title = title, controller = it) }
-}
-
-@Composable
-private fun CollectionCoverTile(
-    cover: CollectionCover,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    val dark = colors.background.luminance() < 0.5f
-    val containerColor = cover.containerColor ?: colors.surfaceContainerHigh
-    val iconColor = cover.iconColor ?: colors.onSurfaceVariant.copy(alpha = 0.65f)
-    val shape = RoundedCornerShape(LocalSenadaLook.current.coverRadius)
-    val borderColor = if (dark) Color.White.copy(alpha = 0.08f) else colors.outlineVariant
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(containerColor)
-            .border(1.dp, borderColor, shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = cover.fallbackIcon,
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier.size(60.dp),
-        )
-        cover.artworkUrl?.takeIf { it.isNotBlank() }?.let { url ->
-            AsyncImage(
-                model = remember(url) { resizeGoogleArtwork(url, 544) },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-        }
-    }
-}
-
 /**
  * Header ringkas gaya v2 berbasis [SenadaCard] untuk bagian di tab Library (Playlist, Riwayat, File impor):
  * label kategori mono opsional, judul tebal, baris meta mono, dan aksi kanan yang turun ke bawah pada font besar.
@@ -741,88 +544,6 @@ internal fun CompactCollectionHeader(
                 }
             },
             trailing = trailing,
-        )
-    }
-}
-
-@Composable
-private fun CollectionActionRow(
-    title: String,
-    subtitle: String?,
-    cover: CollectionCover,
-    menuItems: List<CollectionMenuItem>,
-    onMenuAction: (CollectionMenuAction) -> Unit,
-    canPlay: Boolean,
-    onPlay: () -> Unit,
-    onShuffle: () -> Unit,
-    isPlaying: Boolean,
-    download: CollectionDownloadController? = null,
-) {
-    var menuOpen by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
-
-    val openMenuDesc = appString(Res.string.a11y_open_menu_named, title)
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { menuOpen = true },
-                        )
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = openMenuDesc
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(colors.surfaceContainerHigh)
-                            .indication(interactionSource, LocalIndication.current),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = SenadaIcons.More,
-                            contentDescription = null,
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                if (menuOpen) {
-                    CollectionMenuSheet(
-                        title = title,
-                        subtitle = subtitle,
-                        cover = cover,
-                        menuItems = menuItems,
-                        onDismiss = { menuOpen = false },
-                        onAction = onMenuAction,
-                    )
-                }
-            }
-            download?.let { CollectionDownloadIconButton(title = title, controller = it) }
-        }
-        CollectionPlayButtons(
-            title = title,
-            canPlay = canPlay,
-            onPlay = onPlay,
-            onShuffle = onShuffle,
-            isPlaying = isPlaying,
         )
     }
 }

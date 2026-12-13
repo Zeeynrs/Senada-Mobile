@@ -1,11 +1,7 @@
 package senada.app
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -286,25 +281,23 @@ internal fun rememberCollectionDownloadController(
     return remember(summary, state) { CollectionDownloadController(summary, state) }
 }
 
-/** Tombol bundar 44 dp (target sentuh 48 dp) di samping menu ⋯ untuk aksi unduh koleksi satu ketukan. */
+/** Tombol bundar kaca 44 dp (target sentuh 48 dp) di samping menu ⋯ untuk aksi unduh koleksi satu ketukan. */
 @Composable
 internal fun CollectionDownloadIconButton(
     title: String,
     controller: CollectionDownloadController,
     modifier: Modifier = Modifier,
-    glass: Boolean = false,
 ) {
     val language = LocalAppLanguage.current
     val button = remember(title, controller.summary, language) {
         collectionDownloadButtonState(title, controller.summary, language)
     }
-    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(48.dp)
             .clickable(
                 enabled = button.enabled,
-                interactionSource = interactionSource,
+                interactionSource = null,
                 indication = null,
                 role = Role.Button,
                 onClick = controller::onPrimaryButtonClick,
@@ -317,11 +310,7 @@ internal fun CollectionDownloadIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (glass) {
-            GlassDownloadCircle(button = button, summary = controller.summary)
-        } else {
-            SolidDownloadCircle(button = button, interactionSource = interactionSource)
-        }
+        GlassDownloadCircle(button = button, summary = controller.summary)
     }
 }
 
@@ -364,32 +353,6 @@ private fun GlassDownloadCircle(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SolidDownloadCircle(
-    button: CollectionDownloadButtonState,
-    interactionSource: MutableInteractionSource,
-) {
-    val colors = MaterialTheme.colorScheme
-    val containerColor = if (button.emphasized) colors.onSurface else colors.surfaceContainerHigh
-    val iconTint = if (button.emphasized) colors.background else colors.onSurface
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .graphicsLayer { alpha = if (button.enabled) 1f else 0.38f }
-            .clip(CircleShape)
-            .background(containerColor)
-            .indication(interactionSource, LocalIndication.current),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = button.icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }
 
