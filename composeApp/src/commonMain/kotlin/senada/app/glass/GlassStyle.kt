@@ -37,6 +37,9 @@ internal object GlassStyle {
     val lensPressScale = 1.3f
     val lensPressSpring = spring<Float>(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium)
     val lensFollowSpring = spring<Float>(dampingRatio = 0.75f, stiffness = 900f)
+    val lensSettleSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 420f)
+    val lensReleaseSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 320f)
+    val lensLiquidFadeMillis = 260
     val lensMaxStretch = 0.28f
     val lensStretchVelocity = 2600f
     val lensHeightStretchFactor = 0.25f
