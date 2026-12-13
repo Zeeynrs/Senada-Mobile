@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -96,6 +97,26 @@ import senada.resources.home_hero_welcome_title
 import senada.resources.offline_find_songs
 
 private const val GLOW_SAMPLE_PX = 12
+
+/** How far the cover glow reaches below the card, behind the next section, so it melts into the page. */
+internal const val LANJUTKAN_GLOW_OVERFLOW_DP = 160
+
+/** Page-colour alpha down the cover glow, eased so the glow fades into the page instead of ending on a line. */
+internal fun lanjutkanGlowFadeStops(): List<Pair<Float, Float>> = listOf(
+    0f to 0.18f,
+    0.3f to 0.3f,
+    0.5f to 0.48f,
+    0.65f to 0.64f,
+    0.78f to 0.8f,
+    0.9f to 0.93f,
+    1f to 1f,
+)
+
+private fun Modifier.extendBelow(extra: Dp): Modifier = layout { measurable, constraints ->
+    val height = constraints.maxHeight + extra.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+}
 private const val ACCENT_ARTWORK_PX = 96
 private val LanjutkanHorizontalPadding = 20.dp
 private val lanjutkanAccentCache = ArtworkAccentCache()
@@ -177,7 +198,11 @@ internal fun LanjutkanCard(
     val density = LocalDensity.current
     val topPadding = maxOf(with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + 14.dp, 50.dp)
     Box(modifier = modifier.fillMaxWidth()) {
-        LanjutkanCoverGlow(artworkUrl = artworkUrl, liquidState = cardLiquidState, modifier = Modifier.matchParentSize())
+        LanjutkanCoverGlow(
+            artworkUrl = artworkUrl,
+            liquidState = cardLiquidState,
+            modifier = Modifier.matchParentSize().extendBelow(LANJUTKAN_GLOW_OVERFLOW_DP.dp),
+        )
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -263,9 +288,7 @@ private fun LanjutkanCoverGlow(
     val background = MaterialTheme.colorScheme.background
     val fadeBrush = remember(background) {
         Brush.verticalGradient(
-            0f to background.copy(alpha = 0.18f),
-            0.55f to background.copy(alpha = 0.52f),
-            1f to background,
+            *lanjutkanGlowFadeStops().map { (at, alpha) -> at to background.copy(alpha = alpha) }.toTypedArray(),
         )
     }
     Box(
