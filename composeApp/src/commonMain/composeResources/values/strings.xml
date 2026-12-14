@@ -1108,4 +1108,7 @@
     <string name="settings_group_highlight">Highlight</string>
     <string name="settings_group_lyric_language">Lyric language</string>
     <string name="preview_lyrics_a11y">Preview: size %1$s, %2$s, %3$s alignment</string>
+    <string name="settings_group_cache">Cache</string>
+    <string name="settings_group_imported_audio">Imported audio</string>
+    <string name="settings_group_automatic">Automatic</string>
 </resources>

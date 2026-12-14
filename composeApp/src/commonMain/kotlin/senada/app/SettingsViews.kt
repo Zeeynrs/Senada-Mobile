@@ -2,8 +2,6 @@ package senada.app
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -73,28 +71,6 @@ internal fun SenadaCard(
         modifier = modifier.fillMaxWidth(),
         content = content,
     )
-}
-
-/** Kartu permukaan radius 24 dp dengan judul untuk satu bagian di tab Pengaturan. */
-@Composable
-internal fun SettingsCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    SenadaCard {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-            content()
-        }
-    }
 }
 
 /** Backup yang sudah dibaca dan diringkas, menunggu persetujuan pengguna. */

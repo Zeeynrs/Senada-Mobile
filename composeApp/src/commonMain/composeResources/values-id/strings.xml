@@ -1079,4 +1079,7 @@
     <string name="settings_group_highlight">Sorotan</string>
     <string name="settings_group_lyric_language">Bahasa lirik</string>
     <string name="preview_lyrics_a11y">Pratinjau: ukuran %1$s, %2$s, rata %3$s</string>
+    <string name="settings_group_cache">Cache</string>
+    <string name="settings_group_imported_audio">Audio impor</string>
+    <string name="settings_group_automatic">Otomatis</string>
 </resources>
