@@ -1,52 +1,37 @@
 package senada.app
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import senada.app.settings.SettingsGroup
+import senada.app.settings.SettingsInfoRow
+import senada.app.settings.SettingsPillButton
+import senada.app.settings.SettingsRadioRow
+import senada.app.settings.SettingsSwitchRow
 import senada.app.theme.MonoLabel
-import senada.resources.offline_cancel_download
-import senada.resources.state_off
-import senada.resources.state_on
-import senada.updater.TransferMode
-import senada.updater.UpdateChannel
-import senada.updater.UpdateCheckResult
-import senada.updater.UpdateController
-import senada.updater.UpdateInstallState
-import senada.updater.describeCheckStatus
-import senada.updater.describeUpdateActions
-import senada.updater.formatTransferBytes
 import senada.resources.Res
+import senada.resources.offline_cancel_download
+import senada.resources.settings_group_automatic
 import senada.resources.updater_action_check
 import senada.resources.updater_action_checking
 import senada.resources.updater_action_dismiss
@@ -67,264 +52,240 @@ import senada.resources.updater_release_channel
 import senada.resources.updater_release_stable
 import senada.resources.updater_title
 import senada.resources.updater_verifying
+import senada.updater.TransferMode
+import senada.updater.UpdateActionPresentation
+import senada.updater.UpdateCandidate
+import senada.updater.UpdateChannel
+import senada.updater.UpdateCheckResult
+import senada.updater.UpdateController
+import senada.updater.UpdateInstallState
+import senada.updater.UpdateUiState
+import senada.updater.describeCheckStatus
+import senada.updater.describeUpdateActions
+import senada.updater.formatTransferBytes
+
+private val MutedTextColor = Color.White.copy(alpha = 0.55f)
+private val StatusTextColor = Color.White.copy(alpha = 0.75f)
 
 /** Halaman Tentang Senada: identitas versi, kanal distribusi, pemeriksaan rilis, dan alur pembaruan. */
 @Composable
 internal fun AboutSection(controller: UpdateController) {
     val state by controller.state.collectAsState()
-    val colors = MaterialTheme.colorScheme
     val presentation = describeUpdateActions(state)
     val language = LocalAppLanguage.current
     val installChannel = appString(state.buildInfo.installChannel.label)
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SenadaCard {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        AboutIdentityCard(versionName = state.buildInfo.versionName, packageId = state.buildInfo.packageId)
+        AboutUpdatesGroup(state = state, presentation = presentation, language = language, controller = controller)
+        AboutChannelGroup(state = state, controller = controller)
+        SettingsGroup(
+            label = appString(Res.string.settings_group_automatic),
+            footer = appString(Res.string.updater_build_info, state.buildInfo.buildNumber, installChannel),
+        ) {
+            SettingsSwitchRow(
+                title = appString(Res.string.updater_auto_check),
+                description = appString(Res.string.updater_auto_check_description),
+                checked = state.preferences.autoCheckEnabled,
+                onChange = controller::setAutoCheck,
+            )
+            SettingsInfoRow(
+                title = appString(Res.string.updater_install_channel, installChannel),
+                description = presentation.channelExplanation.resolve(language),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutIdentityCard(versionName: String, packageId: String) {
+    SettingsGroup {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SenadaMark(Modifier.size(48.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SenadaMark(Modifier.size(48.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        "Senada ${state.buildInfo.versionName}",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.onSurface,
-                    )
-                    MonoLabel(
-                        appString(Res.string.updater_build_info, state.buildInfo.buildNumber, installChannel),
-                    )
-                    Text(
-                        state.buildInfo.packageId,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    "Senada $versionName",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                )
+                Text(
+                    packageId,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MutedTextColor,
+                )
             }
         }
+    }
+}
 
-        SettingsCard(appString(Res.string.updater_title)) {
-            val statusColor = if (state.checkResult is UpdateCheckResult.Error) {
-                colors.error
-            } else {
-                colors.onSurfaceVariant
-            }
+@Composable
+private fun AboutUpdatesGroup(
+    state: UpdateUiState,
+    presentation: UpdateActionPresentation,
+    language: AppLanguage,
+    controller: UpdateController,
+) {
+    val statusColor = if (state.checkResult is UpdateCheckResult.Error) MaterialTheme.colorScheme.error else StatusTextColor
+    SettingsGroup(label = appString(Res.string.updater_title)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Text(
-                describeCheckStatus(state).resolve(language),
+                text = describeCheckStatus(state).resolve(language),
                 style = MaterialTheme.typography.bodyMedium,
                 color = statusColor,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-
             if (state.checkResult is UpdateCheckResult.Checking) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-
-            val available = state.availableCandidate
-            if (available != null) {
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = colors.surfaceContainerHigh,
-                    border = BorderStroke(1.dp, colors.outlineVariant),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val isBeta = available.release.isPrerelease || available.version.isPrerelease
-                        val releaseLabel = if (isBeta) {
-                            Res.string.updater_release_beta
-                        } else {
-                            Res.string.updater_release_stable
-                        }
-                        MonoLabel(appString(releaseLabel, available.release.tagName))
-                        Text(
-                            available.release.name,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.onSurface,
-                        )
-                        available.primaryAsset?.let { asset ->
-                            val assetLabel = if (available.deltaManifestAsset != null && presentation.supportsInAppInstall) {
-                                Res.string.updater_asset_with_delta
-                            } else {
-                                Res.string.updater_asset
-                            }
-                            Text(
-                                appString(assetLabel, asset.name, formatTransferBytes(asset.sizeBytes, language)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        if (available.release.body.isNotBlank()) {
-                            val notes = available.release.body.let {
-                                if (it.length > 600) it.take(600).trimEnd() + "…" else it
-                            }
-                            Text(
-                                notes,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                        if (state.hasUndismissedUpdate && !state.isBusy) {
-                            TextButton(
-                                onClick = controller::dismissUpdateBanner,
-                                modifier = Modifier.minTouchTarget(),
-                            ) {
-                                Text(appString(Res.string.updater_action_dismiss))
-                            }
-                        }
-                    }
-                }
-            }
-
+        }
+        state.availableCandidate?.let { available ->
+            AboutAvailableCandidate(
+                available = available,
+                presentation = presentation,
+                language = language,
+                canDismiss = state.hasUndismissedUpdate && !state.isBusy,
+                onDismiss = controller::dismissUpdateBanner,
+            )
+        }
+        if (state.installState !is UpdateInstallState.Idle) {
             InstallStatePanel(
                 installState = state.installState,
                 onCancel = controller::cancelTransfer,
                 onOpenPermissionSettings = controller::openInstallPermissionSettings,
             )
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                presentation.primaryLabel?.let { label ->
-                    Button(
-                        onClick = {
-                            if (state.installState is UpdateInstallState.PermissionRequired) {
-                                controller.resumePendingInstall()
-                            } else {
-                                controller.startUpdateAction()
-                            }
-                        },
-                        enabled = presentation.primaryEnabled,
-                        shape = CircleShape,
-                        modifier = Modifier.minTouchTarget(),
-                    ) {
-                        Text(label.resolve(language))
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { controller.checkForUpdates(manual = true) },
-                    enabled = !state.isBusy,
-                    shape = CircleShape,
-                    modifier = Modifier.minTouchTarget(),
-                ) {
-                    val checkLabel = if (state.checkResult is UpdateCheckResult.Checking) {
-                        Res.string.updater_action_checking
-                    } else {
-                        Res.string.updater_action_check
-                    }
-                    Text(appString(checkLabel))
-                }
-
-                val showGithubFallback = presentation.showSecondaryReleaseLink ||
-                    state.installState is UpdateInstallState.IncompatiblePackage ||
-                    state.installState is UpdateInstallState.Failed
-                if (showGithubFallback) {
-                    OutlinedButton(
-                        onClick = controller::openReleasePage,
-                        enabled = !state.isBusy,
-                        shape = CircleShape,
-                        modifier = Modifier.minTouchTarget(),
-                    ) {
-                        Text(appString(Res.string.updater_action_github))
-                    }
-                }
-            }
-
-            state.notice?.let { notice ->
-                Text(
-                    notice.resolve(language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-
-            HorizontalDivider(color = colors.outlineVariant)
-
-            MonoLabel(appString(Res.string.updater_release_channel))
-            Column(
-                modifier = Modifier.fillMaxWidth().selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                for (channel in UpdateChannel.entries) {
-                    val selected = state.preferences.channel == channel
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .selectable(
-                                selected = selected,
-                                enabled = !state.isBusy,
-                                role = Role.RadioButton,
-                                onClick = { controller.setChannel(channel) },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        RadioButton(selected = selected, onClick = null, enabled = !state.isBusy)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                appString(channel.label),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.onSurface,
-                            )
-                            Text(
-                                appString(channel.description),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-
-            val autoCheck = state.preferences.autoCheckEnabled
-            val autoCheckDescription = appString(if (autoCheck) Res.string.state_on else Res.string.state_off)
-            Row(
+        }
+        AboutUpdateActionsRow(state = state, presentation = presentation, language = language, controller = controller)
+        state.notice?.let { notice ->
+            Text(
+                text = notice.resolve(language),
+                style = MaterialTheme.typography.bodySmall,
+                color = StatusTextColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(
-                        value = autoCheck,
-                        role = Role.Switch,
-                        onValueChange = controller::setAutoCheck,
-                    )
-                    .semantics { stateDescription = autoCheckDescription }
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        appString(Res.string.updater_auto_check),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurface,
-                    )
-                    Text(
-                        appString(Res.string.updater_auto_check_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-                SenadaSwitch(autoCheck, onCheckedChange = null)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutAvailableCandidate(
+    available: UpdateCandidate,
+    presentation: UpdateActionPresentation,
+    language: AppLanguage,
+    canDismiss: Boolean,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val isBeta = available.release.isPrerelease || available.version.isPrerelease
+        val releaseLabel = if (isBeta) Res.string.updater_release_beta else Res.string.updater_release_stable
+        MonoLabel(appString(releaseLabel, available.release.tagName))
+        Text(
+            available.release.name,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White,
+        )
+        available.primaryAsset?.let { asset ->
+            val assetLabel = if (available.deltaManifestAsset != null && presentation.supportsInAppInstall) {
+                Res.string.updater_asset_with_delta
+            } else {
+                Res.string.updater_asset
             }
-
-            HorizontalDivider(color = colors.outlineVariant)
-
-            MonoLabel(appString(Res.string.updater_install_channel, installChannel))
             Text(
-                presentation.channelExplanation.resolve(language),
+                appString(assetLabel, asset.name, formatTransferBytes(asset.sizeBytes, language)),
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
+                color = MutedTextColor,
+            )
+        }
+        if (available.release.body.isNotBlank()) {
+            val notes = available.release.body.let {
+                if (it.length > 600) it.take(600).trimEnd() + "…" else it
+            }
+            Text(notes, style = MaterialTheme.typography.bodySmall, color = MutedTextColor)
+        }
+        if (canDismiss) {
+            SettingsPillButton(text = appString(Res.string.updater_action_dismiss), onClick = onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun AboutUpdateActionsRow(
+    state: UpdateUiState,
+    presentation: UpdateActionPresentation,
+    language: AppLanguage,
+    controller: UpdateController,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        presentation.primaryLabel?.let { label ->
+            SettingsPillButton(
+                text = label.resolve(language),
+                primary = true,
+                enabled = presentation.primaryEnabled,
+                onClick = {
+                    if (state.installState is UpdateInstallState.PermissionRequired) {
+                        controller.resumePendingInstall()
+                    } else {
+                        controller.startUpdateAction()
+                    }
+                },
+            )
+        }
+        val checkLabel = if (state.checkResult is UpdateCheckResult.Checking) {
+            Res.string.updater_action_checking
+        } else {
+            Res.string.updater_action_check
+        }
+        SettingsPillButton(
+            text = appString(checkLabel),
+            primary = presentation.primaryLabel == null,
+            enabled = !state.isBusy,
+            onClick = { controller.checkForUpdates(manual = true) },
+        )
+        val showGithubFallback = presentation.showSecondaryReleaseLink ||
+            state.installState is UpdateInstallState.IncompatiblePackage ||
+            state.installState is UpdateInstallState.Failed
+        if (showGithubFallback) {
+            SettingsPillButton(
+                text = appString(Res.string.updater_action_github),
+                enabled = !state.isBusy,
+                onClick = controller::openReleasePage,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutChannelGroup(state: UpdateUiState, controller: UpdateController) {
+    SettingsGroup(
+        label = appString(Res.string.updater_release_channel),
+        modifier = Modifier.selectableGroup(),
+    ) {
+        for (channel in UpdateChannel.entries) {
+            SettingsRadioRow(
+                title = appString(channel.label),
+                description = appString(channel.description),
+                selected = state.preferences.channel == channel,
+                enabled = !state.isBusy,
+                onSelect = { controller.setChannel(channel) },
             )
         }
     }
@@ -336,151 +297,113 @@ private fun InstallStatePanel(
     onCancel: () -> Unit,
     onOpenPermissionSettings: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val language = LocalAppLanguage.current
-    when (installState) {
-        UpdateInstallState.Idle -> Unit
-        is UpdateInstallState.Preparing -> {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(
-                    installState.message.resolve(language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-        is UpdateInstallState.Downloading -> {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val pct = installState.percent
-                if (pct != null) {
-                    LinearProgressIndicator(
-                        progress = { pct / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-                val downloaded = formatTransferBytes(installState.downloadedBytes, language)
-                val summary = when (val mode = installState.mode) {
-                    is TransferMode.Delta -> appString(
-                        Res.string.updater_downloading_delta,
-                        downloaded,
-                        formatTransferBytes(mode.patchBytes, language),
-                        mode.savedPercent,
-                        formatTransferBytes(mode.fullBytes, language),
-                    )
-                    is TransferMode.Full -> {
-                        val total = installState.totalBytes
-                        val progress = if (total != null) {
-                            appString(
-                                Res.string.updater_downloading_full_progress,
-                                downloaded,
-                                formatTransferBytes(total, language),
-                            )
-                        } else {
-                            appString(Res.string.updater_downloading_full, downloaded)
-                        }
-                        val fallback = mode.fallbackReason?.resolve(language)
-                        if (fallback == null) progress else "$progress\n$fallback"
-                    }
-                }
-                Text(
-                    summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-                TextButton(onClick = onCancel, modifier = Modifier.minTouchTarget()) {
-                    Text(appString(Res.string.offline_cancel_download))
-                }
-            }
-        }
-        is UpdateInstallState.ApplyingDelta -> {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(
-                    appString(
-                        Res.string.updater_applying_delta,
-                        formatTransferBytes(installState.mode.patchBytes, language),
-                        installState.mode.savedPercent,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-        is UpdateInstallState.Verifying -> {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                Text(
-                    appString(Res.string.updater_verifying),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-        is UpdateInstallState.PermissionRequired -> {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = colors.secondaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        installState.message.resolve(language),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSecondaryContainer,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    OutlinedButton(
-                        onClick = onOpenPermissionSettings,
-                        shape = CircleShape,
-                        modifier = Modifier.minTouchTarget(),
-                    ) {
-                        Text(appString(Res.string.updater_action_permissions))
-                    }
-                }
-            }
-        }
-        is UpdateInstallState.InstallerLaunched -> {
-            Text(
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        when (installState) {
+            UpdateInstallState.Idle -> Unit
+            is UpdateInstallState.Preparing -> ProgressMessage(null, installState.message.resolve(language))
+            is UpdateInstallState.Downloading -> DownloadProgressContent(installState, language, onCancel)
+            is UpdateInstallState.ApplyingDelta -> ProgressMessage(
+                progress = null,
+                message = appString(
+                    Res.string.updater_applying_delta,
+                    formatTransferBytes(installState.mode.patchBytes, language),
+                    installState.mode.savedPercent,
+                ),
+            )
+            is UpdateInstallState.Verifying -> ProgressMessage(null, appString(Res.string.updater_verifying))
+            is UpdateInstallState.PermissionRequired -> PermissionRequiredContent(
+                message = installState.message.resolve(language),
+                onOpenPermissionSettings = onOpenPermissionSettings,
+            )
+            is UpdateInstallState.InstallerLaunched -> LiveNoticeText(installState.message.resolve(language), Color.White)
+            is UpdateInstallState.IncompatiblePackage -> ErrorBannerText(installState.message.resolve(language))
+            is UpdateInstallState.Failed -> LiveNoticeText(
                 installState.message.resolve(language),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.primary,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                MaterialTheme.colorScheme.error,
             )
         }
-        is UpdateInstallState.IncompatiblePackage -> {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = colors.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    installState.message.resolve(language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onErrorContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                )
+    }
+}
+
+@Composable
+private fun ProgressMessage(progress: Float?, message: String) {
+    if (progress != null) {
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+    } else {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+    LiveNoticeText(message, StatusTextColor)
+}
+
+@Composable
+private fun DownloadProgressContent(
+    installState: UpdateInstallState.Downloading,
+    language: AppLanguage,
+    onCancel: () -> Unit,
+) {
+    val downloaded = formatTransferBytes(installState.downloadedBytes, language)
+    val summary = when (val mode = installState.mode) {
+        is TransferMode.Delta -> appString(
+            Res.string.updater_downloading_delta,
+            downloaded,
+            formatTransferBytes(mode.patchBytes, language),
+            mode.savedPercent,
+            formatTransferBytes(mode.fullBytes, language),
+        )
+        is TransferMode.Full -> {
+            val total = installState.totalBytes
+            val progressText = if (total != null) {
+                appString(Res.string.updater_downloading_full_progress, downloaded, formatTransferBytes(total, language))
+            } else {
+                appString(Res.string.updater_downloading_full, downloaded)
             }
+            val fallback = mode.fallbackReason?.resolve(language)
+            if (fallback == null) progressText else "$progressText\n$fallback"
         }
-        is UpdateInstallState.Failed -> {
-            Text(
-                installState.message.resolve(language),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+    }
+    ProgressMessage(installState.percent?.div(100f), summary)
+    SettingsPillButton(text = appString(Res.string.offline_cancel_download), onClick = onCancel)
+}
+
+@Composable
+private fun PermissionRequiredContent(message: String, onOpenPermissionSettings: () -> Unit) {
+    LiveNoticeText(message, StatusTextColor)
+    SettingsPillButton(
+        text = appString(Res.string.updater_action_permissions),
+        onClick = onOpenPermissionSettings,
+    )
+}
+
+@Composable
+private fun LiveNoticeText(text: String, color: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+@Composable
+private fun ErrorBannerText(text: String) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.errorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onErrorContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
