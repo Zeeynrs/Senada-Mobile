@@ -52,19 +52,7 @@ internal class AudioLabRouteDeps(
 
 internal fun LazyListScope.audioLabRoutes(route: ProfileRoute, deps: AudioLabRouteDeps) {
     when (route) {
-        ProfileRoute.AudioLab -> audioLabScreen(
-            effects = deps.effects,
-            effectsAvailable = deps.effectsAvailable,
-            saveMobileData = deps.saveMobileData,
-            sleepTimerState = deps.sleepTimerState,
-            canStopAfterTrack = deps.canStopAfterTrack,
-            playback = deps.playback,
-            previousLabel = deps.previousLabel,
-            onBack = deps.onBack,
-            onOpenEqualizer = { deps.onOpenRoute(ProfileRoute.Equalizer) },
-            onOpenSoundFx = deps.onOpenSoundFx,
-            onOpenPlayback = { deps.onOpenRoute(ProfileRoute.Playback) },
-        )
+        ProfileRoute.AudioLab -> audioLabScreen(deps)
         ProfileRoute.Equalizer -> equalizerScreen(
             effects = deps.effects,
             audioEffects = deps.fullEffects,
