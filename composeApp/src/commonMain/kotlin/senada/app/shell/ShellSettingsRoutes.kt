@@ -59,13 +59,7 @@ internal fun LazyListScope.audioLabRoutes(route: ProfileRoute, deps: AudioLabRou
             previousLabel = deps.previousLabel,
             onBack = deps.onBack,
         )
-        ProfileRoute.SoundFx -> soundFxScreen(
-            effects = deps.effects,
-            audioEffects = deps.fullEffects,
-            loudnessSettings = deps.loudness,
-            previousLabel = deps.previousLabel,
-            onBack = deps.onBack,
-        )
+        ProfileRoute.SoundFx -> soundFxScreen(deps)
         else -> Unit
     }
 }
