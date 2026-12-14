@@ -34,7 +34,7 @@ internal fun GlassPanel(
     val state = LocalLiquidState.current
     val rendering = glassRendering(LocalSenadaLook.current.glass, state != null)
     val surface = if (state != null && rendering == GlassRendering.Liquid) {
-        Modifier.liquidPanel(state, shape, kind)
+        Modifier.liquidGlassSurface(state, shape, kind)
     } else {
         val fill = if (kind == GlassKind.Sheet) GlassStyle.solidSheetFill else GlassStyle.solidFill
         Modifier.clip(shape).background(fill).border(GlassStyle.solidBorderWidth, GlassStyle.solidBorder, shape)
@@ -59,11 +59,15 @@ internal fun GlassPanel(
 internal fun glassUsesTextShadow(rendering: GlassRendering, kind: GlassKind): Boolean =
     rendering == GlassRendering.Liquid && kind != GlassKind.Sheet
 
-private fun Modifier.liquidPanel(state: LiquidState, panelShape: Shape, kind: GlassKind): Modifier {
+internal fun Modifier.liquidGlassSurface(
+    state: LiquidState,
+    shape: Shape,
+    kind: GlassKind = GlassKind.Panel,
+): Modifier {
     val values = GlassStyle.values(kind)
     val panelTint = if (supportsLiquidShader()) values.tint else GlassStyle.backupTint
     return liquid(state) {
-        shape = panelShape
+        this.shape = shape
         refraction = values.refraction
         curve = values.curve
         dispersion = values.dispersion

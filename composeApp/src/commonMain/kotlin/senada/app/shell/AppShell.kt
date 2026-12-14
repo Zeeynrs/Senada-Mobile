@@ -67,7 +67,8 @@ import senada.app.SharedMusicLinkHandler
 import senada.app.UserProfileController
 import senada.app.appString
 import senada.app.rememberAudioImportController
-import senada.app.settings.SettingsHaze
+import senada.app.settings.LocalSettingsBackdrop
+import senada.app.settings.SettingsBackdrop
 import senada.app.settings.settingsHazeRoute
 import senada.app.settings.settingsShellHorizontalPadding
 import senada.resources.Res
@@ -426,6 +427,8 @@ internal fun AppShell(
     val playerBackdropBitmaps = remember { PlayerBackdropBitmaps() }
     val look = LocalSenadaLook.current
     val liquidState = if (look.glass) rememberLiquidState() else null
+    val settingsBackdropState = rememberLiquidState()
+    val settingsBackdrop = settingsBackdropState.takeIf { look.glass && showSettingsHaze }
     val flightState = rememberNowPlayingTargetState(
         theme = appearance.settings?.fullViewTheme ?: FullViewTheme.Standard,
         panelVisible = nowPlayingPanel.visible,
@@ -460,6 +463,7 @@ internal fun AppShell(
     CompositionLocalProvider(
         LocalDataSaverActive provides saveData,
         LocalLiquidState provides liquidState,
+        LocalSettingsBackdrop provides settingsBackdrop,
         LocalNowPlayingTarget provides flightState,
         LocalDetailHeroAnchor provides heroAnchor,
     ) {
@@ -488,7 +492,7 @@ internal fun AppShell(
                 showSettingsHaze -> settingsShellHorizontalPadding(maxWidth)
                 else -> DetailPagePadding
             }
-            if (showSettingsHaze) SettingsHaze(listState = listState)
+            if (showSettingsHaze) SettingsBackdrop(listState = listState, state = settingsBackdrop)
             val appLanguage = LocalAppLanguage.current
             LazyColumn(
                 state = listState,

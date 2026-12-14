@@ -35,8 +35,23 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import senada.app.glass.GlassStyle
+import senada.app.glass.LocalLiquidState
+import senada.app.glass.liquidGlassSurface
+import senada.app.glass.supportsLiquidShader
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.MonoLabel
+
+internal enum class SettingsGlassLook { Liquid, Frosted, Solid }
+
+internal fun settingsGlassLook(
+    glassOn: Boolean,
+    hasBackdrop: Boolean,
+    shaderSupported: Boolean,
+): SettingsGlassLook = when {
+    !glassOn -> SettingsGlassLook.Solid
+    hasBackdrop && shaderSupported -> SettingsGlassLook.Liquid
+    else -> SettingsGlassLook.Frosted
+}
 
 internal val SettingsPanelShape = RoundedCornerShape(22.dp)
 
@@ -68,13 +83,16 @@ internal fun SettingsGlassSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val surface = if (LocalSenadaLook.current.glass) {
-        Modifier
+    val backdrop = LocalLiquidState.current
+    val surface = when (settingsGlassLook(LocalSenadaLook.current.glass, backdrop != null, supportsLiquidShader())) {
+        SettingsGlassLook.Liquid -> Modifier
+            .clip(shape)
+            .liquidGlassSurface(requireNotNull(backdrop), shape)
+        SettingsGlassLook.Frosted -> Modifier
             .clip(shape)
             .background(SettingsGlassFill)
             .border(1.dp, SettingsGlassRim, shape)
-    } else {
-        Modifier
+        SettingsGlassLook.Solid -> Modifier
             .clip(shape)
             .background(GlassStyle.solidFill)
             .border(GlassStyle.solidBorderWidth, GlassStyle.solidBorder, shape)
