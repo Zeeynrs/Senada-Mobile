@@ -1089,4 +1089,15 @@
     <string name="lyric_card_save_failed">Could not save to your gallery. Check that Senada may add photos.</string>
     <string name="lyric_card_export_failed">The card could not be made. Try again.</string>
     <string name="lyric_card_share_text">Listen on Senada → https://github.com/Zeeynrs/Senada-Mobile</string>
+
+    <!-- Settings Groups & Previews -->
+    <string name="settings_group_flow">Flow</string>
+    <string name="settings_group_availability_data">Availability &amp; data</string>
+    <string name="preview_tracks_fallback">This song → next</string>
+    <string name="preview_crossfade_caption">⟷ crossfade %1$s</string>
+    <string name="preview_crossfade_off">Crossfade off</string>
+    <string name="preview_outro_trimmed">outro trimmed</string>
+    <string name="preview_crossfade_a11y">Preview: the next song comes in with a %1$s crossfade</string>
+    <string name="preview_crossfade_off_a11y">Preview: the next song starts without a crossfade</string>
+    <string name="preview_outro_trimmed_a11y">, long outro trimmed</string>
 </resources>
