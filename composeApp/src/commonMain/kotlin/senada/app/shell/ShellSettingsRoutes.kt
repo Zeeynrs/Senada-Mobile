@@ -4,13 +4,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import senada.app.AboutSection
 import senada.app.AppearancePreferences
 import senada.app.AppearanceSection
-import senada.app.AutoplaySection
 import senada.app.BackupSection
-import senada.app.CrossfadeSection
-import senada.app.DataSection
 import senada.app.DeveloperSection
 import senada.app.LanguageSection
 import senada.app.StorageSection
+import senada.app.settings.PlaybackSettingsPage
 import senada.app.settings.settingsItem
 import senada.audio.AudioEffectsController
 import senada.library.LibraryRepository
@@ -41,10 +39,11 @@ internal fun LazyListScope.settingsRoutes(route: ProfileRoute, deps: SettingsRou
         ProfileRoute.Language -> settingsItem(key = "settings-language") {
             LanguageSection(deps.appearance)
         }
-        ProfileRoute.Playback -> {
-            settingsItem(key = "settings-autoplay") { AutoplaySection(deps.appearance) }
-            settingsItem(key = "settings-crossfade") { CrossfadeSection(deps.appearance) }
-            settingsItem(key = "settings-data") { DataSection(deps.appearance) }
+        ProfileRoute.Playback -> settingsItem(key = "settings-playback") {
+            val state = deps.playbackState
+            val current = state.currentEntry?.track
+            val next = state.queue.adjacentTo(state.audio.selection?.queueEntryId, 1)?.track
+            PlaybackSettingsPage(deps.appearance, current = current, next = next)
         }
         ProfileRoute.Backup -> settingsItem(key = "settings-backup") {
             BackupSection(deps.library)

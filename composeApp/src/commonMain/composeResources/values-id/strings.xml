@@ -1060,4 +1060,15 @@
     <string name="lyric_card_save_failed">Gagal menyimpan ke galeri. Pastikan Senada diizinkan menambah foto.</string>
     <string name="lyric_card_export_failed">Kartu gagal dibuat. Coba lagi.</string>
     <string name="lyric_card_share_text">Dengar di Senada → https://github.com/Zeeynrs/Senada-Mobile</string>
+
+    <!-- Settings Groups & Previews -->
+    <string name="settings_group_flow">Mengalir</string>
+    <string name="settings_group_availability_data">Ketersediaan &amp; data</string>
+    <string name="preview_tracks_fallback">Lagu ini → berikutnya</string>
+    <string name="preview_crossfade_caption">⟷ crossfade %1$s</string>
+    <string name="preview_crossfade_off">Crossfade mati</string>
+    <string name="preview_outro_trimmed">outro dipangkas</string>
+    <string name="preview_crossfade_a11y">Pratinjau: lagu berikutnya masuk dengan crossfade %1$s</string>
+    <string name="preview_crossfade_off_a11y">Pratinjau: lagu berikutnya mulai tanpa crossfade</string>
+    <string name="preview_outro_trimmed_a11y">, outro panjang dipangkas</string>
 </resources>
