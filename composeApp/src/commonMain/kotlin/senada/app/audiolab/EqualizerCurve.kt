@@ -48,8 +48,8 @@ import senada.app.LocalAppLanguage
 import senada.app.theme.SenadaType
 import senada.audio.EqPreset
 
-private val CurveEdgePadding = 20.dp
-private val CurveDeadZone = 24.dp
+internal val CurveEdgePadding = 40.dp
+internal val CurveDeadZone = 24.dp
 private val CurveStrokeWidth = 2.5.dp
 private val CurvePointRadius = 5.dp
 private val CurveDraggedRadius = 7.dp
