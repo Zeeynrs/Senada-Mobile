@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -32,6 +29,8 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import senada.app.settings.SettingsGroup
+import senada.app.settings.SettingsPillButton
 import senada.backup.BackupException
 import senada.backup.ImportSummary
 import senada.backup.exportBackup
@@ -134,18 +133,28 @@ internal fun BackupSection(library: LibraryRepository) {
         }
     }
 
-    SettingsCard(appString(Res.string.backup_title)) {
-        Text(
-            appString(Res.string.backup_desc),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val status = when {
+        busy -> appString(Res.string.backup_processing)
+        lastAppliedSummary != null -> {
+            val summaryLine = describe(lastAppliedSummary!!, language).lines().first()
+            appString(Res.string.backup_applied, summaryLine)
+        }
+        else -> message?.resolve(language)
+    }
+
+    SettingsGroup(
+        label = appString(Res.string.backup_title),
+        footer = appString(Res.string.backup_desc),
+    ) {
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
+            SettingsPillButton(
+                text = appString(Res.string.backup_export),
+                primary = true,
+                enabled = !busy,
                 onClick = {
                     launchTask {
                         if (files.save(backupFileName(), library.exportBackup())) {
@@ -155,11 +164,10 @@ internal fun BackupSection(library: LibraryRepository) {
                         }
                     }
                 },
+            )
+            SettingsPillButton(
+                text = appString(Res.string.backup_import),
                 enabled = !busy,
-                shape = CircleShape,
-                modifier = Modifier.minTouchTarget(),
-            ) { Text(appString(Res.string.backup_export)) }
-            OutlinedButton(
                 onClick = {
                     launchTask {
                         val text = files.open() ?: return@launchTask null
@@ -167,61 +175,66 @@ internal fun BackupSection(library: LibraryRepository) {
                         null
                     }
                 },
-                enabled = !busy,
-                shape = CircleShape,
-                modifier = Modifier.minTouchTarget(),
-            ) { Text(appString(Res.string.backup_import)) }
-        }
-        val status = when {
-            busy -> appString(Res.string.backup_processing)
-            lastAppliedSummary != null -> {
-                val summaryLine = describe(lastAppliedSummary!!, language).lines().first()
-                appString(Res.string.backup_applied, summaryLine)
-            }
-            else -> message?.resolve(language)
+            )
         }
         if (status != null) {
             Text(
-                status,
+                text = status,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = Color.White.copy(alpha = 0.75f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
     }
 
     val request = pending ?: return
+    BackupPendingDialog(
+        request = request,
+        language = language,
+        onDismiss = { pending = null },
+        onApply = {
+            pending = null
+            launchTask {
+                lastAppliedSummary = library.importBackup(request.text)
+                null
+            }
+        },
+    )
+}
+
+@Composable
+private fun BackupPendingDialog(
+    request: PendingImport,
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+    onApply: () -> Unit,
+) {
     if (request.summary.changesNothing) {
         AlertDialog(
-            onDismissRequest = { pending = null },
+            onDismissRequest = onDismiss,
             title = { Text(appString(Res.string.backup_nothing_new_title), modifier = Modifier.semantics { heading() }) },
             text = { Text(describe(request.summary, language)) },
             confirmButton = {
-                TextButton(onClick = { pending = null }, modifier = Modifier.minTouchTarget()) {
+                TextButton(onClick = onDismiss, modifier = Modifier.minTouchTarget()) {
                     Text(appString(Res.string.action_close))
                 }
             },
         )
     } else {
         AlertDialog(
-            onDismissRequest = { pending = null },
+            onDismissRequest = onDismiss,
             title = { Text(appString(Res.string.backup_apply_title), modifier = Modifier.semantics { heading() }) },
             text = { Text(describe(request.summary, language)) },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        pending = null
-                        launchTask {
-                            val applied = library.importBackup(request.text)
-                            lastAppliedSummary = applied
-                            null
-                        }
-                    },
-                    modifier = Modifier.minTouchTarget(),
-                ) { Text(appString(Res.string.action_apply)) }
+                TextButton(onClick = onApply, modifier = Modifier.minTouchTarget()) {
+                    Text(appString(Res.string.action_apply))
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pending = null }, modifier = Modifier.minTouchTarget()) {
+                TextButton(onClick = onDismiss, modifier = Modifier.minTouchTarget()) {
                     Text(appString(Res.string.action_cancel))
                 }
             },
