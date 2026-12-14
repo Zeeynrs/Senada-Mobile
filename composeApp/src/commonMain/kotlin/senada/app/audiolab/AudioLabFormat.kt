@@ -18,6 +18,7 @@ import senada.resources.audiolab_pitch_locked
 import senada.resources.audiolab_quality_high
 import senada.resources.audiolab_quality_saver
 import senada.resources.audiolab_speed_pitch_status
+import senada.resources.eq_preset_custom
 import senada.resources.fx_band_a11y
 import senada.resources.fx_bass_boost
 import senada.resources.fx_loudness
@@ -141,8 +142,58 @@ internal fun bandContentDescription(
     return AppStrings.get(Res.string.fx_band_a11y, language, hz, formatDb(gainDb, language))
 }
 
+internal data class PresetChipItem(
+    val id: String,
+    val label: String,
+    val selected: Boolean,
+    val custom: Boolean,
+    val deletable: Boolean,
+)
+
+internal fun presetChipItems(
+    effects: AudioEffects,
+    language: AppLanguage = AppStrings.currentLanguage,
+): List<PresetChipItem> {
+    val activeId = effects.activePreset()?.id
+    return buildList {
+        for (preset in EqPreset.BuiltIns) {
+            add(
+                PresetChipItem(
+                    id = preset.id,
+                    label = preset.localizedName(language),
+                    selected = activeId == preset.id,
+                    custom = false,
+                    deletable = false,
+                ),
+            )
+        }
+        for (preset in effects.customPresets) {
+            add(
+                PresetChipItem(
+                    id = preset.id,
+                    label = preset.name,
+                    selected = activeId == preset.id,
+                    custom = false,
+                    deletable = true,
+                ),
+            )
+        }
+        if (activeId == null) {
+            add(
+                PresetChipItem(
+                    id = EqPreset.CustomId,
+                    label = AppStrings.get(Res.string.eq_preset_custom, language),
+                    selected = true,
+                    custom = true,
+                    deletable = false,
+                ),
+            )
+        }
+    }
+}
+
 internal fun selectPreset(effects: AudioEffects, preset: EqPreset): AudioEffects = effects.copy(
-    equalizer = effects.equalizer.copy(presetId = preset.id, gains = preset.gains),
+    equalizer = effects.equalizer.copy(enabled = true, presetId = preset.id, gains = preset.gains),
 )
 
 internal fun updateBandGain(effects: AudioEffects, bandIndex: Int, gainDb: Float): AudioEffects {
@@ -153,7 +204,7 @@ internal fun updateBandGain(effects: AudioEffects, bandIndex: Int, gainDb: Float
         this[bandIndex] = snapped
     }
     return effects.copy(
-        equalizer = effects.equalizer.copy(presetId = EqPreset.CustomId, gains = updated),
+        equalizer = effects.equalizer.copy(enabled = true, presetId = EqPreset.CustomId, gains = updated),
     )
 }
 
