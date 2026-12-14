@@ -1,0 +1,68 @@
+package senada.app.shell
+
+import androidx.compose.foundation.lazy.LazyListScope
+import senada.app.AboutSection
+import senada.app.AppearancePreferences
+import senada.app.AppearanceSection
+import senada.app.AutoplaySection
+import senada.app.BackupSection
+import senada.app.CrossfadeSection
+import senada.app.DataSection
+import senada.app.DeveloperSection
+import senada.app.LanguageSection
+import senada.app.StorageSection
+import senada.app.settings.settingsItem
+import senada.audio.AudioEffectsController
+import senada.library.LibraryRepository
+import senada.lyrics.LyricsSettingsSection
+import senada.model.Track
+import senada.playback.PlaybackController
+import senada.playback.PlaybackState
+import senada.updater.UpdateController
+
+internal class SettingsRouteDeps(
+    val appearance: AppearancePreferences,
+    val library: LibraryRepository,
+    val playback: PlaybackController,
+    val updater: UpdateController,
+    val fullAudioEffects: AudioEffectsController?,
+    val history: List<Track>,
+    val playbackState: PlaybackState,
+)
+
+internal fun LazyListScope.settingsRoutes(route: ProfileRoute, deps: SettingsRouteDeps) {
+    when (route) {
+        ProfileRoute.Appearance -> settingsItem(key = "settings-appearance") {
+            AppearanceSection(deps.appearance)
+        }
+        ProfileRoute.Lyrics -> settingsItem(key = "settings-lyrics") {
+            LyricsSettingsSection(deps.appearance)
+        }
+        ProfileRoute.Language -> settingsItem(key = "settings-language") {
+            LanguageSection(deps.appearance)
+        }
+        ProfileRoute.Playback -> {
+            settingsItem(key = "settings-autoplay") { AutoplaySection(deps.appearance) }
+            settingsItem(key = "settings-crossfade") { CrossfadeSection(deps.appearance) }
+            settingsItem(key = "settings-data") { DataSection(deps.appearance) }
+        }
+        ProfileRoute.Backup -> settingsItem(key = "settings-backup") {
+            BackupSection(deps.library)
+        }
+        ProfileRoute.Storage -> settingsItem(key = "settings-storage") {
+            StorageSection(deps.playback, deps.library)
+        }
+        ProfileRoute.Developer -> settingsItem(key = "settings-developer") {
+            DeveloperSection(deps.playback, deps.fullAudioEffects)
+        }
+        ProfileRoute.About -> settingsItem(key = "settings-about") {
+            AboutSection(deps.updater)
+        }
+        ProfileRoute.Stats,
+        ProfileRoute.MostPlayed,
+        ProfileRoute.AudioLab,
+        ProfileRoute.Equalizer,
+        ProfileRoute.SoundFx,
+        -> Unit
+    }
+}
