@@ -7,16 +7,20 @@ import kotlin.test.assertNull
 class EqualizerCurveRulesTest {
     @Test
     fun bandXSpreadsEvenly() {
-        assertEquals(20f, eqBandX(0, widthPx = 300f, edgePx = 20f), absoluteTolerance = 0.01f)
-        assertEquals(280f, eqBandX(9, widthPx = 300f, edgePx = 20f), absoluteTolerance = 0.01f)
-        assertEquals(48.89f, eqBandX(1, widthPx = 300f, edgePx = 20f), absoluteTolerance = 0.01f)
+        val edge = CurveEdgePadding.value
+        assertEquals(40f, eqBandX(0, widthPx = 300f, edgePx = edge), absoluteTolerance = 0.01f)
+        assertEquals(260f, eqBandX(9, widthPx = 300f, edgePx = edge), absoluteTolerance = 0.01f)
+        assertEquals(64.44f, eqBandX(1, widthPx = 300f, edgePx = edge), absoluteTolerance = 0.01f)
     }
 
     @Test
     fun bandAtPicksNearest() {
-        assertEquals(0, eqBandAt(30f, widthPx = 300f, edgePx = 20f, deadZonePx = 24f))
-        assertEquals(5, eqBandAt(152f, widthPx = 300f, edgePx = 20f, deadZonePx = 24f))
-        assertEquals(9, eqBandAt(290f, widthPx = 300f, edgePx = 20f, deadZonePx = 24f))
+        val edge = CurveEdgePadding.value
+        val deadZone = CurveDeadZone.value
+        assertEquals(0, eqBandAt(30f, widthPx = 300f, edgePx = edge, deadZonePx = deadZone))
+        assertEquals(0, eqBandAt(edge, widthPx = 300f, edgePx = edge, deadZonePx = deadZone))
+        assertEquals(5, eqBandAt(152f, widthPx = 300f, edgePx = edge, deadZonePx = deadZone))
+        assertEquals(9, eqBandAt(290f, widthPx = 300f, edgePx = edge, deadZonePx = deadZone))
     }
 
     @Test
