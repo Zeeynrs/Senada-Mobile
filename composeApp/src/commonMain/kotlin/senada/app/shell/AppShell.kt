@@ -2,7 +2,7 @@ package senada.app.shell
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -51,14 +51,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import senada.app.AboutSection
-import senada.app.AppearanceSection
-import senada.app.BackupSection
-import senada.app.AutoplaySection
-import senada.app.CrossfadeSection
-import senada.app.DataSection
-import senada.app.DeveloperSection
-import senada.app.StorageSection
 import senada.app.AppearancePreferences
 import senada.app.ArtistOpenBanner
 import senada.app.ArtistOpenController
@@ -67,7 +59,6 @@ import senada.app.LIBRARY_PAGE_SIZE
 import senada.app.LibraryActions
 import senada.app.IncomingMusicLinks
 import senada.app.LibraryState
-import senada.app.LanguageSection
 import senada.app.LocalAppLanguage
 import senada.app.LocalDataSaverActive
 import senada.app.SenadaSources
@@ -76,6 +67,9 @@ import senada.app.SharedMusicLinkHandler
 import senada.app.UserProfileController
 import senada.app.appString
 import senada.app.rememberAudioImportController
+import senada.app.settings.SettingsHaze
+import senada.app.settings.settingsHazeRoute
+import senada.app.settings.settingsShellHorizontalPadding
 import senada.resources.Res
 import senada.resources.error_playlist_save_failed
 import senada.app.audiolab.audioLabScreen
@@ -127,7 +121,6 @@ import senada.library.mostPlayed
 import senada.lyrics.LyricsOffsetController
 import senada.lyrics.LyricsSourceController
 import senada.lyrics.lyricsSourceStore
-import senada.lyrics.LyricsSettingsSection
 import senada.lyrics.lyricsOffsetStore
 import senada.platform.importedAudioStorage
 import senada.playback.OutroKeepController
@@ -424,11 +417,7 @@ internal fun AppShell(
     }
     val detailKind = detailPageKind(navigator.destination, currentCatalogRoute, openedPlaylistId, librarySection, openedPlaylist != null)
     val detailSafeHorizontal = if (detailKind != DetailPageKind.None) rememberHeroSafeHorizontal() else HeroBleedPadding(0.dp, 0.dp)
-    val horizontalPadding = when {
-        homePage -> 0.dp
-        profileRoute == ProfileRoute.AudioLab -> 12.dp
-        else -> DetailPagePadding
-    }
+    val showSettingsHaze = currentCatalogRoute == null && settingsHazeRoute(profileRoute)
     val verticalSpacing = when {
         homePage -> 0.dp
         profileRoute == ProfileRoute.AudioLab -> 10.dp
@@ -478,7 +467,7 @@ internal fun AppShell(
         LocalDetailHeroAnchor provides heroAnchor,
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .backSwipe(enabled = !nowPlayingPanel.visible && (navigator.canGoBack || imeVisible || libraryBack != null)) {
@@ -497,6 +486,12 @@ internal fun AppShell(
                 }
                 .clipToBounds(),
         ) {
+            val horizontalPadding = when {
+                homePage -> 0.dp
+                showSettingsHaze -> settingsShellHorizontalPadding(maxWidth)
+                else -> DetailPagePadding
+            }
+            if (showSettingsHaze) SettingsHaze(listState = listState)
             val appLanguage = LocalAppLanguage.current
             LazyColumn(
                 state = listState,
@@ -596,18 +591,6 @@ internal fun AppShell(
                     when (profileRoute) {
                         ProfileRoute.Stats -> listeningStatsScreen(listeningSummary, listenPeriod, favoriteIds, actions, appearance::selectListenPeriod)
                         ProfileRoute.MostPlayed -> mostPlayedScreen(mostPlayed, favoriteIds, actions)
-                        ProfileRoute.Appearance -> item { AppearanceSection(appearance) }
-                        ProfileRoute.Lyrics -> item { LyricsSettingsSection(appearance) }
-                        ProfileRoute.Language -> item { LanguageSection(appearance) }
-                        ProfileRoute.Playback -> {
-                            item { AutoplaySection(appearance) }
-                            item { CrossfadeSection(appearance) }
-                            item { DataSection(appearance) }
-                        }
-                        ProfileRoute.Backup -> item { BackupSection(library) }
-                        ProfileRoute.Storage -> item { StorageSection(playback, library) }
-                        ProfileRoute.Developer -> item { DeveloperSection(playback, fullAudioEffects) }
-                        ProfileRoute.About -> item { AboutSection(updater) }
                         ProfileRoute.AudioLab -> audioLabScreen(
                             effects = effectsState,
                             effectsAvailable = fullAudioEffectsAvailable,
@@ -636,6 +619,10 @@ internal fun AppShell(
                             loudnessSettings = audioEffects,
                             previousLabel = previousLabel,
                             onBack = { navigator.back() },
+                        )
+                        else -> settingsRoutes(
+                            profileRoute,
+                            SettingsRouteDeps(appearance, library, playback, updater, fullAudioEffects, history, state),
                         )
                     }
                     return@LazyColumn

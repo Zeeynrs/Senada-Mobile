@@ -59,6 +59,8 @@ import senada.app.SenadaCard
 import senada.app.UserProfileController
 import senada.app.appString
 import senada.app.minTouchTarget
+import senada.app.settings.SettingsBackPill
+import senada.app.settings.settingsItem
 import senada.app.shell.ProfileRoute
 import senada.app.shell.SenadaIcons
 import senada.app.theme.MonoLabel
@@ -69,7 +71,6 @@ import senada.model.Track
 import senada.resources.Res
 import senada.resources.nav_profile
 import senada.resources.profile_about_subtitle
-import senada.resources.profile_back_to
 import senada.resources.profile_developer_subtitle
 import senada.resources.profile_search_empty
 import senada.resources.profile_search_keyword_a11y
@@ -362,28 +363,16 @@ private fun SettingRow(setting: ProfileSetting, onClick: () -> Unit) {
 }
 
 internal fun LazyListScope.profileHeader(route: ProfileRoute, previousLabel: String, onBack: () -> Unit) {
-    item(key = "profile-header") {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            ProfileIconButton(
-                SenadaIcons.ChevronLeft,
-                appString(Res.string.profile_back_to, previousLabel),
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                onClick = onBack,
-            )
-            MonoLabel(previousLabel)
-        }
-    }
-    item(key = "profile-title") {
+    settingsItem(key = "profile-header") {
         val language = LocalAppLanguage.current
-        Text(
-            route.label(language),
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 6.dp).semantics { heading() },
-            style = MaterialTheme.typography.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp, letterSpacing = (-0.05).em),
-        )
+        Column(Modifier.fillMaxWidth()) {
+            SettingsBackPill(label = previousLabel, onClick = onBack)
+            Text(
+                route.label(language),
+                modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp).semantics { heading() },
+                style = MaterialTheme.typography.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp, letterSpacing = (-0.05).em),
+            )
+        }
     }
 }
 
