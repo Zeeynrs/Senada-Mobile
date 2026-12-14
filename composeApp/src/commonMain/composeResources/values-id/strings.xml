@@ -428,11 +428,11 @@
 
     <!-- Audio Lab / Equalizer / Sound FX -->
     <string name="audiolab_title">Audio Lab</string>
-    <string name="audiolab_title_multiline">Audio\nLab</string>
     <string name="audiolab_eq_label">Equalizer</string>
     <string name="audiolab_fx_label">Efek suara</string>
     <string name="audiolab_fx_multiline">Efek\nsuara</string>
     <string name="audiolab_preset_label">Preset</string>
+    <string name="audiolab_speed_label">Kecepatan</string>
     <string name="audiolab_speed_pitch_title">Kecepatan &amp; nada</string>
     <string name="audiolab_audio_quality_title">Kualitas audio</string>
     <string name="audiolab_active_preset">Aktif · %1$s</string>
@@ -441,7 +441,7 @@
     <string name="audiolab_speed_pitch_status">%1$s · %2$s</string>
     <string name="audiolab_quality_saver">Wi-Fi tinggi · seluler hemat</string>
     <string name="audiolab_quality_high">Wi-Fi &amp; seluler tinggi</string>
-    <string name="audiolab_platform_subtitle">Android · iPhone</string>
+    <string name="audiolab_now_playing_a11y">Sedang diputar: %1$s</string>
     <string name="audiolab_ios_preparing">Sebagian efek suara di iPhone sedang disiapkan</string>
     <string name="eq_delete_preset_a11y">Hapus preset %1$s</string>
     <string name="eq_delete_preset_title">Hapus preset?</string>
