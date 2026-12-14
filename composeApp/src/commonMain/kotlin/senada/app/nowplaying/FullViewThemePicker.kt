@@ -35,23 +35,9 @@ import androidx.compose.ui.unit.dp
 import senada.app.glass.GlassSheet
 import senada.app.FullViewTheme
 import senada.app.LocalAppLanguage
-import senada.app.SenadaCard
 import senada.app.appString
 import senada.resources.Res
 import senada.resources.appearance_full_view_theme_title
-
-@Composable
-internal fun FullViewThemeCard(selected: FullViewTheme, enabled: Boolean, onSelect: (FullViewTheme) -> Unit) {
-    SenadaCard {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                appString(Res.string.appearance_full_view_theme_title), style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            FullViewThemeOptions(selected, enabled, onSelect)
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

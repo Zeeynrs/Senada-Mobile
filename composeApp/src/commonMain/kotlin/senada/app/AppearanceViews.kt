@@ -1,28 +1,14 @@
 package senada.app
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,59 +16,62 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import kotlin.math.roundToInt
-import senada.app.nowplaying.FullViewThemeCard
+import senada.app.nowplaying.FullViewThemeSheet
+import senada.app.settings.SettingsChoiceRow
+import senada.app.settings.SettingsGroup
+import senada.app.settings.SettingsNavRow
+import senada.app.settings.SettingsPreview
+import senada.app.settings.SettingsSliderRow
+import senada.app.settings.SettingsSwitchRow
 import senada.app.theme.LocalSenadaLook
-import senada.app.theme.MonoLabel
+import senada.app.theme.listCoverRadiusDp
+import senada.catalog.youtube.resizeGoogleArtwork
+import senada.model.Track
 import senada.resources.Res
+import senada.resources.app_name
 import senada.resources.appearance_animation_speed_title
 import senada.resources.appearance_animation_system_controlled
 import senada.resources.appearance_cover_corner_label
-import senada.resources.appearance_cover_radius_decrease
-import senada.resources.appearance_cover_radius_increase
 import senada.resources.appearance_cover_radius_value
+import senada.resources.appearance_full_view_theme_title
 import senada.resources.appearance_glass_subtitle
 import senada.resources.appearance_glass_title
 import senada.resources.appearance_player_backdrop_subtitle
 import senada.resources.appearance_player_backdrop_title
 import senada.resources.appearance_player_effects_heading
+import senada.resources.preview_cover_a11y
+import senada.resources.preview_cover_caption
+import senada.resources.preview_sample_song
+import senada.resources.settings_group_covers
 import senada.resources.state_locked_by_system
-import senada.resources.state_not_selected
-import senada.resources.state_off
-import senada.resources.state_on
-import senada.resources.state_selected
-import senada.resources.state_selected_by_system
 
-private val CoverPreviewColor = Color(0xFFD9D9DC)
-private const val ControlTransitionMs = 150
 private const val CoverPreviewTransitionMs = 120
+private const val LARGE_FONT_SCALE = 1.5f
+private val HeroCoverSize = 92.dp
+private val RowCoverSize = 30.dp
+private val RowArtistColor = Color.White.copy(alpha = 0.55f)
+private val AnimationSpeedOrder = listOf(
+    AnimationSpeed.Off,
+    AnimationSpeed.Slow,
+    AnimationSpeed.Normal,
+    AnimationSpeed.Fast,
+)
 
 /** Mengubah jarak geser horizontal menjadi sudut sampul kelipatan 2 dp dalam rentang 0–28 dp. */
 internal fun dragCoverRadius(
@@ -101,321 +90,150 @@ internal fun dragCoverRadius(
 internal fun stepCoverRadiusBy(currentRadius: Int, deltaSteps: Int): Int =
     clampCoverRadius(currentRadius + deltaSteps * COVER_RADIUS_STEP_DP)
 
+internal fun coverPreviewTracks(history: List<Track>): List<Track> =
+    history.distinctBy { it.id }.take(3)
+
 /** Pengaturan sudut sampul, pemutar, dan efek visual. */
 @Composable
-internal fun AppearanceSection(preferences: AppearancePreferences) {
+internal fun AppearanceSection(
+    preferences: AppearancePreferences,
+    history: List<Track> = emptyList(),
+) {
     val settings = preferences.settings ?: Appearance()
     val ready = preferences.settings != null
-    val look = LocalSenadaLook.current
+    var showThemeSheet by remember { mutableStateOf(false) }
+    val previewTracks = remember(history) { coverPreviewTracks(history) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        CoverRadiusCard(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        CoverPreview(coverRadius = settings.coverRadius, tracks = previewTracks)
+        AppearanceCoverGroup(
             radiusDp = settings.coverRadius,
             enabled = ready,
             onRadiusChange = preferences::setCoverRadius,
         )
-        PlayerAndEffectsCard(
-            playerBackdropFromCover = settings.playerBackdropFromCover,
-            glass = settings.glass,
-            animation = settings.animation,
-            systemReduceMotion = look.systemReduceMotion,
+        AppearanceEffectsGroup(
+            settings = settings,
             enabled = ready,
-            onPlayerBackdropChange = preferences::setPlayerBackdropFromCover,
-            onGlassChange = preferences::setGlass,
-            onSelectAnimation = preferences::selectAnimationSpeed,
+            preferences = preferences,
+            onOpenThemeSheet = { if (ready) showThemeSheet = true },
         )
-        FullViewThemeCard(settings.fullViewTheme, ready, preferences::selectFullViewTheme)
+    }
+
+    if (showThemeSheet) {
+        FullViewThemeSheet(
+            selected = settings.fullViewTheme,
+            onSelect = preferences::selectFullViewTheme,
+            onDismiss = { showThemeSheet = false },
+        )
     }
 }
 
 @Composable
-private fun CoverRadiusCard(
-    radiusDp: Int,
-    enabled: Boolean,
-    onRadiusChange: (Int) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
+internal fun CoverPreview(coverRadius: Int, tracks: List<Track>) {
     val look = LocalSenadaLook.current
-    val largeFont = LocalDensity.current.fontScale >= 1.5f
-    val animatedRadius by animateDpAsState(
-        targetValue = radiusDp.dp,
+    val clamped = clampCoverRadius(coverRadius)
+    val heroRadius by animateDpAsState(
+        targetValue = clamped.dp,
         animationSpec = look.tweenOrSnap(CoverPreviewTransitionMs),
+        label = "CoverPreviewHeroRadius",
     )
-    val currentRadius by rememberUpdatedState(radiusDp)
-    val currentOnChange by rememberUpdatedState(onRadiusChange)
-    var cardWidthPx by remember { mutableStateOf(0f) }
-
-    val radiusDescription = appString(Res.string.appearance_cover_radius_value, radiusDp)
-    val decreaseLabel = appString(Res.string.appearance_cover_radius_decrease)
-    val increaseLabel = appString(Res.string.appearance_cover_radius_increase)
-    val heightModifier = if (largeFont) Modifier.heightIn(min = 150.dp) else Modifier.height(150.dp)
-    SenadaCard(modifier = heightModifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (largeFont) Modifier.heightIn(min = 150.dp) else Modifier.fillMaxHeight())
-                .onSizeChanged { cardWidthPx = it.width.toFloat() }
-                .pointerInput(enabled) {
-                    if (!enabled) return@pointerInput
-                    var startRadius = currentRadius
-                    var dragTotal = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            startRadius = currentRadius
-                            dragTotal = 0f
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            dragTotal += dragAmount
-                            val dragSpanPx = (cardWidthPx * 0.6f).coerceAtLeast(1f)
-                            val next = dragCoverRadius(startRadius, dragTotal, dragSpanPx)
-                            if (next != currentRadius) currentOnChange(next)
-                        },
-                    )
-                }
-                .semantics {
-                    stateDescription = radiusDescription
-                    progressBarRangeInfo = ProgressBarRangeInfo(
-                        current = radiusDp.toFloat(),
-                        range = MIN_COVER_RADIUS_DP.toFloat()..MAX_COVER_RADIUS_DP.toFloat(),
-                        steps = (MAX_COVER_RADIUS_DP - MIN_COVER_RADIUS_DP) / COVER_RADIUS_STEP_DP - 1,
-                    )
-                    setProgress { target ->
-                        if (!enabled) return@setProgress false
-                        val stepped = (target / COVER_RADIUS_STEP_DP).roundToInt() * COVER_RADIUS_STEP_DP
-                        currentOnChange(clampCoverRadius(stepped))
-                        true
-                    }
-                },
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (largeFont) Modifier.heightIn(min = 150.dp) else Modifier.fillMaxHeight()),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(if (largeFont) Modifier.heightIn(min = 150.dp) else Modifier.fillMaxHeight())
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = appString(Res.string.appearance_cover_corner_label),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 18.4.sp,
-                            letterSpacing = 0.em,
-                        ),
-                        color = colors.onSurface,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        text = buildAnnotatedString {
-                            append(radiusDp.toString())
-                            withStyle(SpanStyle(fontSize = 18.sp, color = colors.onSurfaceVariant)) {
-                                append("dp")
-                            }
-                        },
-                        style = MaterialTheme.typography.displaySmall.copy(
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            lineHeight = TextUnit.Unspecified,
-                            letterSpacing = (-0.04).em,
-                        ),
-                        color = colors.onSurface,
-                        maxLines = 1,
-                    )
-                }
-                Box(
-                    modifier = Modifier.width(150.dp).height(150.dp),
-                    contentAlignment = Alignment.TopStart,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = 30.dp, y = 24.dp)
-                            .size(150.dp)
-                            .clip(RoundedCornerShape(animatedRadius))
-                            .background(CoverPreviewColor),
-                    )
-                }
-            }
-            // Tombol −/+ 48 dp tak kasat mata di sisi kiri dan kanan agar kartu dapat diatur tanpa gestur geser.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(48.dp)
-                    .clickable(
-                        enabled = enabled && radiusDp > MIN_COVER_RADIUS_DP,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { onRadiusChange(stepCoverRadiusBy(radiusDp, -1)) },
-                    )
-                    .semantics {
-                        contentDescription = decreaseLabel
-                        stateDescription = radiusDescription
-                    },
-            )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(48.dp)
-                    .clickable(
-                        enabled = enabled && radiusDp < MAX_COVER_RADIUS_DP,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { onRadiusChange(stepCoverRadiusBy(radiusDp, 1)) },
-                    )
-                    .semantics {
-                        contentDescription = increaseLabel
-                        stateDescription = radiusDescription
-                    },
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerAndEffectsCard(
-    playerBackdropFromCover: Boolean,
-    glass: Boolean,
-    animation: AnimationSpeed,
-    systemReduceMotion: Boolean,
-    enabled: Boolean,
-    onPlayerBackdropChange: (Boolean) -> Unit,
-    onGlassChange: (Boolean) -> Unit,
-    onSelectAnimation: (AnimationSpeed) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val effectiveSpeed = if (systemReduceMotion) AnimationSpeed.Off else animation
-    val chipsEnabled = enabled && !systemReduceMotion
-    SenadaCard {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(1.dp).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            MonoLabel(appString(Res.string.appearance_player_effects_heading), Modifier.semantics { heading() })
-            AppearanceSwitchRow(
-                title = appString(Res.string.appearance_player_backdrop_title),
-                subtitle = appString(Res.string.appearance_player_backdrop_subtitle),
-                checked = playerBackdropFromCover,
-                enabled = enabled,
-                onCheckedChange = onPlayerBackdropChange,
-            )
-            AppearanceSwitchRow(
-                title = appString(Res.string.appearance_glass_title),
-                subtitle = appString(Res.string.appearance_glass_subtitle),
-                checked = !glass,
-                enabled = enabled,
-                onCheckedChange = { onGlassChange(!it) },
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = appString(Res.string.appearance_animation_speed_title),
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 20.sp,
-                        letterSpacing = 0.em,
-                    ),
-                    color = colors.onSurface,
-                )
-                if (systemReduceMotion) {
-                    Text(
-                        text = appString(Res.string.appearance_animation_system_controlled),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            lineHeight = 16.sp,
-                            letterSpacing = 0.em,
-                        ),
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                for (speed in AnimationSpeed.entries) {
-                    AnimationSpeedChip(
-                        speed = speed,
-                        selected = speed == effectiveSpeed,
-                        enabled = chipsEnabled,
-                        lockedBySystem = systemReduceMotion,
-                        onClick = { onSelectAnimation(speed) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AnimationSpeedChip(
-    speed: AnimationSpeed,
-    selected: Boolean,
-    enabled: Boolean,
-    lockedBySystem: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val look = LocalSenadaLook.current
-    val background by animateColorAsState(
-        targetValue = if (selected) colors.onSurface else colors.surfaceContainerHigh,
-        animationSpec = look.tweenOrSnap(ControlTransitionMs),
+    val rowRadius by animateDpAsState(
+        targetValue = listCoverRadiusDp(clamped).dp,
+        animationSpec = look.tweenOrSnap(CoverPreviewTransitionMs),
+        label = "CoverPreviewRowRadius",
     )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.background else colors.onSurface,
-        animationSpec = look.tweenOrSnap(ControlTransitionMs),
-    )
-    val language = LocalAppLanguage.current
-    val stateLabel = when {
-        lockedBySystem && selected -> appString(Res.string.state_selected_by_system)
-        lockedBySystem -> appString(Res.string.state_locked_by_system)
-        selected -> appString(Res.string.state_selected)
-        else -> appString(Res.string.state_not_selected)
-    }
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .widthIn(min = 48.dp)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .semantics { stateDescription = stateLabel }
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center,
+    val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
+    SettingsPreview(
+        caption = appString(Res.string.preview_cover_caption, clamped),
+        summary = appString(Res.string.preview_cover_a11y, clamped),
     ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 40.dp)
-                .graphicsLayer { alpha = if (lockedBySystem && !selected) 0.45f else 1f }
-                .clip(RoundedCornerShape(20.dp))
-                .background(background)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        if (largeFont) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CoverPreviewHero(tracks.getOrNull(0), heroRadius)
+                CoverPreviewList(tracks, rowRadius)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                CoverPreviewHero(tracks.getOrNull(0), heroRadius)
+                CoverPreviewList(tracks, rowRadius, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverPreviewHero(track: Track?, radius: Dp) {
+    val shape = RoundedCornerShape(radius)
+    CoverPreviewArtwork(
+        artworkUrl = track?.artworkUrl,
+        size = HeroCoverSize,
+        resizePx = 240,
+        shape = shape,
+        fallbackColors = listOf(Color(0xFF5A5E68), Color(0xFF23262C)),
+        modifier = Modifier.shadow(elevation = 10.dp, shape = shape, ambientColor = Color.Black, spotColor = Color.Black),
+    )
+}
+
+@Composable
+private fun CoverPreviewList(tracks: List<Track>, radius: Dp, modifier: Modifier = Modifier) {
+    val sampleTitle = appString(Res.string.preview_sample_song)
+    val sampleArtist = appString(Res.string.app_name)
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CoverPreviewTrackRow(
+            track = tracks.getOrNull(1),
+            fallbackTitle = sampleTitle,
+            fallbackArtist = sampleArtist,
+            radius = radius,
+            fallbackColors = listOf(Color(0xFF4B4F59), Color(0xFF1F2127)),
+        )
+        CoverPreviewTrackRow(
+            track = tracks.getOrNull(2),
+            fallbackTitle = sampleTitle,
+            fallbackArtist = sampleArtist,
+            radius = radius,
+            fallbackColors = listOf(Color(0xFF3E424B), Color(0xFF191B20)),
+        )
+    }
+}
+
+@Composable
+private fun CoverPreviewTrackRow(
+    track: Track?,
+    fallbackTitle: String,
+    fallbackArtist: String,
+    radius: Dp,
+    fallbackColors: List<Color>,
+) {
+    val title = track?.title?.takeIf { it.isNotBlank() } ?: fallbackTitle
+    val artist = track?.artists?.filter { it.isNotBlank() }?.joinToString()?.takeIf { it.isNotEmpty() } ?: fallbackArtist
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverPreviewArtwork(
+            artworkUrl = track?.artworkUrl,
+            size = RowCoverSize,
+            resizePx = 120,
+            shape = RoundedCornerShape(radius),
+            fallbackColors = fallbackColors,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
-                text = speed.label(language),
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.em,
-                ),
-                color = contentColor,
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp),
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = artist,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
+                color = RowArtistColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -424,59 +242,89 @@ private fun AnimationSpeedChip(
 }
 
 @Composable
-private fun AppearanceSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    enabled: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+private fun CoverPreviewArtwork(
+    artworkUrl: String?,
+    size: Dp,
+    resizePx: Int,
+    shape: RoundedCornerShape,
+    fallbackColors: List<Color>,
+    modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val switchState = appString(if (checked) Res.string.state_on else Res.string.state_off)
-    AdaptiveRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
+    val gradient = remember(fallbackColors) { Brush.linearGradient(fallbackColors) }
+    Box(modifier = modifier.size(size).clip(shape).background(gradient)) {
+        if (!artworkUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = remember(artworkUrl, resizePx) { resizeGoogleArtwork(artworkUrl, resizePx) },
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
             )
-            .semantics { stateDescription = switchState }
-            .heightIn(min = 48.dp),
-        minPrimaryWidth = 160.dp,
-        horizontalSpacing = 12.dp,
-        verticalSpacing = 8.dp,
-        primary = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 20.sp,
-                        letterSpacing = 0.em,
-                    ),
-                    color = colors.onSurface,
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 16.sp,
-                        letterSpacing = 0.em,
-                    ),
-                    color = colors.onSurfaceVariant,
-                )
-            }
-        },
-        trailing = {
-            SenadaSwitch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-            )
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceCoverGroup(
+    radiusDp: Int,
+    enabled: Boolean,
+    onRadiusChange: (Int) -> Unit,
+) {
+    SettingsGroup(label = appString(Res.string.settings_group_covers)) {
+        SettingsSliderRow(
+            title = appString(Res.string.appearance_cover_corner_label).replace('\n', ' '),
+            valueLabel = appString(Res.string.appearance_cover_radius_value, radiusDp),
+            value = radiusDp.toFloat(),
+            valueRange = MIN_COVER_RADIUS_DP.toFloat()..MAX_COVER_RADIUS_DP.toFloat(),
+            step = COVER_RADIUS_STEP_DP.toFloat(),
+            enabled = enabled,
+            onChange = { raw ->
+                val next = raw.roundToInt()
+                if (next != radiusDp) onRadiusChange(next)
+            },
+        )
+    }
+}
+
+@Composable
+private fun AppearanceEffectsGroup(
+    settings: Appearance,
+    enabled: Boolean,
+    preferences: AppearancePreferences,
+    onOpenThemeSheet: () -> Unit,
+) {
+    val look = LocalSenadaLook.current
+    val language = LocalAppLanguage.current
+    val effectiveSpeed = if (look.systemReduceMotion) AnimationSpeed.Off else settings.animation
+    SettingsGroup(label = appString(Res.string.appearance_player_effects_heading)) {
+        SettingsSwitchRow(
+            title = appString(Res.string.appearance_player_backdrop_title),
+            description = appString(Res.string.appearance_player_backdrop_subtitle),
+            checked = settings.playerBackdropFromCover,
+            enabled = enabled,
+            onChange = preferences::setPlayerBackdropFromCover,
+        )
+        SettingsSwitchRow(
+            title = appString(Res.string.appearance_glass_title),
+            description = appString(Res.string.appearance_glass_subtitle),
+            checked = !settings.glass,
+            enabled = enabled,
+            onChange = { preferences.setGlass(!it) },
+        )
+        SettingsChoiceRow(
+            title = appString(Res.string.appearance_animation_speed_title),
+            description = if (look.systemReduceMotion) appString(Res.string.appearance_animation_system_controlled) else null,
+            options = AnimationSpeedOrder,
+            selected = effectiveSpeed,
+            label = { it.label(language) },
+            onSelect = preferences::selectAnimationSpeed,
+            enabled = enabled,
+            locked = { look.systemReduceMotion },
+            lockedDescription = appString(Res.string.state_locked_by_system),
+        )
+        SettingsNavRow(
+            title = appString(Res.string.appearance_full_view_theme_title),
+            value = settings.fullViewTheme.label(language),
+            onClick = onOpenThemeSheet,
+        )
+    }
 }

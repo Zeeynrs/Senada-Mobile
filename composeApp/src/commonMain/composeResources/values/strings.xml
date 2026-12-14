@@ -1100,4 +1100,8 @@
     <string name="preview_crossfade_a11y">Preview: the next song comes in with a %1$s crossfade</string>
     <string name="preview_crossfade_off_a11y">Preview: the next song starts without a crossfade</string>
     <string name="preview_outro_trimmed_a11y">, long outro trimmed</string>
+    <string name="settings_group_covers">Covers</string>
+    <string name="preview_cover_caption">Corners %1$d dp</string>
+    <string name="preview_cover_a11y">Preview: cover corners %1$d dp</string>
+    <string name="preview_sample_song">Sample song</string>
 </resources>

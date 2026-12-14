@@ -1071,4 +1071,8 @@
     <string name="preview_crossfade_a11y">Pratinjau: lagu berikutnya masuk dengan crossfade %1$s</string>
     <string name="preview_crossfade_off_a11y">Pratinjau: lagu berikutnya mulai tanpa crossfade</string>
     <string name="preview_outro_trimmed_a11y">, outro panjang dipangkas</string>
+    <string name="settings_group_covers">Sampul</string>
+    <string name="preview_cover_caption">Sudut %1$d dp</string>
+    <string name="preview_cover_a11y">Pratinjau: sudut sampul %1$d dp</string>
+    <string name="preview_sample_song">Lagu contoh</string>
 </resources>
