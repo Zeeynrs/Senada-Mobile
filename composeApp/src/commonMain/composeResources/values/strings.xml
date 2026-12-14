@@ -1104,4 +1104,8 @@
     <string name="preview_cover_caption">Corners %1$d dp</string>
     <string name="preview_cover_a11y">Preview: cover corners %1$d dp</string>
     <string name="preview_sample_song">Sample song</string>
+    <string name="settings_group_text">Text</string>
+    <string name="settings_group_highlight">Highlight</string>
+    <string name="settings_group_lyric_language">Lyric language</string>
+    <string name="preview_lyrics_a11y">Preview: size %1$s, %2$s, %3$s alignment</string>
 </resources>
