@@ -31,7 +31,7 @@ internal class SettingsRouteDeps(
 internal fun LazyListScope.settingsRoutes(route: ProfileRoute, deps: SettingsRouteDeps) {
     when (route) {
         ProfileRoute.Appearance -> settingsItem(key = "settings-appearance") {
-            AppearanceSection(deps.appearance)
+            AppearanceSection(deps.appearance, deps.history)
         }
         ProfileRoute.Lyrics -> settingsItem(key = "settings-lyrics") {
             LyricsSettingsSection(deps.appearance)
