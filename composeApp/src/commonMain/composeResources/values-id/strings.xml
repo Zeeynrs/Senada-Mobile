@@ -1075,4 +1075,8 @@
     <string name="preview_cover_caption">Sudut %1$d dp</string>
     <string name="preview_cover_a11y">Pratinjau: sudut sampul %1$d dp</string>
     <string name="preview_sample_song">Lagu contoh</string>
+    <string name="settings_group_text">Teks</string>
+    <string name="settings_group_highlight">Sorotan</string>
+    <string name="settings_group_lyric_language">Bahasa lirik</string>
+    <string name="preview_lyrics_a11y">Pratinjau: ukuran %1$s, %2$s, rata %3$s</string>
 </resources>
