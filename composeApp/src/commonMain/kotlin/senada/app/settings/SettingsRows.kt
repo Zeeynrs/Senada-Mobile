@@ -1,8 +1,10 @@
 package senada.app.settings
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +35,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +121,8 @@ internal fun SettingsSliderRow(
     onChange: (Float) -> Unit,
     description: String? = null,
     enabled: Boolean = true,
+    contentDescription: String? = null,
+    stateDescription: String? = null,
 ) {
     val largeFont = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     val headerAlpha = if (enabled) 1f else DISABLED_ALPHA
@@ -150,8 +159,8 @@ internal fun SettingsSliderRow(
                 valueRange = valueRange,
                 step = step,
                 enabled = enabled,
-                contentDescription = title,
-                stateDescription = valueLabel,
+                contentDescription = contentDescription ?: title,
+                stateDescription = stateDescription ?: valueLabel,
                 onValueChange = onChange,
             )
         }
@@ -188,13 +197,13 @@ internal fun <T> SettingsChoiceRow(
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             for (option in options) {
-                SettingsChoiceChip(
+                SettingsChip(
                     label = label(option),
                     selected = option == selected,
+                    onClick = { onSelect(option) },
                     enabled = enabled,
                     locked = locked(option),
                     lockedDescription = lockedDescription,
-                    onClick = { onSelect(option) },
                 )
             }
         }
@@ -202,13 +211,16 @@ internal fun <T> SettingsChoiceRow(
 }
 
 @Composable
-private fun SettingsChoiceChip(
+internal fun SettingsChip(
     label: String,
     selected: Boolean,
-    enabled: Boolean,
-    locked: Boolean,
-    lockedDescription: String?,
     onClick: () -> Unit,
+    enabled: Boolean = true,
+    locked: Boolean = false,
+    lockedDescription: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    contentDescription: String? = null,
 ) {
     val look = LocalSenadaLook.current
     val background by animateColorAsState(
@@ -221,8 +233,40 @@ private fun SettingsChoiceChip(
         animationSpec = look.tweenOrSnap(CHIP_TRANSITION_MS),
         label = "SettingsChipFg",
     )
+    val stateLabel = chipStateLabel(selected, locked, lockedDescription)
+    val visualAlpha = when {
+        !enabled -> DISABLED_ALPHA
+        locked && !selected -> LOCKED_ALPHA
+        else -> 1f
+    }
+    Box(
+        modifier = Modifier
+            .minTouchTarget()
+            .chipInteraction(
+                selected = selected,
+                enabled = enabled && !locked,
+                stateLabel = stateLabel,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
+                contentDescription = contentDescription,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        SettingsChipVisual(
+            label = label,
+            background = background,
+            contentColor = contentColor,
+            alpha = visualAlpha,
+            hideLabelFromSemantics = contentDescription != null,
+        )
+    }
+}
+
+@Composable
+private fun chipStateLabel(selected: Boolean, locked: Boolean, lockedDescription: String?): String {
     val systemLocked = appString(Res.string.state_locked_by_system)
-    val stateLabel = when {
+    return when {
         locked && selected -> if (lockedDescription == null || lockedDescription == systemLocked) {
             appString(Res.string.state_selected_by_system)
         } else {
@@ -232,38 +276,80 @@ private fun SettingsChoiceChip(
         selected -> appString(Res.string.state_selected)
         else -> appString(Res.string.state_not_selected)
     }
-    val visualAlpha = when {
-        !enabled -> DISABLED_ALPHA
-        locked && !selected -> LOCKED_ALPHA
-        else -> 1f
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.chipInteraction(
+    selected: Boolean,
+    enabled: Boolean,
+    stateLabel: String,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
+    onLongClickLabel: String?,
+    contentDescription: String?,
+): Modifier = when {
+    onLongClick != null -> combinedClickable(
+        enabled = enabled,
+        role = Role.Button,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick,
+        onClick = onClick,
+    ).semantics {
+        this.selected = selected
+        stateDescription = stateLabel
+        if (contentDescription != null) this.contentDescription = contentDescription
+        if (!enabled) disabled()
+        if (enabled && onLongClickLabel != null) {
+            customActions = listOf(CustomAccessibilityAction(onLongClickLabel) {
+                onLongClick()
+                true
+            })
+        }
     }
+    contentDescription != null -> clickable(
+        enabled = enabled,
+        role = Role.Button,
+        onClick = onClick,
+    ).semantics {
+        this.contentDescription = contentDescription
+        if (!enabled) disabled()
+    }
+    else -> selectable(
+        selected = selected,
+        enabled = enabled,
+        role = Role.RadioButton,
+        onClick = onClick,
+    ).semantics { stateDescription = stateLabel }
+}
+
+@Composable
+private fun SettingsChipVisual(
+    label: String,
+    background: Color,
+    contentColor: Color,
+    alpha: Float,
+    hideLabelFromSemantics: Boolean,
+) {
     Box(
         modifier = Modifier
-            .minTouchTarget()
-            .selectable(selected = selected, enabled = enabled && !locked, role = Role.RadioButton, onClick = onClick)
-            .semantics { stateDescription = stateLabel },
+            .heightIn(min = 32.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(ChipShape)
+            .background(background)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 32.dp)
-                .graphicsLayer { alpha = visualAlpha }
-                .clip(ChipShape)
-                .background(background)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    lineHeight = 18.sp,
-                    letterSpacing = 0.em,
-                ),
-                color = contentColor,
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 18.sp,
+                letterSpacing = 0.em,
+            ),
+            color = contentColor,
+            modifier = if (hideLabelFromSemantics) Modifier.clearAndSetSemantics {} else Modifier,
+        )
     }
 }
 

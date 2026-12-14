@@ -473,6 +473,7 @@
     <string name="eq_preamp_hint">Lower slightly if audio distorts after boosting bands.</string>
     <string name="eq_save_preset">Save preset</string>
     <string name="eq_preset_name_label">Preset name</string>
+    <string name="eq_more_a11y">More equalizer settings</string>
     <string name="fx_effect_off">Effect off</string>
     <string name="fx_loudness">Match volume</string>
     <string name="fx_loudness_desc">Reduces tracks that are louder on YouTube Music</string>

@@ -450,6 +450,7 @@
     <string name="eq_preamp_hint">Turunkan sedikit bila suara pecah setelah band dinaikkan.</string>
     <string name="eq_save_preset">Simpan preset</string>
     <string name="eq_preset_name_label">Nama preset</string>
+    <string name="eq_more_a11y">Pengaturan equalizer lainnya</string>
     <string name="fx_effect_off">Efek mati</string>
     <string name="fx_loudness">Samakan volume</string>
     <string name="fx_loudness_desc">Meredam lagu yang lebih keras di YouTube Music</string>

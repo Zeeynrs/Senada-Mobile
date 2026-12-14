@@ -72,9 +72,6 @@ import senada.app.settings.settingsHazeRoute
 import senada.app.settings.settingsShellHorizontalPadding
 import senada.resources.Res
 import senada.resources.error_playlist_save_failed
-import senada.app.audiolab.audioLabScreen
-import senada.app.audiolab.equalizerScreen
-import senada.app.audiolab.soundFxScreen
 import senada.app.audiolab.soundFxSpeedItemIndex
 import senada.app.dataSaverActive
 import senada.app.meteredNetwork
@@ -591,34 +588,30 @@ internal fun AppShell(
                     when (profileRoute) {
                         ProfileRoute.Stats -> listeningStatsScreen(listeningSummary, listenPeriod, favoriteIds, actions, appearance::selectListenPeriod)
                         ProfileRoute.MostPlayed -> mostPlayedScreen(mostPlayed, favoriteIds, actions)
-                        ProfileRoute.AudioLab -> audioLabScreen(
-                            effects = effectsState,
-                            effectsAvailable = fullAudioEffectsAvailable,
-                            saveMobileData = appearance.settings?.saveMobileData == true,
-                            sleepTimerState = sleepTimerState,
-                            canStopAfterTrack = state.audio.canStopAfterTrack,
-                            playback = playback,
-                            previousLabel = previousLabel,
-                            onBack = { navigator.back() },
-                            onOpenEqualizer = { navigator.openProfileRoute(ProfileRoute.Equalizer) },
-                            onOpenSoundFx = { focusSpeed ->
-                                focusSoundFxSpeed = focusSpeed
-                                navigator.openProfileRoute(ProfileRoute.SoundFx)
-                            },
-                            onOpenPlayback = { navigator.openProfileRoute(ProfileRoute.Playback) },
-                        )
-                        ProfileRoute.Equalizer -> equalizerScreen(
-                            effects = effectsState,
-                            audioEffects = fullAudioEffects,
-                            previousLabel = previousLabel,
-                            onBack = { navigator.back() },
-                        )
-                        ProfileRoute.SoundFx -> soundFxScreen(
-                            effects = effectsState,
-                            audioEffects = fullAudioEffects,
-                            loudnessSettings = audioEffects,
-                            previousLabel = previousLabel,
-                            onBack = { navigator.back() },
+                        ProfileRoute.AudioLab,
+                        ProfileRoute.Equalizer,
+                        ProfileRoute.SoundFx,
+                        -> audioLabRoutes(
+                            profileRoute,
+                            AudioLabRouteDeps(
+                                effects = effectsState,
+                                fullEffects = fullAudioEffects,
+                                loudness = audioEffects,
+                                effectsAvailable = fullAudioEffectsAvailable,
+                                saveMobileData = appearance.settings?.saveMobileData == true,
+                                sleepTimerState = sleepTimerState,
+                                canStopAfterTrack = state.audio.canStopAfterTrack,
+                                playback = playback,
+                                currentTrack = state.currentEntry?.track,
+                                previousLabel = previousLabel,
+                                onBack = { navigator.back() },
+                                onOpenRoute = navigator::openProfileRoute,
+                                onOpenSoundFx = { focusSpeed ->
+                                    focusSoundFxSpeed = focusSpeed
+                                    navigator.openProfileRoute(ProfileRoute.SoundFx)
+                                },
+                                onOpenNowPlaying = navigator::openNowPlaying,
+                            ),
                         )
                         else -> settingsRoutes(
                             profileRoute,
