@@ -137,4 +137,77 @@ class AudioLabFormatTest {
         assertTrue(topPoint.x > 0f, "top should slant right: $topPoint")
         assertTrue(bottomPoint.x < 0f, "bottom should slant left: $bottomPoint")
     }
+
+    @Test
+    fun selectPresetTurnsEqualizerOn() {
+        val bass = EqPreset.BuiltIns.first { it.id == "bass" }
+        val updated = selectPreset(AudioEffects(), bass)
+        assertTrue(updated.equalizer.enabled)
+        assertEquals("bass", updated.equalizer.presetId)
+        assertEquals(bass.gains, updated.equalizer.gains)
+    }
+
+    @Test
+    fun updateBandGainTurnsEqualizerOn() {
+        val updated = updateBandGain(AudioEffects(), bandIndex = 3, gainDb = 4.3f)
+        assertTrue(updated.equalizer.enabled)
+        assertEquals(EqPreset.CustomId, updated.equalizer.presetId)
+        assertEquals(4.5f, updated.equalizer.gains[3])
+    }
+
+    @Test
+    fun autoOnKeepsOtherEffects() {
+        val bass = EqPreset.BuiltIns.first { it.id == "bass" }
+        val base = AudioEffects(
+            equalizer = EqualizerSettings(enabled = false, preamp = -3.5f),
+            reverb = ReverbSettings(enabled = true, room = ReverbRoom.Katedral, mix = 0.45f, size = 0.70f),
+            bassBoost = BassBoostSettings(enabled = true, strength = 0.65f),
+            speed = 1.25f,
+            pitchLock = false,
+            loudnessMatch = true,
+            skipSilence = true,
+        )
+        val afterPreset = selectPreset(base, bass)
+        val afterBand = updateBandGain(base, bandIndex = 2, gainDb = 5f)
+        for (updated in listOf(afterPreset, afterBand)) {
+            assertEquals(base.reverb, updated.reverb)
+            assertEquals(base.bassBoost, updated.bassBoost)
+            assertEquals(base.speed, updated.speed)
+            assertEquals(base.pitchLock, updated.pitchLock)
+            assertEquals(base.loudnessMatch, updated.loudnessMatch)
+            assertEquals(base.skipSilence, updated.skipSilence)
+            assertEquals(base.equalizer.preamp, updated.equalizer.preamp)
+        }
+    }
+
+    @Test
+    fun presetChipsDefaultSelectsFlat() {
+        val chips = presetChipItems(AudioEffects(), AppLanguage.English)
+        assertEquals(6, chips.size)
+        assertEquals("flat", chips.first().id)
+        assertTrue(chips.first().selected)
+        assertTrue(chips.none { it.custom })
+    }
+
+    @Test
+    fun presetChipsAddCustomLastWhenEdited() {
+        val edited = updateBandGain(AudioEffects(), bandIndex = 1, gainDb = 3f)
+        val chips = presetChipItems(edited, AppLanguage.English)
+        assertTrue(chips.last().custom)
+        assertTrue(chips.last().selected)
+        assertEquals(EqPreset.CustomId, chips.last().id)
+        assertTrue(chips.dropLast(1).none { it.selected })
+    }
+
+    @Test
+    fun presetChipsListUserPresetsAsDeletable() {
+        val saved = saveCustomPreset(updateBandGain(AudioEffects(), bandIndex = 0, gainDb = 2f), "Mine")
+        val chips = presetChipItems(saved, AppLanguage.English)
+        assertEquals(EqPreset.BuiltIns.size + 1, chips.size)
+        val userChip = chips[EqPreset.BuiltIns.size]
+        assertEquals("Mine", userChip.label)
+        assertTrue(userChip.deletable)
+        assertTrue(userChip.selected)
+        assertFalse(userChip.custom)
+    }
 }
