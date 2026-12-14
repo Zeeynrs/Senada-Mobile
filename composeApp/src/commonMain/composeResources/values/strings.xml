@@ -453,7 +453,6 @@
     <string name="audiolab_title">Audio Lab</string>
     <string name="audiolab_eq_label">Equalizer</string>
     <string name="audiolab_fx_label">Sound effects</string>
-    <string name="audiolab_fx_multiline">Sound\neffects</string>
     <string name="audiolab_preset_label">Preset</string>
     <string name="audiolab_speed_label">Speed</string>
     <string name="audiolab_speed_pitch_title">Speed &amp; pitch</string>
@@ -481,6 +480,7 @@
     <string name="fx_skip_silence_desc">Jumps over quiet stretches at the start, middle or end of a song</string>
     <string name="fx_reverb">Reverb</string>
     <string name="fx_reverb_desc">Adds room ambience to the track</string>
+    <string name="fx_reverb_space">Room</string>
     <string name="fx_reverb_mix">Mix</string>
     <string name="fx_reverb_mix_a11y">Reverb mix</string>
     <string name="fx_reverb_room">Room size</string>
@@ -1112,4 +1112,5 @@
     <string name="settings_group_cache">Cache</string>
     <string name="settings_group_imported_audio">Imported audio</string>
     <string name="settings_group_automatic">Automatic</string>
+    <string name="settings_group_more">More</string>
 </resources>
