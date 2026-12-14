@@ -11,22 +11,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,11 +53,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import senada.app.AppLanguage
 import senada.app.LocalAppLanguage
-import senada.app.SenadaCard
 import senada.app.UserProfileController
 import senada.app.appString
+import senada.app.glass.LocalLiquidState
 import senada.app.minTouchTarget
 import senada.app.settings.SettingsBackPill
+import senada.app.settings.SettingsGroup
+import senada.app.settings.SettingsNavRow
 import senada.app.settings.settingsItem
 import senada.app.shell.ProfileRoute
 import senada.app.shell.SenadaIcons
@@ -154,10 +154,12 @@ internal fun ProfileTab(
             ProfileTopTracks(tracks = tracks, onPlay = onPlay, onSeeAll = { onOpen(ProfileRoute.Stats) })
             ProfileTopArtists(artists = artists, onOpen = onOpenArtist)
         }
-        ProfileSettingsSection(searching, query, { query = it }, scrollToSettings, developerUnlocked) { route ->
-            focus.clearFocus(); searching = false; query = ""; onOpen(route)
+        CompositionLocalProvider(LocalLiquidState provides null) {
+            ProfileSettingsSection(searching, query, { query = it }, scrollToSettings, developerUnlocked) { route ->
+                focus.clearFocus(); searching = false; query = ""; onOpen(route)
+            }
+            if (!searching) ProfileVersionSection(developerUnlocked, onVersionTap, onOpen, updateBadge)
         }
-        if (!searching) ProfileVersionSection(developerUnlocked, onVersionTap, onOpen, updateBadge)
     }
     if (editing) EditProfileSheet(controller, photo) { editing = false }
 }
@@ -266,13 +268,15 @@ private fun matchProfileSettings(
 
 @Composable
 private fun ProfileSettingsCard(rows: List<ProfileSetting>, onOpen: (ProfileRoute) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    SenadaCard {
-        Column(Modifier.padding(1.dp)) {
-            rows.forEachIndexed { index, setting ->
-                if (index > 0) HorizontalDivider(Modifier.padding(start = 70.dp), color = colors.outline)
-                SettingRow(setting) { onOpen(setting.route) }
-            }
+    val language = LocalAppLanguage.current
+    SettingsGroup {
+        for (setting in rows) {
+            SettingsNavRow(
+                title = setting.route.label(language),
+                description = setting.subtitle,
+                icon = setting.icon,
+                onClick = { onOpen(setting.route) },
+            )
         }
     }
 }
@@ -285,10 +289,11 @@ private fun ProfileVersionSection(
     updateBadge: String?,
 ) {
     val colors = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
     val developerSetting = ProfileSetting(ProfileRoute.Developer, appString(Res.string.profile_developer_subtitle), SenadaIcons.Settings)
-    SenadaCard {
+    SettingsGroup {
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onVersionTap).padding(1.dp).padding(18.dp),
+            Modifier.fillMaxWidth().clickable(onClick = onVersionTap).padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -322,43 +327,14 @@ private fun ProfileVersionSection(
         }
     }
     if (developerUnlocked) {
-        SenadaCard { SettingRow(developerSetting) { onOpen(ProfileRoute.Developer) } }
-    }
-}
-
-@Composable
-private fun SettingRow(setting: ProfileSetting, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val language = LocalAppLanguage.current
-    val lab = setting.route == ProfileRoute.AudioLab
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            Modifier.size(40.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(setting.icon, null, Modifier.size(20.dp), tint = if (lab) colors.primary else colors.onSurface)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                setting.route.label(language),
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontSize = 15.sp, lineHeight = TextUnit.Unspecified, letterSpacing = 0.em,
-                ),
-            )
-            Text(
-                setting.subtitle,
-                style = MaterialTheme.typography.bodySmall.copy(
-                    lineHeight = TextUnit.Unspecified, letterSpacing = 0.em, fontWeight = FontWeight.Medium,
-                ),
-                color = colors.onSurfaceVariant,
+        SettingsGroup {
+            SettingsNavRow(
+                title = developerSetting.route.label(language),
+                description = developerSetting.subtitle,
+                icon = developerSetting.icon,
+                onClick = { onOpen(ProfileRoute.Developer) },
             )
         }
-        Icon(SenadaIcons.ProfileChevron, null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
     }
 }
 

@@ -66,7 +66,6 @@
     <string name="language_english_hint">Bahasa default (English)</string>
     <string name="language_indonesian_hint">Bahasa Indonesia</string>
     <string name="language_setting_subtitle">English / Bahasa Indonesia</string>
-    <string name="language_active_label">Aktif: %1$s</string>
 
     <!-- Theme / Appearance / Motion -->
     <string name="motion_slow">Pelan</string>
