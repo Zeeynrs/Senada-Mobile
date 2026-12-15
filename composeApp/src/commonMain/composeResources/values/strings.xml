@@ -708,6 +708,9 @@
     <string name="playlist_import_skip_yt_unavailable">Song unavailable on YouTube Music</string>
     <string name="playlist_import_skip_unmatched">No matching track found</string>
     <string name="playlist_import_skip_search_failed">Failed searching on YouTube Music</string>
+    <string name="playlist_sync_partial">Some new songs may not have been read yet.</string>
+    <string name="playlist_sync_empty">No songs were read from the source. The playlist is unchanged.</string>
+    <string name="playlist_sync_missing">This playlist can no longer be synced.</string>
     <string name="playlist_import_partial_yt">Up to the first %1$d tracks are imported.</string>
     <string name="playlist_import_partial_spotify">Only the first %1$d tracks could be read from Spotify right now.</string>
     <string name="playlist_link_empty">Paste a playlist link first.</string>

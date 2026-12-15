@@ -21,12 +21,14 @@ import senada.catalog.ExternalPlaylist
 import senada.catalog.ExternalTrack
 import senada.catalog.PlaylistImportException
 import senada.catalog.PlaylistLink
+import senada.catalog.PlaylistLinkParseResult
 import senada.catalog.external.AppleMusicPlaylistReader
 import senada.catalog.external.DeezerPlaylistReader
 import senada.catalog.external.PUBLIC_PLAYLIST_LIMIT
 import senada.catalog.external.SongListOrder
 import senada.catalog.external.parseSongList
 import senada.catalog.matchExternalTrack
+import senada.catalog.parsePlaylistLink
 import senada.catalog.spotify.SpotifyPlaylistSource
 import senada.catalog.youtube.CandidateSearcher
 import senada.catalog.youtube.YouTubeMusicPlaylist
@@ -46,6 +48,9 @@ import senada.resources.playlist_import_skip_search_failed
 import senada.resources.playlist_import_skip_unmatched
 import senada.resources.playlist_import_skip_yt_unavailable
 import senada.resources.playlist_public_partial
+import senada.resources.playlist_sync_empty
+import senada.resources.playlist_sync_missing
+import senada.resources.playlist_sync_partial
 import senada.resources.playlist_text_default_name
 import senada.resources.playlist_text_partial
 
@@ -87,13 +92,14 @@ internal data class SkippedImportTrack(
         ).joinToString(" — ")
 }
 
-/** Ringkasan akhir setelah playlist berhasil dibuat di library lokal. */
+/** Ringkasan akhir setelah playlist berhasil dibuat atau diperbarui di library lokal. */
 internal data class PlaylistImportSummary(
     val playlistId: String,
     val playlistName: String,
     val addedCount: Int,
     val skippedTracks: List<SkippedImportTrack>,
     val partialNoteText: UiText? = null,
+    val updated: Boolean = false,
 ) {
     constructor(
         playlistId: String,
@@ -101,7 +107,8 @@ internal data class PlaylistImportSummary(
         addedCount: Int,
         skippedTracks: List<SkippedImportTrack>,
         partialNote: String? = null,
-    ) : this(playlistId, playlistName, addedCount, skippedTracks, partialNote?.let { UiText.Raw(it) })
+        updated: Boolean = false,
+    ) : this(playlistId, playlistName, addedCount, skippedTracks, partialNote?.let { UiText.Raw(it) }, updated)
 
     fun partialNote(language: AppLanguage = AppStrings.currentLanguage): String? = partialNoteText?.resolve(language)
 
@@ -128,12 +135,18 @@ internal suspend fun savePlaylistWithUniqueName(
     library: LibraryRepository,
     rawName: String,
     tracks: List<Track>,
+    source: String? = null,
+    sourceUris: Collection<String> = emptyList(),
 ): SavedLocalPlaylist {
     val existingLowerNames = library.playlists.first()
         .map { it.name.trim().lowercase() }
         .toSet()
     val uniqueName = uniquePlaylistName(rawName, existingLowerNames)
-    val playlistId = library.createPlaylist(uniqueName, tracks)
+    val playlistId = if (!source.isNullOrBlank()) {
+        library.createImportedPlaylist(uniqueName, tracks, source, sourceUris)
+    } else {
+        library.createPlaylist(uniqueName, tracks)
+    }
     return SavedLocalPlaylist(id = playlistId, name = uniqueName, trackCount = tracks.size)
 }
 
@@ -157,17 +170,28 @@ internal class PlaylistImporter(
     suspend fun import(
         link: PlaylistLink,
         onProgress: (PlaylistImportProgress) -> Unit = {},
-    ): PlaylistImportSummary = when (link) {
-        is PlaylistLink.YouTubeMusic -> importYouTubePlaylist(onProgress) { youTubePlaylists.fetchPlaylist(link.playlistId) }
-        is PlaylistLink.YouTubeAlbum -> importYouTubePlaylist(onProgress) { youTubePlaylists.fetchAlbum(link.browseId) }
-        is PlaylistLink.Spotify -> importSpotifyPlaylist(onProgress) { spotifyPlaylists.fetchPlaylist(link.playlistId) }
-        is PlaylistLink.SpotifyAlbum -> importSpotifyPlaylist(onProgress) { spotifyPlaylists.fetchAlbum(link.albumId) }
-        is PlaylistLink.AppleMusic -> importPublicPlaylist(
-            "Apple Music", Res.string.playlist_import_reading_apple, onProgress,
-        ) { appleMusicPlaylists.fetchPlaylist(link) }
-        is PlaylistLink.DeezerLink -> importPublicPlaylist(
-            "Deezer", Res.string.playlist_import_reading_deezer, onProgress,
-        ) { deezerPlaylists.fetchPlaylist(link) }
+    ): PlaylistImportSummary {
+        val resolved = resolveLink(link)
+        val key = resolved.sourceKey()
+        if (key != null) {
+            val existing = library.importedPlaylists().firstOrNull { sourceKeyOf(it.source) == key }
+            if (existing != null) {
+                return updatePlaylist(existing.id, resolved, onProgress)
+            }
+        }
+        return importNew(resolved, onProgress)
+    }
+
+    suspend fun sync(
+        playlistId: String,
+        onProgress: (PlaylistImportProgress) -> Unit = {},
+    ): PlaylistImportSummary {
+        val storedSource = library.importedPlaylists().firstOrNull { it.id == playlistId }?.source
+            ?: throw missingPlaylist()
+        val parsed = (parsePlaylistLink(storedSource) as? PlaylistLinkParseResult.Valid)?.link
+            ?: throw missingPlaylist()
+        val resolved = resolveLink(parsed)
+        return updatePlaylist(playlistId, resolved, onProgress)
     }
 
     suspend fun importSongs(
@@ -185,10 +209,158 @@ internal class PlaylistImporter(
         )
         val partialNote = if (playlist.complete) null else
             UiText.Resource(Res.string.playlist_text_partial, playlist.tracks.size)
-        return matchAndSave(playlist, partialNote, onProgress)
+        return matchAndSave(playlist, partialNote, sourceLink = null, onProgress = onProgress)
+    }
+
+    private suspend fun resolveLink(link: PlaylistLink): PlaylistLink =
+        if (link is PlaylistLink.DeezerShort) deezerPlaylists.resolve(link) else link
+
+    private suspend fun importNew(
+        link: PlaylistLink,
+        onProgress: (PlaylistImportProgress) -> Unit,
+    ): PlaylistImportSummary = when (link) {
+        is PlaylistLink.YouTubeMusic -> importYouTubePlaylist(link, onProgress) { youTubePlaylists.fetchPlaylist(link.playlistId) }
+        is PlaylistLink.YouTubeAlbum -> importYouTubePlaylist(link, onProgress) { youTubePlaylists.fetchAlbum(link.browseId) }
+        is PlaylistLink.Spotify -> importSpotifyPlaylist(link, onProgress) { spotifyPlaylists.fetchPlaylist(link.playlistId) }
+        is PlaylistLink.SpotifyAlbum -> importSpotifyPlaylist(link, onProgress) { spotifyPlaylists.fetchAlbum(link.albumId) }
+        is PlaylistLink.AppleMusic -> importPublicPlaylist(
+            "Apple Music", Res.string.playlist_import_reading_apple, link, onProgress,
+        ) { appleMusicPlaylists.fetchPlaylist(link) }
+        is PlaylistLink.DeezerLink -> importPublicPlaylist(
+            "Deezer", Res.string.playlist_import_reading_deezer, link, onProgress,
+        ) { deezerPlaylists.fetchPlaylist(link) }
+    }
+
+    private suspend fun updatePlaylist(
+        playlistId: String,
+        link: PlaylistLink,
+        onProgress: (PlaylistImportProgress) -> Unit,
+    ): PlaylistImportSummary {
+        val memory = library.sourceMemory(playlistId) ?: throw missingPlaylist()
+        return when (link) {
+            is PlaylistLink.YouTubeMusic -> updateYouTubePlaylist(playlistId, memory, onProgress) {
+                youTubePlaylists.fetchPlaylist(link.playlistId)
+            }
+            is PlaylistLink.YouTubeAlbum -> updateYouTubePlaylist(playlistId, memory, onProgress) {
+                youTubePlaylists.fetchAlbum(link.browseId)
+            }
+            is PlaylistLink.Spotify -> updateExternalPlaylist(
+                playlistId, memory, link, Res.string.playlist_import_reading_spotify, onProgress,
+            ) { spotifyPlaylists.fetchPlaylist(link.playlistId) }
+            is PlaylistLink.SpotifyAlbum -> updateExternalPlaylist(
+                playlistId, memory, link, Res.string.playlist_import_reading_spotify, onProgress,
+            ) { spotifyPlaylists.fetchAlbum(link.albumId) }
+            is PlaylistLink.AppleMusic -> updateExternalPlaylist(
+                playlistId, memory, link, Res.string.playlist_import_reading_apple, onProgress,
+            ) { appleMusicPlaylists.fetchPlaylist(link) }
+            is PlaylistLink.DeezerLink -> updateExternalPlaylist(
+                playlistId, memory, link, Res.string.playlist_import_reading_deezer, onProgress,
+            ) { deezerPlaylists.fetchPlaylist(link) }
+        }
+    }
+
+    private suspend fun updateYouTubePlaylist(
+        playlistId: String,
+        memory: SourceMemory,
+        onProgress: (PlaylistImportProgress) -> Unit,
+        fetch: suspend () -> YouTubeMusicPlaylist,
+    ): PlaylistImportSummary {
+        onProgress(PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_reading_yt)))
+        val playlist = fetch()
+        if (playlist.tracks.isEmpty()) throw emptySource()
+        val uniqueTracks = playlist.tracks.distinctBy { it.id }
+        val unseen = mutableListOf<Track>()
+        val alreadySeen = mutableListOf<String>()
+        for (track in uniqueTracks) {
+            if (track.id in memory.seenUris || track.id in memory.trackIds) {
+                alreadySeen += track.id
+            } else {
+                unseen += track
+            }
+        }
+        onProgress(PlaylistImportProgress.Saving)
+        val added = library.addSourceTracks(
+            playlistId = playlistId,
+            tracks = unseen,
+            seenUris = alreadySeen + unseen.map { it.id },
+        ) ?: throw missingPlaylist()
+        return PlaylistImportSummary(
+            playlistId = playlistId,
+            playlistName = memory.playlistName,
+            addedCount = added.size,
+            skippedTracks = emptyList(),
+            partialNoteText = if (playlist.truncated) UiText.Resource(Res.string.playlist_sync_partial) else null,
+            updated = true,
+        )
+    }
+
+    private suspend fun updateExternalPlaylist(
+        playlistId: String,
+        memory: SourceMemory,
+        link: PlaylistLink,
+        reading: StringResource,
+        onProgress: (PlaylistImportProgress) -> Unit,
+        fetch: suspend () -> ExternalPlaylist,
+    ): PlaylistImportSummary {
+        onProgress(PlaylistImportProgress.Reading(UiText.Resource(reading)))
+        val playlist = fetch()
+        if (playlist.tracks.isEmpty()) throw emptySource()
+        val byUri = LinkedHashMap<String, ExternalTrack>()
+        for (track in playlist.tracks) {
+            val uri = track.sourceUri(link)
+            if (uri !in byUri) byUri[uri] = track
+        }
+        val unseen = mutableListOf<ExternalTrack>()
+        val alreadySeen = mutableListOf<String>()
+        for ((uri, track) in byUri) {
+            if (uri in memory.seenUris || uri in memory.trackIds) {
+                alreadySeen += uri
+            } else {
+                unseen += track
+            }
+        }
+        val matchedTracks = mutableListOf<Track>()
+        val matchedUris = mutableListOf<String>()
+        val skipped = mutableListOf<SkippedImportTrack>()
+        if (unseen.isNotEmpty()) {
+            val attempts = matchTracks(memory.playlistName, unseen, onProgress)
+            for (attempt in attempts) {
+                when (attempt) {
+                    is MatchAttempt.Matched -> {
+                        matchedTracks += attempt.track
+                        matchedUris += attempt.source.sourceUri(link)
+                    }
+                    is MatchAttempt.Unmatched -> skipped += SkippedImportTrack(
+                        title = attempt.source.title,
+                        artists = attempt.source.artists,
+                        uiReason = UiText.Resource(Res.string.playlist_import_skip_unmatched),
+                    )
+                    is MatchAttempt.Failed -> skipped += SkippedImportTrack(
+                        title = attempt.source.title,
+                        artists = attempt.source.artists,
+                        uiReason = UiText.Resource(Res.string.playlist_import_skip_search_failed),
+                    )
+                }
+            }
+        }
+        onProgress(PlaylistImportProgress.Saving)
+        val added = library.addSourceTracks(
+            playlistId = playlistId,
+            tracks = matchedTracks,
+            seenUris = alreadySeen + matchedUris,
+        ) ?: throw missingPlaylist()
+        return PlaylistImportSummary(
+            playlistId = playlistId,
+            playlistName = memory.playlistName,
+            addedCount = added.size,
+            skippedTracks = skipped,
+            partialNoteText = if (!playlist.complete) UiText.Resource(Res.string.playlist_sync_partial) else null,
+            updated = true,
+        )
     }
 
     private suspend fun importYouTubePlaylist(
+        sourceLink: PlaylistLink,
         onProgress: (PlaylistImportProgress) -> Unit,
         fetch: suspend () -> YouTubeMusicPlaylist,
     ): PlaylistImportSummary {
@@ -211,11 +383,14 @@ internal class PlaylistImporter(
             tracks = playlist.tracks,
             skipped = skipped,
             partialNoteText = partialNote,
+            source = sourceLink.sourceLink(),
+            sourceUris = playlist.tracks.map { it.id },
             onProgress = onProgress,
         )
     }
 
     private suspend fun importSpotifyPlaylist(
+        sourceLink: PlaylistLink,
         onProgress: (PlaylistImportProgress) -> Unit,
         fetch: suspend () -> ExternalPlaylist,
     ): PlaylistImportSummary {
@@ -223,12 +398,13 @@ internal class PlaylistImporter(
         val playlist = fetch()
         val partialNote = if (playlist.complete) null else
             UiText.Resource(Res.string.playlist_import_partial_spotify, playlist.tracks.size)
-        return matchAndSave(playlist, partialNote, onProgress)
+        return matchAndSave(playlist, partialNote, sourceLink, onProgress)
     }
 
     private suspend fun importPublicPlaylist(
         serviceName: String,
         reading: StringResource,
+        sourceLink: PlaylistLink,
         onProgress: (PlaylistImportProgress) -> Unit,
         fetch: suspend () -> ExternalPlaylist,
     ): PlaylistImportSummary {
@@ -236,44 +412,28 @@ internal class PlaylistImporter(
         val playlist = fetch()
         val partialNote = if (playlist.complete) null else
             UiText.Resource(Res.string.playlist_public_partial, playlist.tracks.size, serviceName)
-        return matchAndSave(playlist, partialNote, onProgress)
+        return matchAndSave(playlist, partialNote, sourceLink, onProgress)
     }
 
     private suspend fun matchAndSave(
         playlist: ExternalPlaylist,
         partialNoteText: UiText?,
+        sourceLink: PlaylistLink?,
         onProgress: (PlaylistImportProgress) -> Unit,
     ): PlaylistImportSummary {
-        val total = playlist.tracks.size
-        onProgress(PlaylistImportProgress.Matching(playlist.name, 0, total))
-
-        val semaphore = Semaphore(matchConcurrency)
-        val progressLock = Mutex()
-        var completed = 0
-
-        val firstPass = coroutineScope {
-            playlist.tracks.map { sourceTrack ->
-                async {
-                    semaphore.withPermit {
-                        val attempt = matchOne(sourceTrack)
-                        progressLock.withLock {
-                            completed++
-                            onProgress(PlaylistImportProgress.Matching(playlist.name, completed, total))
-                        }
-                        attempt
-                    }
-                }
-            }.awaitAll()
-        }
-        val attempts = retryMisses(playlist.name, firstPass, onProgress)
+        val attempts = matchTracks(playlist.name, playlist.tracks, onProgress)
 
         val matchedTracks = mutableListOf<Track>()
+        val matchedUris = mutableListOf<String>()
         val skipped = mutableListOf<SkippedImportTrack>()
         var firstError: CatalogException? = null
 
         for (attempt in attempts) {
             when (attempt) {
-                is MatchAttempt.Matched -> matchedTracks += attempt.track
+                is MatchAttempt.Matched -> {
+                    matchedTracks += attempt.track
+                    if (sourceLink != null) matchedUris += attempt.source.sourceUri(sourceLink)
+                }
                 is MatchAttempt.Unmatched -> skipped += SkippedImportTrack(
                     title = attempt.source.title,
                     artists = attempt.source.artists,
@@ -302,8 +462,39 @@ internal class PlaylistImporter(
             tracks = matchedTracks,
             skipped = skipped,
             partialNoteText = partialNoteText,
+            source = sourceLink?.sourceLink(),
+            sourceUris = matchedUris,
             onProgress = onProgress,
         )
+    }
+
+    private suspend fun matchTracks(
+        playlistName: String,
+        tracks: List<ExternalTrack>,
+        onProgress: (PlaylistImportProgress) -> Unit,
+    ): List<MatchAttempt> {
+        val total = tracks.size
+        onProgress(PlaylistImportProgress.Matching(playlistName, 0, total))
+
+        val semaphore = Semaphore(matchConcurrency)
+        val progressLock = Mutex()
+        var completed = 0
+
+        val firstPass = coroutineScope {
+            tracks.map { sourceTrack ->
+                async {
+                    semaphore.withPermit {
+                        val attempt = matchOne(sourceTrack)
+                        progressLock.withLock {
+                            completed++
+                            onProgress(PlaylistImportProgress.Matching(playlistName, completed, total))
+                        }
+                        attempt
+                    }
+                }
+            }.awaitAll()
+        }
+        return retryMisses(playlistName, firstPass, onProgress)
     }
 
     private suspend fun saveImportedPlaylist(
@@ -311,10 +502,12 @@ internal class PlaylistImporter(
         tracks: List<Track>,
         skipped: List<SkippedImportTrack>,
         partialNoteText: UiText?,
+        source: String?,
+        sourceUris: Collection<String>,
         onProgress: (PlaylistImportProgress) -> Unit,
     ): PlaylistImportSummary {
         onProgress(PlaylistImportProgress.Saving)
-        val saved = savePlaylistWithUniqueName(library, rawName, tracks)
+        val saved = savePlaylistWithUniqueName(library, rawName, tracks, source = source, sourceUris = sourceUris)
         return PlaylistImportSummary(
             playlistId = saved.id,
             playlistName = saved.name,
@@ -326,12 +519,16 @@ internal class PlaylistImporter(
 
     private suspend fun matchOne(sourceTrack: ExternalTrack): MatchAttempt = try {
         val matched = matchExternalTrack(sourceTrack, candidateSearcher)
-        if (matched != null) MatchAttempt.Matched(matched) else MatchAttempt.Unmatched(sourceTrack)
+        if (matched != null) MatchAttempt.Matched(sourceTrack, matched) else MatchAttempt.Unmatched(sourceTrack)
     } catch (e: CancellationException) {
         throw e
     } catch (e: CatalogException) {
         MatchAttempt.Failed(sourceTrack, e)
     }
+
+    private fun missingPlaylist() = PlaylistImportException(UiText.Resource(Res.string.playlist_sync_missing))
+
+    private fun emptySource() = PlaylistImportException(UiText.Resource(Res.string.playlist_sync_empty))
 
     /**
      * Saat banyak pencarian berjalan bersamaan, YouTube Music kadang gagal menjawab atau menjawab kosong
@@ -363,7 +560,7 @@ internal class PlaylistImporter(
     }
 
     private sealed interface MatchAttempt {
-        data class Matched(val track: Track) : MatchAttempt
+        data class Matched(val source: ExternalTrack, val track: Track) : MatchAttempt
         data class Unmatched(val source: ExternalTrack) : MatchAttempt
         data class Failed(val source: ExternalTrack, val error: CatalogException) : MatchAttempt
     }

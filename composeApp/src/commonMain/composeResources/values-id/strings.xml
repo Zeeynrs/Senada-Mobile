@@ -682,6 +682,9 @@
     <string name="playlist_import_skip_yt_unavailable">Lagu tidak tersedia di YouTube Music</string>
     <string name="playlist_import_skip_unmatched">Tidak ditemukan padanan yang cocok</string>
     <string name="playlist_import_skip_search_failed">Gagal mencari di YouTube Music</string>
+    <string name="playlist_sync_partial">Mungkin ada lagu baru yang belum terbaca.</string>
+    <string name="playlist_sync_empty">Tidak ada lagu yang terbaca dari sumber. Playlist tidak berubah.</string>
+    <string name="playlist_sync_missing">Playlist ini tidak bisa disinkronkan lagi.</string>
     <string name="playlist_import_partial_yt">Maksimal %1$d lagu pertama yang diimpor.</string>
     <string name="playlist_import_partial_spotify">Hanya %1$d lagu pertama yang dapat dibaca dari Spotify saat ini.</string>
     <string name="playlist_link_empty">Tempel tautan playlist terlebih dahulu.</string>

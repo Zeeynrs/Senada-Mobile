@@ -20,14 +20,20 @@ import senada.resources.playlist_deezer_short_unavailable
 internal class DeezerPlaylistReader(private val http: HttpClient) {
     private val requests = PublicPlaylistRequests(http, "Deezer")
 
+    suspend fun resolve(link: PlaylistLink.DeezerLink): PlaylistLink.DeezerLink {
+        if (link !is PlaylistLink.DeezerShort) return link
+        return when (val resolved = (resolveMusicShortLink(http, link.url) as? SharedMusicLink.Import)?.link) {
+            is PlaylistLink.Deezer -> resolved
+            is PlaylistLink.DeezerAlbum -> resolved
+            else -> throw shortLinkUnavailable()
+        }
+    }
+
     suspend fun fetchPlaylist(link: PlaylistLink.DeezerLink, limit: Int = PUBLIC_PLAYLIST_LIMIT): ExternalPlaylist {
-        val directLink = if (link is PlaylistLink.DeezerShort) {
-            (resolveMusicShortLink(http, link.url) as? SharedMusicLink.Import)?.link
-        } else link
-        return when (directLink) {
+        return when (val directLink = resolve(link)) {
             is PlaylistLink.Deezer -> fetchCollection("playlist", directLink.playlistId, limit)
             is PlaylistLink.DeezerAlbum -> fetchCollection("album", directLink.albumId, limit)
-            else -> throw shortLinkUnavailable()
+            is PlaylistLink.DeezerShort -> throw shortLinkUnavailable()
         }
     }
 
