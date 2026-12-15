@@ -409,7 +409,7 @@ class LibraryRepositoryTest {
 
         SenadaDatabase.Schema.migrate(driver, 4, 5)
 
-        assertEquals(7L, SenadaDatabase.Schema.version)
+        assertEquals(8L, SenadaDatabase.Schema.version)
         assertEquals(listOf(existingLocal), library.localTracks().first())
         assertEquals(listOf(track(1), existingLocal), library.favorites.first())
 
@@ -431,7 +431,7 @@ class LibraryRepositoryTest {
 
         SenadaDatabase.Schema.migrate(driver, 6, 7)
 
-        assertEquals(7L, SenadaDatabase.Schema.version)
+        assertEquals(8L, SenadaDatabase.Schema.version)
         // Migrasi bersifat aditif: relasi favorit/playlist lama tidak otomatis menjadi follow.
         assertEquals(emptyList(), library.followedArtists.first())
         assertEquals(listOf(existingFav), library.favorites.first())

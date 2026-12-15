@@ -37,6 +37,21 @@ data class PlaylistSummary(
     val description: String,
     val createdAtMs: Long,
     val trackCount: Int,
+    val source: String = "",
+)
+
+/** Ringkasan playlist yang memiliki tautan sumber impor. */
+data class ImportedPlaylistRef(
+    val id: String,
+    val name: String,
+    val source: String,
+)
+
+/** Memori sinkronisasi satu playlist impor: lagu saat ini dan URI asal yang pernah masuk. */
+data class SourceMemory(
+    val playlistName: String,
+    val trackIds: Set<String>,
+    val seenUris: Set<String>,
 )
 
 /** Satu baris playlist; [itemId] membedakan lagu yang sama yang ditambahkan lebih dari sekali. */
@@ -56,6 +71,7 @@ data class Playlist(
         .mapNotNull { it.track.durationMs?.takeIf { ms -> ms > 0L } }
         .sum()
         .takeIf { it > 0L },
+    val source: String = "",
 )
 
 /** Album/playlist katalog yang disimpan; [metadata] JSON dipertahankan utuh untuk backup desktop. */
@@ -268,10 +284,10 @@ class LibraryRepository internal constructor(
     // -- Playlist --
 
     /** Playlist terbaru lebih dulu, tanpa daftar lagunya. */
-    val playlists: Flow<List<PlaylistSummary>> = queries.playlists { id, name, description, createdAt, trackCount ->
+    val playlists: Flow<List<PlaylistSummary>> = queries.playlists { id, name, description, createdAt, source, trackCount ->
         // Jumlah dari subquery; SQLDelight bisa menganggapnya nullable.
         @Suppress("USELESS_CAST")
-        PlaylistSummary(id, name, description, createdAt, (trackCount as Long?)?.toInt() ?: 0)
+        PlaylistSummary(id, name, description, createdAt, (trackCount as Long?)?.toInt() ?: 0, source)
     }.asFlow().mapToList(dispatcher)
 
     /** Sampai empat URL sampul berbeda pertama per playlist sesuai urutan lagu. */
@@ -290,8 +306,8 @@ class LibraryRepository internal constructor(
         }
         val entries = if (limit < 0) queries.playlistItems(id, entry) else queries.playlistItemsPage(id, limit.toLong(), entry)
         return combine(
-            queries.playlistById(id) { playlistId, name, description, createdAt ->
-                Playlist(playlistId, name, description, createdAt, emptyList())
+            queries.playlistById(id) { playlistId, name, description, createdAt, source ->
+                Playlist(playlistId, name, description, createdAt, emptyList(), source = source)
             }.asFlow().mapToOneOrNull(dispatcher),
             entries.asFlow().mapToList(dispatcher),
             queries.playlistItemCount(id).asFlow().mapToOne(dispatcher),
@@ -336,6 +352,68 @@ class LibraryRepository internal constructor(
         return id
     }
 
+    /** Daftar playlist yang menyimpan tautan sumber impor, terbaru lebih dulu. */
+    suspend fun importedPlaylists(): List<ImportedPlaylistRef> = withContext(dispatcher) {
+        queries.importedPlaylists(::ImportedPlaylistRef).executeAsList()
+    }
+
+    /** Membuat playlist impor beserta tautan sumber dan memori URI lagu asalnya. */
+    suspend fun createImportedPlaylist(
+        name: String,
+        tracks: List<Track>,
+        source: String,
+        sourceUris: Collection<String>,
+    ): String {
+        val id = newPlaylistId()
+        write {
+            queries.insertPlaylistWithSource(
+                id,
+                name.trim().ifEmpty { AppStrings.get(Res.string.playlist_default_name) },
+                "",
+                now(),
+                source.trim(),
+            )
+            appendNow(id, tracks)
+            for (uri in sourceUris) {
+                if (uri.isNotBlank()) {
+                    queries.insertPlaylistSourceUri(id, uri)
+                }
+            }
+        }
+        return id
+    }
+
+    /** Membaca nama, ID lagu saat ini, dan URI asal yang pernah dilihat, atau null bila playlist sudah tiada. */
+    suspend fun sourceMemory(playlistId: String): SourceMemory? = withContext(dispatcher) {
+        database.transactionWithResult {
+            val playlist = queries.playlistById(playlistId).executeAsOneOrNull() ?: return@transactionWithResult null
+            val trackIds = queries.playlistTrackIds(playlistId).executeAsList().toSet()
+            val seenUris = queries.playlistSourceUris(playlistId).executeAsList().toSet()
+            SourceMemory(playlistName = playlist.name, trackIds = trackIds, seenUris = seenUris)
+        }
+    }
+
+    /**
+     * Menambahkan lagu baru dari sumber di bagian bawah playlist dan mencatat [seenUris] dalam satu transaksi.
+     * Mengembalikan null tanpa menulis apa pun bila playlist sudah dihapus.
+     */
+    suspend fun addSourceTracks(
+        playlistId: String,
+        tracks: List<Track>,
+        seenUris: Collection<String>,
+    ): List<Track>? = write {
+        if (!playlistExists(playlistId)) return@write null
+        val existingIds = queries.playlistTrackIds(playlistId).executeAsList().toMutableSet()
+        val appended = tracks.filter { existingIds.add(it.id) }
+        appendNow(playlistId, appended)
+        for (uri in seenUris) {
+            if (uri.isNotBlank()) {
+                queries.insertPlaylistSourceUri(playlistId, uri)
+            }
+        }
+        appended
+    }
+
     /** Nama kosong diabaikan; mengembalikan false bila playlist tidak ada. */
     suspend fun renamePlaylist(id: String, name: String): Boolean = write {
         val trimmed = name.trim()
@@ -352,6 +430,7 @@ class LibraryRepository internal constructor(
             false
         } else {
             queries.deletePlaylistItems(id)
+            queries.deletePlaylistSourceUris(id)
             queries.deletePlaylist(id)
             queries.deletePlaylistPlays(id)
             queries.deleteUnusedTracks()
