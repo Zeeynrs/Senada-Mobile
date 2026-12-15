@@ -24,7 +24,15 @@ CREATE TABLE playlist (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT ''
+);
+
+-- URI lagu asal yang pernah masuk ke playlist impor; lagu yang dihapus pengguna tidak masuk lagi.
+CREATE TABLE playlist_source_uri (
+    playlist_id TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    PRIMARY KEY (playlist_id, uri)
 );
 
 -- Entri punya ID sendiri, jadi lagu yang sama boleh muncul beberapa kali dalam satu playlist.
@@ -195,13 +203,19 @@ DELETE FROM favorite WHERE track_id = ?;
 -- Playlist --
 
 playlists:
-SELECT playlist.id, playlist.name, playlist.description, playlist.created_at,
+SELECT playlist.id, playlist.name, playlist.description, playlist.created_at, playlist.source,
        (SELECT count(*) FROM playlist_item WHERE playlist_item.playlist_id = playlist.id) AS track_count
 FROM playlist
 ORDER BY playlist.created_at DESC, playlist.rowid DESC;
 
 playlistById:
-SELECT id, name, description, created_at FROM playlist WHERE id = ?;
+SELECT id, name, description, created_at, source FROM playlist WHERE id = ?;
+
+importedPlaylists:
+SELECT id, name, source
+FROM playlist
+WHERE trim(source) != ''
+ORDER BY created_at DESC, rowid DESC;
 
 playlistItems:
 SELECT playlist_item.id AS item_id, track.*
@@ -220,6 +234,12 @@ LIMIT ?;
 insertPlaylist:
 INSERT INTO playlist(id, name, description, created_at) VALUES (?, ?, ?, ?);
 
+insertPlaylistWithSource:
+INSERT INTO playlist(id, name, description, created_at, source) VALUES (?, ?, ?, ?, ?);
+
+setPlaylistSource:
+UPDATE playlist SET source = ? WHERE id = ?;
+
 renamePlaylist:
 UPDATE playlist SET name = ? WHERE id = ?;
 
@@ -228,6 +248,18 @@ DELETE FROM playlist WHERE id = ?;
 
 deletePlaylistItems:
 DELETE FROM playlist_item WHERE playlist_id = ?;
+
+playlistSourceUris:
+SELECT uri FROM playlist_source_uri WHERE playlist_id = ?;
+
+allPlaylistSourceUris:
+SELECT playlist_id, uri FROM playlist_source_uri ORDER BY playlist_id, uri;
+
+insertPlaylistSourceUri:
+INSERT OR IGNORE INTO playlist_source_uri(playlist_id, uri) VALUES (?, ?);
+
+deletePlaylistSourceUris:
+DELETE FROM playlist_source_uri WHERE playlist_id = ?;
 
 -- Posisi selalu rapat 0..n-1, jadi jumlah entri adalah posisi berikutnya.
 playlistItemCount:

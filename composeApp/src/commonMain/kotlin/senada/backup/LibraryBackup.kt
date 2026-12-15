@@ -52,7 +52,7 @@ internal suspend fun LibraryRepository.exportBackup(createdIso: String = isoNow(
             val items = queries.playlistItemsForBackup { playlistId, id, title, artists, durationMs, artworkUrl, source ->
                 playlistId to trackOf(id, title, artists, durationMs, artworkUrl, source)
             }.executeAsList().groupBy({ it.first }, { it.second })
-            val playlists = queries.playlists { id, name, description, createdAt, _ ->
+            val playlists = queries.playlists { id, name, description, createdAt, _, _ ->
                 BackupPlaylist(id, name, description, createdAt, items[id].orEmpty())
             }.executeAsList()
             val saved = queries.savedItems { kind, id, metadata, _ -> BackupSavedItem(kind, id, metadata) }.executeAsList()

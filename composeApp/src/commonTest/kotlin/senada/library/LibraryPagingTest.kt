@@ -131,11 +131,25 @@ class LibraryPagingTest {
         driver.execute(null, "DROP TABLE imported_track", 0)
         driver.execute(null, "DROP TABLE listen_event", 0)
         driver.execute(null, "DROP TABLE followed_artist", 0)
+        driver.execute(null, "DROP TABLE playlist_source_uri", 0)
+        driver.execute(null, "DROP TABLE playlist", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE playlist (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent(),
+            0,
+        )
         fillFavorites(3)
 
         SenadaDatabase.Schema.migrate(driver, 2, SenadaDatabase.Schema.version)
 
-        assertEquals(7L, SenadaDatabase.Schema.version)
+        assertEquals(8L, SenadaDatabase.Schema.version)
         assertEquals(3, library().favoritesPage(50).first().size)
     }
 }

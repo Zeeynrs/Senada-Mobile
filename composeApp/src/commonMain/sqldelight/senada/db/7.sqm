@@ -1,0 +1,8 @@
+-- Versi 7 → 8: tautan sumber playlist impor dan memori URI lagu asal.
+ALTER TABLE playlist ADD COLUMN source TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS playlist_source_uri (
+    playlist_id TEXT NOT NULL,
+    uri TEXT NOT NULL,
+    PRIMARY KEY (playlist_id, uri)
+);
