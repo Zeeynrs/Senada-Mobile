@@ -35,6 +35,7 @@ import senada.app.NameDialog
 import senada.app.OverflowActionItem
 import senada.app.OverflowActionSheet
 import senada.app.PlaylistCover
+import senada.app.PlaylistImportDialog
 import senada.app.appString
 import senada.app.minTouchTarget
 import senada.app.playlistRowSubtitle
@@ -48,8 +49,9 @@ import senada.resources.action_rename
 import senada.resources.action_save
 import senada.resources.playlist_delete_confirm
 import senada.resources.playlist_delete_title
+import senada.resources.playlist_sync_action
 
-/** Menu ganti nama dan hapus playlist; dipakai bersama tombol ⋯ di daftar dan tekan lama di rak. */
+/** Menu sinkronisasi, ganti nama, dan hapus playlist; dipakai bersama tombol ⋯ di daftar dan tekan lama di rak. */
 @Composable
 internal fun PlaylistMenu(
     playlist: PlaylistSummary,
@@ -57,7 +59,9 @@ internal fun PlaylistMenu(
     onDismiss: () -> Unit,
     actions: LibraryActions,
     cover: PlaylistCover = PlaylistCover.Placeholder,
+    onOpenPlaylist: (() -> Unit)? = null,
 ) {
+    var syncing by remember(playlist.id) { mutableStateOf(false) }
     var renaming by remember(playlist.id) { mutableStateOf(false) }
     var deleting by remember(playlist.id) { mutableStateOf(false) }
     if (expanded) {
@@ -68,12 +72,28 @@ internal fun PlaylistMenu(
             artwork = { PlaylistRowCover(cover, size = 48.dp) },
             onDismiss = onDismiss,
         ) { select ->
+            if (playlist.source.isNotBlank()) {
+                OverflowActionItem(appString(Res.string.playlist_sync_action), SenadaIcons.Import) {
+                    select { syncing = true }
+                }
+            }
             OverflowActionItem(appString(Res.string.action_rename), SenadaIcons.Edit) { select { renaming = true } }
             OverflowActionItem(
                 appString(Res.string.playlist_delete_title).removeSuffix("?"),
                 SenadaIcons.Trash,
             ) { select { deleting = true } }
         }
+    }
+    if (syncing) {
+        PlaylistImportDialog(
+            importer = remember(actions) { actions.createPlaylistImporter() },
+            onDismiss = { syncing = false },
+            onOpenPlaylist = {
+                syncing = false
+                onOpenPlaylist?.invoke()
+            },
+            syncPlaylistId = playlist.id,
+        )
     }
     if (renaming) {
         RenamePlaylistDialog(

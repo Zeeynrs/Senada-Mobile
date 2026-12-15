@@ -171,7 +171,7 @@ class CollectionHeaderTest {
                 CollectionMenuItem(CollectionMenuAction.RenamePlaylist, "Rename", enabled = true),
                 CollectionMenuItem(CollectionMenuAction.DeletePlaylist, "Delete playlist", enabled = true),
             ),
-            collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = false),
+            collectionMenuItems(CollectionKind.LibraryPlaylist(), hasTracks = false),
         )
 
         assertEquals(
@@ -234,7 +234,7 @@ class CollectionHeaderTest {
                 CollectionMenuItem(CollectionMenuAction.RenamePlaylist, "Ganti nama", enabled = true),
                 CollectionMenuItem(CollectionMenuAction.DeletePlaylist, "Hapus playlist", enabled = true),
             ),
-            collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = false, language = AppLanguage.Indonesian),
+            collectionMenuItems(CollectionKind.LibraryPlaylist(), hasTracks = false, language = AppLanguage.Indonesian),
         )
     }
 
@@ -263,7 +263,7 @@ class CollectionHeaderTest {
                 CollectionMenuItem(CollectionMenuAction.CancelDownloads, "Cancel downloads", enabled = true),
                 CollectionMenuItem(CollectionMenuAction.RemoveDownloads, "Remove downloads", enabled = true),
             ),
-            collectionMenuItems(CollectionKind.LibraryPlaylist, hasTracks = true, download = downloading),
+            collectionMenuItems(CollectionKind.LibraryPlaylist(), hasTracks = true, download = downloading),
         )
 
         // Sebagian aktif (mis. hanya 1 lagu diunduh terpisah) tetap memberi aksi Unduh semua untuk sisanya.
@@ -563,5 +563,46 @@ class CollectionHeaderTest {
         forwarded.clear()
         routeCollectionMenuAction(CollectionMenuAction.DownloadAll, download = null) { forwarded += it }
         assertEquals(listOf(CollectionMenuAction.DownloadAll), forwarded)
+    }
+
+    @Test
+    fun libraryPlaylistWithSourceOffersSyncFirst() {
+        val enItems = collectionMenuItems(
+            CollectionKind.LibraryPlaylist(hasSource = true),
+            hasTracks = true,
+            language = AppLanguage.English,
+        )
+        assertEquals(CollectionMenuAction.SyncFromSource, enItems.first().action)
+        assertEquals("Sync from source", enItems.first().label)
+        assertEquals(
+            listOf(
+                CollectionMenuAction.SyncFromSource,
+                CollectionMenuAction.RenamePlaylist,
+                CollectionMenuAction.DeletePlaylist,
+            ),
+            enItems.map { it.action },
+        )
+
+        val idItems = collectionMenuItems(
+            CollectionKind.LibraryPlaylist(hasSource = true),
+            hasTracks = false,
+            language = AppLanguage.Indonesian,
+        )
+        assertEquals(CollectionMenuAction.SyncFromSource, idItems.first().action)
+        assertEquals("Sinkronkan dari sumber", idItems.first().label)
+    }
+
+    @Test
+    fun libraryPlaylistWithoutSourceHasNoSync() {
+        val items = collectionMenuItems(
+            CollectionKind.LibraryPlaylist(hasSource = false),
+            hasTracks = true,
+            language = AppLanguage.English,
+        )
+        assertTrue(items.none { it.action == CollectionMenuAction.SyncFromSource })
+        assertEquals(
+            listOf(CollectionMenuAction.RenamePlaylist, CollectionMenuAction.DeletePlaylist),
+            items.map { it.action },
+        )
     }
 }

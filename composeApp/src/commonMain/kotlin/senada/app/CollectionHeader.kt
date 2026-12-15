@@ -71,6 +71,7 @@ import senada.resources.collection_save_to_library
 import senada.resources.daily_mix_save_as_playlist
 import senada.resources.playlist_count
 import senada.resources.playlist_delete_title
+import senada.resources.playlist_sync_action
 import senada.resources.profile_back_to
 import senada.resources.song_count
 
@@ -78,6 +79,7 @@ internal fun CollectionKind.labelOrFallback(): String = ""
 
 /** Aksi yang dapat muncul di menu ⋯ header koleksi. */
 internal enum class CollectionMenuAction {
+    SyncFromSource,
     RenamePlaylist,
     DeletePlaylist,
     EnqueueAll,
@@ -98,7 +100,7 @@ internal data class CollectionMenuItem(
 
 /** Jenis halaman koleksi untuk menentukan isi menu ⋯ di header bersama. */
 internal sealed interface CollectionKind {
-    data object LibraryPlaylist : CollectionKind
+    data class LibraryPlaylist(val hasSource: Boolean = false) : CollectionKind
     data object Favorites : CollectionKind
     data class Album(val hasArtistId: Boolean) : CollectionKind
     data class YouTubePlaylist(
@@ -116,7 +118,10 @@ internal fun collectionMenuItems(
     download: CollectionDownloadSummary? = null,
 ): List<CollectionMenuItem> = buildList {
     when (kind) {
-        CollectionKind.LibraryPlaylist -> {
+        is CollectionKind.LibraryPlaylist -> {
+            if (kind.hasSource) {
+                add(CollectionMenuItem(CollectionMenuAction.SyncFromSource, AppStrings.get(Res.string.playlist_sync_action, language)))
+            }
             add(CollectionMenuItem(CollectionMenuAction.RenamePlaylist, AppStrings.get(Res.string.action_rename, language)))
             add(CollectionMenuItem(CollectionMenuAction.DeletePlaylist, AppStrings.get(Res.string.playlist_delete_title, language).removeSuffix("?")))
         }
@@ -586,6 +591,7 @@ internal fun CollectionMenuSheet(
 }
 
 private fun collectionMenuIcon(action: CollectionMenuAction): ImageVector = when (action) {
+    CollectionMenuAction.SyncFromSource -> SenadaIcons.Import
     CollectionMenuAction.RenamePlaylist -> SenadaIcons.Edit
     CollectionMenuAction.DeletePlaylist -> SenadaIcons.Trash
     CollectionMenuAction.EnqueueAll -> SenadaIcons.Queue

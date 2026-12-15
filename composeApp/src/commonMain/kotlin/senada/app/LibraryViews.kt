@@ -871,6 +871,7 @@ private fun PlaylistRow(
         onDismiss = { menuOpen = false },
         actions = actions,
         cover = cover,
+        onOpenPlaylist = onOpen,
     )
 }
 
@@ -1038,6 +1039,7 @@ private fun PlaylistHeader(
     onToggleReorder: () -> Unit,
     onClose: () -> Unit,
 ) {
+    var syncing by remember(playlist.id) { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val language = LocalAppLanguage.current
@@ -1052,9 +1054,9 @@ private fun PlaylistHeader(
     LaunchedEffect(playlist.id, playlist.entryCount <= 1) {
         if (reordering && playlist.entryCount <= 1) onToggleReorder()
     }
-    val menuItems = remember(playlist.entryCount, download?.summary, language) {
+    val menuItems = remember(playlist.entryCount, playlist.source, download?.summary, language) {
         collectionMenuItems(
-            CollectionKind.LibraryPlaylist,
+            CollectionKind.LibraryPlaylist(hasSource = playlist.source.isNotBlank()),
             hasTracks = playlist.entryCount > 0,
             language = language,
             download = download?.summary,
@@ -1083,6 +1085,7 @@ private fun PlaylistHeader(
         ),
         onMenuAction = { action ->
             when (action) {
+                CollectionMenuAction.SyncFromSource -> syncing = true
                 CollectionMenuAction.RenamePlaylist -> renaming = true
                 CollectionMenuAction.DeletePlaylist -> deleting = true
                 else -> Unit
@@ -1103,6 +1106,14 @@ private fun PlaylistHeader(
                 if (reordering) Res.string.playlist_reorder_active else Res.string.playlist_reorder_inactive,
             ),
             onClick = onToggleReorder,
+        )
+    }
+    if (syncing) {
+        PlaylistImportDialog(
+            importer = remember(actions) { actions.createPlaylistImporter() },
+            onDismiss = { syncing = false },
+            onOpenPlaylist = { syncing = false },
+            syncPlaylistId = playlist.id,
         )
     }
     if (renaming) {
