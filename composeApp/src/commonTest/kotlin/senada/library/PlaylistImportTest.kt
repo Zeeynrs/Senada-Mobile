@@ -163,8 +163,8 @@ class PlaylistImportTest {
         val saved = repo.playlist(summary.playlistId).first()!!
         assertEquals(listOf("yt:track:v1", "yt:track:v2"), saved.entries.map { it.track.id })
 
-        // Impor ketiga dengan nama sama mendapat akhiran (3).
-        val third = importer.import(PlaylistLink.YouTubeMusic("PLabc"))
+        // Impor ketiga dengan nama sama dari sumber berbeda mendapat akhiran (3).
+        val third = importer.import(PlaylistLink.YouTubeMusic("PLabc2"))
         assertEquals("Favorit Sore (3)", third.playlistName)
     }
 
