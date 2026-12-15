@@ -46,6 +46,8 @@ internal data class BackupPlaylist(
     val description: String,
     val createdAtMs: Long?,
     val tracks: List<Track>,
+    val source: String = "",
+    val sourceUris: List<String>? = null,
 )
 
 /** Album/playlist katalog yang disimpan; [metadata] adalah objek JSON desktop utuh. */
@@ -127,12 +129,17 @@ internal object BackupCodec {
         val playlists = sections.getValue("playlists").mapNotNull { item ->
             val id = item.text("id")?.takeIf { it.isNotBlank() } ?: run { skipped++; return@mapNotNull null }
             val tracks = (item["tracks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>().mapNotNull(::trackOrSkip)
+            val sourceUris = (item["sourceUris"] as? JsonArray)?.mapNotNull { entry ->
+                (entry as? JsonPrimitive)?.takeIf { it.isString }?.content?.trim()?.takeIf { it.isNotEmpty() }
+            }?.distinct()
             BackupPlaylist(
                 id = id,
                 name = item.text("name").orEmpty(),
                 description = item.text("description").orEmpty(),
                 createdAtMs = item.secondsAsMs("created"),
                 tracks = tracks,
+                source = item.text("source")?.trim().orEmpty(),
+                sourceUris = sourceUris,
             )
         }
         val saved = sections.getValue("saved").mapNotNull { item ->
@@ -169,7 +176,11 @@ internal object BackupCodec {
                         put("id", playlist.id)
                         put("name", playlist.name)
                         put("description", playlist.description)
-                        put("source", "")
+                        playlist.source.trim().takeIf { it.isNotEmpty() }?.let { put("source", it) }
+                        val uris = playlist.sourceUris?.map(String::trim)?.filter(String::isNotEmpty)?.distinct().orEmpty()
+                        if (uris.isNotEmpty()) {
+                            put("sourceUris", buildJsonArray { uris.forEach { add(JsonPrimitive(it)) } })
+                        }
                         put("created", (playlist.createdAtMs ?: 0) / 1_000)
                         put("tracks", buildJsonArray { playlist.tracks.forEach { add(it.toDesktop()) } })
                     })

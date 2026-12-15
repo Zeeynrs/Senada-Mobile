@@ -52,8 +52,19 @@ internal suspend fun LibraryRepository.exportBackup(createdIso: String = isoNow(
             val items = queries.playlistItemsForBackup { playlistId, id, title, artists, durationMs, artworkUrl, source ->
                 playlistId to trackOf(id, title, artists, durationMs, artworkUrl, source)
             }.executeAsList().groupBy({ it.first }, { it.second })
-            val playlists = queries.playlists { id, name, description, createdAt, _, _ ->
-                BackupPlaylist(id, name, description, createdAt, items[id].orEmpty())
+            val sourceUrisByPlaylist = queries.allPlaylistSourceUris { playlistId, uri ->
+                playlistId to uri
+            }.executeAsList().groupBy({ it.first }, { it.second })
+            val playlists = queries.playlists { id, name, description, createdAt, source, _ ->
+                BackupPlaylist(
+                    id = id,
+                    name = name,
+                    description = description,
+                    createdAtMs = createdAt,
+                    tracks = items[id].orEmpty(),
+                    source = source,
+                    sourceUris = sourceUrisByPlaylist[id]?.takeIf { it.isNotEmpty() },
+                )
             }.executeAsList()
             val saved = queries.savedItems { kind, id, metadata, _ -> BackupSavedItem(kind, id, metadata) }.executeAsList()
             val followedArtists = queries.followedArtists(::followedArtistOf).executeAsList().map { artist ->
@@ -92,15 +103,21 @@ private fun LibraryRepository.mergeNow(document: BackupDocument): ImportSummary 
     var playlistsAdded = 0
     var playlistTracksAdded = 0
     for (playlist in document.playlists) {
-        if (queries.playlistById(playlist.id).executeAsOneOrNull() == null) {
-            queries.insertPlaylist(
+        val existing = queries.playlistById(playlist.id).executeAsOneOrNull()
+        val cleanSource = playlist.source.trim()
+        if (existing == null) {
+            queries.insertPlaylistWithSource(
                 playlist.id,
                 playlist.name.trim().ifEmpty { DEFAULT_PLAYLIST_NAME },
                 playlist.description,
                 playlist.createdAtMs ?: now(),
+                cleanSource,
             )
             // Playlist baru disalin apa adanya, termasuk lagu yang sengaja dimasukkan dua kali.
             append(playlist.id, playlist.tracks)
+            for (uri in playlist.sourceUris.orEmpty()) {
+                if (uri.isNotBlank()) queries.insertPlaylistSourceUri(playlist.id, uri)
+            }
             playlistsAdded++
         } else {
             // Playlist yang sudah ada: judul, urutan dan semua entri lama tetap; hanya lagu baru yang ditambah.
@@ -108,6 +125,12 @@ private fun LibraryRepository.mergeNow(document: BackupDocument): ImportSummary 
             val missing = playlist.tracks.filter { present.add(it.id) }
             append(playlist.id, missing)
             playlistTracksAdded += missing.size
+            if (existing.source.isBlank() && cleanSource.isNotEmpty()) {
+                queries.setPlaylistSource(cleanSource, playlist.id)
+            }
+            for (uri in playlist.sourceUris.orEmpty()) {
+                if (uri.isNotBlank()) queries.insertPlaylistSourceUri(playlist.id, uri)
+            }
         }
     }
 
