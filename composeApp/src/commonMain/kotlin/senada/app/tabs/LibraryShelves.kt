@@ -424,6 +424,7 @@ private fun PlaylistVinylSleeveItem(
         onDismiss = onDismissMenu,
         actions = actions,
         cover = cover,
+        onOpenPlaylist = onOpen,
     )
 }
 

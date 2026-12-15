@@ -22,6 +22,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import senada.app.shell.SenadaIcons
+import senada.catalog.CatalogException
 import senada.catalog.PlaylistImportException
 import senada.catalog.PlaylistLink
 import senada.catalog.PlaylistLinkParseResult
@@ -73,8 +75,13 @@ import senada.resources.playlist_import_preparing
 import senada.resources.playlist_import_saving
 import senada.resources.playlist_import_skipped_heading
 import senada.resources.playlist_import_title
+import senada.resources.playlist_import_update_hint
 import senada.resources.playlist_import_added_count
 import senada.resources.playlist_import_skipped_count
+import senada.resources.playlist_sync_action
+import senada.resources.playlist_sync_added
+import senada.resources.playlist_sync_done_title
+import senada.resources.playlist_sync_none
 import senada.resources.playlist_text_artist_first
 import senada.resources.playlist_text_description
 import senada.resources.playlist_text_file_failed
@@ -92,6 +99,8 @@ private sealed interface ImportDialogPhase {
 
     data class Running(val progress: PlaylistImportProgress) : ImportDialogPhase
 
+    data class Failed(val errorText: UiText) : ImportDialogPhase
+
     data class Completed(val summary: PlaylistImportSummary) : ImportDialogPhase
 }
 
@@ -104,6 +113,7 @@ internal fun PlaylistImportDialog(
     onDismiss: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
     initialLink: String = "",
+    syncPlaylistId: String? = null,
 ) {
     val language = LocalAppLanguage.current
     val scope = rememberCoroutineScope()
@@ -113,14 +123,54 @@ internal fun PlaylistImportDialog(
     var songList by remember { mutableStateOf("") }
     var songOrder by remember { mutableStateOf(SongListOrder.ArtistFirst) }
     var pickingFile by remember { mutableStateOf(false) }
-    var phase by remember { mutableStateOf<ImportDialogPhase>(ImportDialogPhase.Input()) }
+    var phase by remember(syncPlaylistId) {
+        mutableStateOf<ImportDialogPhase>(
+            if (syncPlaylistId != null) {
+                ImportDialogPhase.Running(
+                    PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_preparing)),
+                )
+            } else {
+                ImportDialogPhase.Input()
+            },
+        )
+    }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     fun cancelActiveImport() {
-        val job = activeJob ?: return
+        val job = activeJob
         activeJob = null
-        job.cancel()
-        phase = ImportDialogPhase.Input(statusText = UiText.Resource(Res.string.playlist_import_cancelled))
+        job?.cancel()
+        if (syncPlaylistId != null) {
+            onDismiss()
+        } else if (job != null) {
+            phase = ImportDialogPhase.Input(statusText = UiText.Resource(Res.string.playlist_import_cancelled))
+        }
+    }
+
+    LaunchedEffect(syncPlaylistId) {
+        val targetId = syncPlaylistId ?: return@LaunchedEffect
+        phase = ImportDialogPhase.Running(
+            PlaylistImportProgress.Reading(UiText.Resource(Res.string.playlist_import_preparing)),
+        )
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val onProgress: (PlaylistImportProgress) -> Unit = { phase = ImportDialogPhase.Running(it) }
+                val summary = importer.sync(targetId, onProgress)
+                phase = ImportDialogPhase.Completed(summary)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: PlaylistImportException) {
+                phase = ImportDialogPhase.Failed(e.uiText)
+            } catch (e: CatalogException) {
+                phase = ImportDialogPhase.Failed(e.uiText)
+            } catch (_: Exception) {
+                phase = ImportDialogPhase.Failed(UiText.Resource(Res.string.playlist_import_failed))
+            } finally {
+                if (activeJob == coroutineContext[Job]) activeJob = null
+            }
+        }
+        activeJob = job
+        job.start()
     }
 
     fun startImport() {
@@ -155,6 +205,8 @@ internal fun PlaylistImportDialog(
             } catch (e: NoMatchedTracksException) {
                 phase = ImportDialogPhase.Input(errorText = e.uiText, unmatchedTracks = e.skippedTracks)
             } catch (e: PlaylistImportException) {
+                phase = ImportDialogPhase.Input(errorText = e.uiText)
+            } catch (e: CatalogException) {
                 phase = ImportDialogPhase.Input(errorText = e.uiText)
             } catch (_: Exception) {
                 phase = ImportDialogPhase.Input(errorText = UiText.Resource(Res.string.playlist_import_failed))
@@ -255,6 +307,11 @@ internal fun PlaylistImportDialog(
                                 keyboardActions = KeyboardActions(onDone = {
                                     if (linkText.isNotBlank()) startImport()
                                 }),
+                            )
+                            Text(
+                                appString(Res.string.playlist_import_update_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
                             SongListInput(
@@ -383,26 +440,61 @@ internal fun PlaylistImportDialog(
             )
         }
 
-        is ImportDialogPhase.Completed -> {
-            val summary = current.summary
+        is ImportDialogPhase.Failed -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
-                title = { Text(appString(Res.string.playlist_import_done_title), modifier = Modifier.semantics { heading() }) },
+                title = { Text(appString(Res.string.playlist_sync_action), modifier = Modifier.semantics { heading() }) },
+                text = {
+                    Text(
+                        current.errorText.resolve(language),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.minTouchTarget(),
+                    ) { Text(appString(Res.string.action_close)) }
+                },
+            )
+        }
+
+        is ImportDialogPhase.Completed -> {
+            val summary = current.summary
+            val titleRes = if (summary.updated) Res.string.playlist_sync_done_title else Res.string.playlist_import_done_title
+            AlertDialog(
+                onDismissRequest = onDismiss,
+                title = { Text(appString(titleRes), modifier = Modifier.semantics { heading() }) },
                 text = {
                     Column(
                         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            summary.playlistName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            appPlural(Res.plurals.playlist_import_added_count, summary.addedCount, summary.addedCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        if (summary.updated) {
+                            val message = if (summary.addedCount > 0) {
+                                appPlural(Res.plurals.playlist_sync_added, summary.addedCount, summary.addedCount, summary.playlistName)
+                            } else {
+                                appString(Res.string.playlist_sync_none, summary.playlistName)
+                            }
+                            Text(
+                                message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        } else {
+                            Text(
+                                summary.playlistName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                appPlural(Res.plurals.playlist_import_added_count, summary.addedCount, summary.addedCount),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         if (summary.skippedTracks.isNotEmpty()) {
                             Text(
                                 appPlural(Res.plurals.playlist_import_skipped_count, summary.skippedTracks.size, summary.skippedTracks.size),

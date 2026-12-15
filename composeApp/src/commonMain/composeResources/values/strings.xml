@@ -270,6 +270,10 @@
         <item quantity="one">%1$d song skipped</item>
         <item quantity="other">%1$d songs skipped</item>
     </plurals>
+    <plurals name="playlist_sync_added">
+        <item quantity="one">%1$d new song added to “%2$s”</item>
+        <item quantity="other">%1$d new songs added to “%2$s”</item>
+    </plurals>
     <plurals name="storage_unused_deleted">
         <item quantity="one">%1$d unused file deleted.</item>
         <item quantity="other">%1$d unused files deleted.</item>
@@ -681,6 +685,7 @@
     <string name="playlist_import_open_button">Open playlist</string>
     <string name="playlist_import_skipped_heading">Skipped tracks:</string>
     <string name="playlist_import_hint">YouTube Music, Spotify, Apple Music, or Deezer</string>
+    <string name="playlist_import_update_hint">Paste the link of a playlist you imported before to add only its new songs.</string>
     <string name="playlist_import_submit">Import playlist</string>
     <string name="playlist_import_importing">Importing playlist…</string>
     <string name="playlist_import_invalid_link">Paste a valid YouTube Music, Spotify, Apple Music, or Deezer playlist link.</string>
@@ -711,6 +716,9 @@
     <string name="playlist_sync_partial">Some new songs may not have been read yet.</string>
     <string name="playlist_sync_empty">No songs were read from the source. The playlist is unchanged.</string>
     <string name="playlist_sync_missing">This playlist can no longer be synced.</string>
+    <string name="playlist_sync_action">Sync from source</string>
+    <string name="playlist_sync_done_title">Playlist updated</string>
+    <string name="playlist_sync_none">No new songs for “%1$s”</string>
     <string name="playlist_import_partial_yt">Up to the first %1$d tracks are imported.</string>
     <string name="playlist_import_partial_spotify">Only the first %1$d tracks could be read from Spotify right now.</string>
     <string name="playlist_link_empty">Paste a playlist link first.</string>

@@ -248,6 +248,9 @@
     <plurals name="playlist_import_skipped_count">
         <item quantity="other">%1$d lagu dilewati</item>
     </plurals>
+    <plurals name="playlist_sync_added">
+        <item quantity="other">%1$d lagu baru ditambahkan ke “%2$s”</item>
+    </plurals>
     <plurals name="storage_unused_deleted">
         <item quantity="other">%1$d file yang tidak dipakai dihapus.</item>
     </plurals>
@@ -655,6 +658,7 @@
     <string name="playlist_import_open_button">Buka playlist</string>
     <string name="playlist_import_skipped_heading">Lagu yang dilewati:</string>
     <string name="playlist_import_hint">YouTube Music, Spotify, Apple Music, atau Deezer</string>
+    <string name="playlist_import_update_hint">Tempel link playlist yang pernah diimpor untuk menambahkan lagu barunya saja.</string>
     <string name="playlist_import_submit">Impor playlist</string>
     <string name="playlist_import_importing">Mengimpor playlist…</string>
     <string name="playlist_import_invalid_link">Tempel tautan playlist YouTube Music, Spotify, Apple Music, atau Deezer yang valid.</string>
@@ -685,6 +689,9 @@
     <string name="playlist_sync_partial">Mungkin ada lagu baru yang belum terbaca.</string>
     <string name="playlist_sync_empty">Tidak ada lagu yang terbaca dari sumber. Playlist tidak berubah.</string>
     <string name="playlist_sync_missing">Playlist ini tidak bisa disinkronkan lagi.</string>
+    <string name="playlist_sync_action">Sinkronkan dari sumber</string>
+    <string name="playlist_sync_done_title">Playlist diperbarui</string>
+    <string name="playlist_sync_none">Tidak ada lagu baru untuk “%1$s”</string>
     <string name="playlist_import_partial_yt">Maksimal %1$d lagu pertama yang diimpor.</string>
     <string name="playlist_import_partial_spotify">Hanya %1$d lagu pertama yang dapat dibaca dari Spotify saat ini.</string>
     <string name="playlist_link_empty">Tempel tautan playlist terlebih dahulu.</string>
