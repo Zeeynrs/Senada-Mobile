@@ -320,5 +320,94 @@ class LibraryBackupTest {
         assertFalse("followedArtists" in lib)
     }
 
+    @Test
+    fun sourceAndUrisRoundTrip() = runTest {
+        val library = library()
+        val id = library.createImportedPlaylist(
+            name = "Mix Spotify",
+            tracks = listOf(pagi, senja),
+            source = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+            sourceUris = listOf("spotify:track:1", "spotify:track:2"),
+        )
+
+        val exported = library.exportBackup("2026-12-15T00:00:00Z")
+        val decoded = BackupCodec.decode(exported)
+        val playlist = decoded.playlists.single()
+
+        assertEquals(id, playlist.id)
+        assertEquals("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", playlist.source)
+        assertEquals(setOf("spotify:track:1", "spotify:track:2"), playlist.sourceUris?.toSet())
+    }
+
+    @Test
+    fun desktopSourceAndUrisRestoreAndMerge() = runTest {
+        val library = library()
+        val firstDesktop = """
+            {"app":"Senada","kind":"backup","format":1,"senadaVersion":"1.2.10","created":"2026-12-15T00:00:00Z",
+             "library":{
+               "liked":[],
+               "playlists":[
+                 {"id":"local-desk1","name":"Spotify Desk","description":"","source":"spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+                  "sourceUris":["spotify:track:1"],"created":1700000000,
+                  "tracks":[{"uri":"yt:track:pagi1","id":"pagi1","name":"Lagu Pagi","artists":"Penyanyi Satu, Penyanyi Dua","durationMs":200000}]}
+               ],
+               "saved":[],
+               "history":[]
+             }}
+        """.trimIndent()
+
+        library.importBackup(firstDesktop)
+
+        val imported = library.importedPlaylists().single()
+        assertEquals("local-desk1", imported.id)
+        assertEquals("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", imported.source)
+        assertEquals(setOf("spotify:track:1"), library.sourceMemory("local-desk1")!!.seenUris)
+
+        // Second backup for the same id merges uris and preserves the existing playlist's own source.
+        val secondDesktop = """
+            {"app":"Senada","kind":"backup","format":1,"senadaVersion":"1.2.10","created":"2026-12-15T01:00:00Z",
+             "library":{
+               "liked":[],
+               "playlists":[
+                 {"id":"local-desk1","name":"Spotify Desk","description":"","source":"https://open.spotify.com/playlist/4aawyAB9vmqN3uQ7FjRGTy",
+                  "sourceUris":["spotify:track:2"],"created":1700000000,
+                  "tracks":[{"uri":"yt:track:senja1","id":"senja1","name":"Lagu Senja","artists":"Band Senja","durationMs":200000}]}
+               ],
+               "saved":[],
+               "history":[]
+             }}
+        """.trimIndent()
+
+        library.importBackup(secondDesktop)
+
+        assertEquals("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M", library.playlist("local-desk1").first()!!.source)
+        assertEquals(setOf("spotify:track:1", "spotify:track:2"), library.sourceMemory("local-desk1")!!.seenUris)
+
+        // An existing plain playlist takes the backup's source if its own source is blank.
+        val plainId = library.createPlaylist("Plain", listOf(pagi))
+        val sourceBackfill = """
+            {"playlists":[
+              {"id":"$plainId","name":"Plain","description":"","source":"https://music.youtube.com/playlist?list=PLfill",
+               "sourceUris":["yt:track:pagi1"],"created":1700000000,"tracks":[]}
+            ]}
+        """.trimIndent()
+        library.importBackup(sourceBackfill)
+        assertEquals("https://music.youtube.com/playlist?list=PLfill", library.playlist(plainId).first()!!.source)
+        assertEquals(setOf("yt:track:pagi1"), library.sourceMemory(plainId)!!.seenUris)
+    }
+
+    @Test
+    fun plainPlaylistsExportNoSourceKeys() = runTest {
+        val library = library()
+        library.createPlaylist("Plain", listOf(pagi))
+
+        val exported = library.exportBackup("2026-12-15T00:00:00Z")
+        val playlistJson = Json.parseToJsonElement(exported).jsonObject["library"]!!
+            .jsonObject["playlists"]!!.jsonArray.single().jsonObject
+
+        assertFalse("source" in playlistJson)
+        assertFalse("sourceUris" in playlistJson)
+    }
+
     private fun JsonObject.string(key: String) = this[key]!!.jsonPrimitive.content
 }
