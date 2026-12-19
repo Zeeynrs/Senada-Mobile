@@ -39,6 +39,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import senada.app.glass.GlassSheet
+import senada.app.glass.hideThen
 import senada.app.UserProfileController
 import senada.app.UiText
 import senada.app.LocalAppLanguage
@@ -69,6 +70,7 @@ internal fun EditProfileSheet(controller: UserProfileController, currentPhoto: A
     var newPhoto by remember { mutableStateOf<ByteArray?>(null) }
     var removePhoto by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<UiText?>(null) }
     val language = LocalAppLanguage.current
     val preview = newPhoto ?: currentPhoto.takeUnless { removePhoto }
@@ -163,7 +165,10 @@ internal fun EditProfileSheet(controller: UserProfileController, currentPhoto: A
                                 }
                                 if (oldPath != null && oldPath != newPath) runCatching { deleteProfilePhoto(context, oldPath) }
                             }
-                            onDismiss()
+                            // hide() is refused while busy, see confirmValueChange above.
+                            busy = false
+                            closing = true
+                            sheet.hideThen(onDismiss)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
@@ -173,7 +178,7 @@ internal fun EditProfileSheet(controller: UserProfileController, currentPhoto: A
                         }
                     }
                 },
-                enabled = !busy,
+                enabled = !busy && !closing,
                 modifier = Modifier.fillMaxWidth().minTouchTarget(),
             ) { Text(appString(Res.string.action_save)) }
         }
