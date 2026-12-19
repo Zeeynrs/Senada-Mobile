@@ -19,6 +19,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -32,7 +37,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import senada.app.glass.GlassSheet
+import senada.app.glass.hideThen
 import senada.app.FullViewTheme
 import senada.app.LocalAppLanguage
 import senada.app.appString
@@ -42,9 +49,12 @@ import senada.resources.appearance_full_view_theme_title
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FullViewThemeSheet(selected: FullViewTheme, onSelect: (FullViewTheme) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var closing by remember { mutableStateOf(false) }
     GlassSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if (!closing) onDismiss() },
+        sheetState = state,
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
@@ -54,9 +64,15 @@ internal fun FullViewThemeSheet(selected: FullViewTheme, onSelect: (FullViewThem
                 appString(Res.string.appearance_full_view_theme_title), style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            FullViewThemeOptions(selected, enabled = true) { theme ->
-                onSelect(theme)
-                onDismiss()
+            FullViewThemeOptions(selected, enabled = !closing) { theme ->
+                closing = true
+                // Slide down first; the theme switches once the sheet is gone.
+                scope.launch {
+                    state.hideThen {
+                        onSelect(theme)
+                        onDismiss()
+                    }
+                }
             }
         }
     }

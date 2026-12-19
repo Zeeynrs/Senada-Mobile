@@ -59,6 +59,20 @@ internal fun GlassSheet(
     }
 }
 
+/**
+ * Slides the sheet down, then runs [then]. A sheet that closes itself from its content must use
+ * this: removing it from composition directly makes it vanish in a single frame, which reads as a
+ * flicker on the phone.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal suspend fun SheetState.hideThen(then: () -> Unit) {
+    try {
+        hide()
+    } finally {
+        then()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GlassSheetHandle(sheetState: SheetState, onDismissRequest: () -> Unit, modifier: Modifier) {
