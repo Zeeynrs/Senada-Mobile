@@ -1,6 +1,7 @@
 package senada.app.glass
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,7 +11,7 @@ import senada.liquid.internal.LiquidShader
 class GlassStyleTest {
     @Test
     fun panelLensSheetValuesMatchSpec() {
-        assertEquals(GlassValues(0.2f, 0.5f, 0.1f, 1.0f, Color.Unspecified), GlassStyle.values(GlassKind.Panel))
+        assertEquals(GlassValues(0.26f, 0.5f, 0.1f, 1.0f, Color.Black.copy(alpha = 0.12f)), GlassStyle.values(GlassKind.Panel))
         assertEquals(GlassValues(0.22f, 0.6f, 0.12f, 1.0f, Color.Unspecified), GlassStyle.values(GlassKind.Lens))
         assertEquals(GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f)), GlassStyle.values(GlassKind.Sheet))
     }
@@ -52,6 +53,12 @@ class GlassStyleTest {
         assertTrue(LiquidShader.contains("pow(max(1.0 - t * t * t * t, 0.0), 0.25)"), "convex squircle height profile")
         assertTrue(LiquidShader.contains("asin(sin(theta1) / IOR)"), "Snell's law for the refracted angle")
         assertTrue(LiquidShader.contains("const float SPECULAR = 0.55;"))
-        assertEquals(1.4f, GlassStyle.backdropSaturation)
+    }
+
+    @Test
+    fun panelsAreLightlyFrostedAndTintedLikeAppleMusic() {
+        // A thin frost lets colour from behind fill the glass while refracted text stays readable.
+        assertEquals(2.dp, GlassStyle.frost)
+        assertEquals(1.6f, GlassStyle.backdropSaturation)
     }
 }

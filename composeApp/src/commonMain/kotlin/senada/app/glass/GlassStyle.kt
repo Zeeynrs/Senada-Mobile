@@ -18,12 +18,14 @@ internal data class GlassValues(
 )
 
 internal object GlassStyle {
-    private val panel = GlassValues(0.2f, 0.5f, 0.1f, 1.0f, Color.Unspecified)
+    private val panel = GlassValues(0.26f, 0.5f, 0.1f, 1.0f, Color.Black.copy(alpha = 0.12f))
     private val lens = GlassValues(0.22f, 0.6f, 0.12f, 1.0f, Color.Unspecified)
     private val sheet = GlassValues(0.12f, 0.45f, 0.08f, 0.55f, Color.Black.copy(alpha = 0.6f))
 
-    val frost = 0.dp
-    val backdropSaturation = 1.4f
+    // Thin frost and a light dark tint, like Apple Music: colour from behind fills the glass,
+    // refracted text behind it stays readable, and white text on top keeps its contrast.
+    val frost = 2.dp
+    val backdropSaturation = 1.6f
     val solidFill = SenadaPalette.DarkSurfaceHigh
     val solidBorder = Color.White.copy(alpha = 0.08f)
     val solidBorderWidth = 1.dp

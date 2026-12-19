@@ -153,6 +153,8 @@ Berkas `senada/spike/**` dan perubahan `AndroidManifest.xml` dari branch itu **t
 
 Pembesaran tengah tetap 0.05 di dalam shader.
 
+**Pembaruan 2026-12-20 (warna seperti Apple Music):** kaca bening tanpa blur terasa terlalu jernih. Sekarang semua panel memakai `frost` 2 dp, saturasi 1.6, `tint` hitam 12%, dan bevel panel diperlebar menjadi `refraction` 0.26. Hasilnya, warna dari belakang memenuhi kaca, sedangkan tulisan di belakangnya tetap terlihat terbias. Nilainya tercatat di `GlassStyle`.
+
 **Hal yang wajib dibetulkan dari salinan:**
 
 - **`edge` di Android 12 ke bawah.** `LiquidBackupElement` menafsirkan `edge` sebagai lebar garis, sedangkan di shader Senada `edge` adalah kecerahan. Pastikan garis tepi di cadangan tetap tipis (sekitar 1 dp) dan tidak menebal dengan nilai 0.55.
