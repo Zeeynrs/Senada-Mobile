@@ -139,6 +139,12 @@ internal fun flightFrame(source: Rect, target: Rect, progress: Float): Rect {
     )
 }
 
+/** Alfa sampul terbang: tema Vinyl memudarkan sampul poster menjadi piringan, tema lain selalu sampul. */
+internal fun flightCoverAlpha(kind: FlightKind, progress: Float): Float = when (kind) {
+    FlightKind.Disc -> 1f - progress.coerceIn(0f, 1f)
+    FlightKind.Cover -> 1f
+}
+
 /** Benar hanya saat sumber dan target siap, panel sedang bergerak, gerak aktif, dan sumber masih di jendela. */
 internal fun flightActive(
     source: Rect?,
@@ -235,12 +241,20 @@ internal fun VinylFlightOverlay(
             },
     ) {
         when (state.kind) {
-            FlightKind.Disc -> FlyingDisc(
-                progress = progress,
-                labelRatio = { lerp(VINYL_LABEL_RADIUS_RATIO, TURNTABLE_LABEL_RADIUS_RATIO, progress().coerceIn(0f, 1f)) },
-                artwork = artwork,
-                accent = accent,
-            )
+            FlightKind.Disc -> {
+                // The Home poster is a square cover, so the cover fades into the disc on the way.
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - flightCoverAlpha(FlightKind.Disc, progress()) }) {
+                    FlyingDisc(
+                        progress = progress,
+                        labelRatio = { lerp(VINYL_LABEL_RADIUS_RATIO, TURNTABLE_LABEL_RADIUS_RATIO, progress().coerceIn(0f, 1f)) },
+                        artwork = artwork,
+                        accent = accent,
+                    )
+                }
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = flightCoverAlpha(FlightKind.Disc, progress()) }) {
+                    FlyingCover(artwork = artwork)
+                }
+            }
             FlightKind.Cover -> FlyingCover(artwork = artwork)
         }
     }
