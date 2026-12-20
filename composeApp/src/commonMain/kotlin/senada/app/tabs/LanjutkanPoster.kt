@@ -118,7 +118,7 @@ private fun PosterLayout(
 ) {
     val safeTop = with(LocalDensity.current) { WindowInsets.safeDrawing.getTop(this).toDp() }
     if (wide) {
-        WidePosterLayout(side, safeTop, art, top, bottom)
+        WidePosterLayout(side, safeTop, liquidState, art, top, bottom)
         return
     }
     Box(modifier = Modifier.fillMaxWidth().height(side)) {
@@ -132,7 +132,7 @@ private fun PosterLayout(
         }
         CompositionLocalProvider(LocalLiquidState provides liquidState) {
             if (top != null) {
-                Box(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = safeTop + 10.dp)) { top() }
+                Box(Modifier.align(Alignment.TopStart).padding(start = 18.dp, end = 18.dp, top = safeTop + 10.dp)) { top() }
             }
             Box(
                 modifier = Modifier
@@ -144,30 +144,43 @@ private fun PosterLayout(
     }
 }
 
-/** Layar lebar: sampul dibatasi di kiri, teks dan kontrol di kanan tanpa gradasi. */
+/** Layar lebar: sampul dibatasi di kiri, teks dan kontrol kaca di kanan di atas latar tenang. */
 @Composable
 private fun WidePosterLayout(
     side: Dp,
     safeTop: Dp,
+    liquidState: LiquidState?,
     art: @Composable BoxScope.() -> Unit,
     top: (@Composable () -> Unit)?,
     bottom: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(LocalSenadaLook.current.coverRadius)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = safeTop + 14.dp, start = PosterTextPadding, end = PosterTextPadding),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.size(side).clip(shape)) { art() }
-        Column(modifier = Modifier.weight(1f)) {
-            if (top != null) {
-                top()
-                Spacer(Modifier.height(12.dp))
+    val backdrop = Brush.verticalGradient(listOf(SenadaPalette.DarkSurfaceHigh, MaterialTheme.colorScheme.background))
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // The chip and play button sit beside the cover here, so the glass refracts a quiet backdrop.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(if (liquidState != null) Modifier.liquefiable(liquidState) else Modifier)
+                .background(backdrop),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = safeTop + 14.dp, start = PosterTextPadding, end = PosterTextPadding, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.size(side).clip(shape)) { art() }
+            CompositionLocalProvider(LocalLiquidState provides liquidState) {
+                Column(modifier = Modifier.weight(1f)) {
+                    if (top != null) {
+                        top()
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    bottom()
+                }
             }
-            bottom()
         }
     }
 }
