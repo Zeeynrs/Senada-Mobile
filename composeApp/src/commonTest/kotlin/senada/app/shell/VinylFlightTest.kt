@@ -154,4 +154,17 @@ class VinylFlightTest {
         assertNull(state.target)
         assertFalse(state.suppressed)
     }
+
+    @Test
+    fun discFlightStartsAsTheCoverAndEndsAsTheDisc() {
+        assertEquals(1f, flightCoverAlpha(FlightKind.Disc, 0f))
+        assertEquals(0.5f, flightCoverAlpha(FlightKind.Disc, 0.5f), 0.001f)
+        assertEquals(0f, flightCoverAlpha(FlightKind.Disc, 1f))
+        assertEquals(1f, flightCoverAlpha(FlightKind.Disc, -0.2f))
+    }
+
+    @Test
+    fun coverFlightIsAlwaysTheCover() {
+        assertEquals(1f, flightCoverAlpha(FlightKind.Cover, 0.7f))
+    }
 }
