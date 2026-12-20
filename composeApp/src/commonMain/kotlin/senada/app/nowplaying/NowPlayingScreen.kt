@@ -111,6 +111,7 @@ import senada.app.shell.PlatformBackHandler
 import senada.app.shell.SenadaIcons
 import senada.app.shell.backSwipe
 import senada.app.shell.nowPlayingSwipe
+import senada.app.tabs.SHARED_COVER_ARTWORK_PX
 import senada.app.tabs.unclippedBoundsInWindow
 import senada.app.theme.LocalSenadaLook
 import senada.app.theme.SenadaLook
@@ -723,7 +724,7 @@ private fun Cover(url: String?, accent: Color?, size: Dp, panel: NowPlayingPanel
             )
             if (!url.isNullOrBlank()) {
                 AsyncImage(
-                    model = remember(url) { resizeGoogleArtwork(url, 960) },
+                    model = remember(url) { resizeGoogleArtwork(url, SHARED_COVER_ARTWORK_PX) },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

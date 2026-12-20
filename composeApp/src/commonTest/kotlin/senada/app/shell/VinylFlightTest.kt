@@ -167,4 +167,15 @@ class VinylFlightTest {
     fun coverFlightIsAlwaysTheCover() {
         assertEquals(1f, flightCoverAlpha(FlightKind.Cover, 0.7f))
     }
+
+    @Test
+    fun flyingCoverStartsLookingLikeThePosterAndEndsAsARoundedCover() {
+        assertEquals(0f, flightCornerFraction(0f))
+        assertEquals(1f, flightCornerFraction(1f))
+        assertEquals(0.5f, flightCornerFraction(0.5f), 0.001f)
+        assertEquals(1f, flightPosterShadeAlpha(0f))
+        assertEquals(0f, flightPosterShadeAlpha(1f))
+        assertEquals(1f, flightPosterShadeAlpha(-0.3f))
+        assertEquals(0f, flightCornerFraction(-0.3f))
+    }
 }

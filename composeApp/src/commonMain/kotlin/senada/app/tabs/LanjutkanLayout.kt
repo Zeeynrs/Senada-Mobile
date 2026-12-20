@@ -12,6 +12,13 @@ import senada.resources.home_continue_label
 
 internal const val LANJUTKAN_WIDE_MIN_DP = 600f
 internal const val LANJUTKAN_POSTER_MAX_SIDE_DP = 420f
+
+/** Ukuran sampul yang sama untuk poster, sampul terbang, dan Sedang diputar: satu entri cache gambar. */
+internal const val SHARED_COVER_ARTWORK_PX = 960
+
+/** Lapisan gelap di belakang teks poster: mulai memudar sejauh ini di atas teks. */
+internal const val POSTER_TEXT_SCRIM_LEAD_DP = 56f
+internal const val POSTER_TEXT_SCRIM_ALPHA = 0.55f
 internal const val HOME_TOP_SCRIM_FADE_START_DP = 200f
 internal const val HOME_TOP_SCRIM_FADE_END_DP = 280f
 internal const val HOME_TOP_SCRIM_EXTRA_HEIGHT_DP = 24
@@ -56,4 +63,15 @@ internal fun lanjutkanChipLabel(source: PlaySource?, language: AppLanguage): Str
 internal fun lanjutkanRemainingTime(positionMs: Long, durationMs: Long?): String? {
     val duration = durationMs?.takeIf { it > 0L } ?: return null
     return "\u2212" + playbackTime((duration - positionMs).coerceAtLeast(0L))
+}
+
+/**
+ * Alfa lapisan gelap di belakang teks poster pada jarak [offsetFromTextTopDp] dari tepi atas teks
+ * (negatif = di atas teks). Lapisan ini ikut tumbuh bersama teks, jadi judul tetap terbaca di sampul
+ * terang pada ukuran huruf besar dan layar sempit.
+ */
+internal fun posterTextScrimAlpha(offsetFromTextTopDp: Float): Float {
+    if (offsetFromTextTopDp >= 0f) return POSTER_TEXT_SCRIM_ALPHA
+    val t = (1f + offsetFromTextTopDp / POSTER_TEXT_SCRIM_LEAD_DP).coerceIn(0f, 1f)
+    return POSTER_TEXT_SCRIM_ALPHA * t * t * (3f - 2f * t)
 }
