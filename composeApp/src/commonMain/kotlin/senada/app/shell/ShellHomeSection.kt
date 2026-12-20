@@ -57,7 +57,6 @@ internal class ShellHomeState(
     val dailyMixes: DailyMixState,
     val lanjutkan: State<LanjutkanState>,
     val flightHidden: State<FlightHidden>,
-    val covered: State<Boolean>,
     val refreshHomeShelves: () -> Unit,
     val onLanjutkanPlayPause: () -> Unit,
     val onLanjutkanOpen: () -> Unit,
@@ -90,7 +89,6 @@ internal fun rememberShellHomeState(
         hasListeningSignal = recentHome.any { it is RecentHomeItem.Song },
     )
     val flightHidden = rememberHomeFlightHidden(flightState, nowPlayingPanel, visibility.motionEnabled)
-    val covered = rememberHomeCoveredByPanel(nowPlayingPanel)
     val refreshHomeShelves = remember(shelvesController, visibility.saveData) {
         { shelvesController.refresh(saveData = visibility.saveData) }
     }
@@ -101,7 +99,6 @@ internal fun rememberShellHomeState(
         dailyMixes = dailyMixes,
         lanjutkan = lanjutkan,
         flightHidden = flightHidden,
-        covered = covered,
         refreshHomeShelves = refreshHomeShelves,
         onLanjutkanPlayPause = callbacks.onPlayPause,
         onLanjutkanOpen = callbacks.onOpen,
@@ -162,7 +159,6 @@ internal fun LazyListScope.shellHomeTab(
         actions = actions,
         lanjutkan = { home.lanjutkan.value },
         flightHidden = { home.flightHidden.value },
-        homeCovered = { home.covered.value },
         recentItems = home.recentItems,
         homeShelves = home.shelvesController.state,
         dailyMixes = home.dailyMixes,
