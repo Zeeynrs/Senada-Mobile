@@ -57,7 +57,6 @@ import coil3.compose.AsyncImage
 import senada.app.LibraryActions
 import senada.app.LibraryState
 import senada.app.LocalAppLanguage
-import senada.app.LocalArtworkAccent
 import senada.app.appPlural
 import senada.app.appString
 import senada.app.minTouchTarget
@@ -117,7 +116,6 @@ internal fun LazyListScope.homeTab(
     actions: LibraryActions,
     lanjutkan: () -> LanjutkanState,
     flightHidden: () -> FlightHidden = { FlightHidden.None },
-    homeCovered: () -> Boolean = { false },
     recentItems: List<RecentHomeItem>,
     homeShelves: HomeShelvesUiState,
     dailyMixes: DailyMixState,
@@ -160,13 +158,11 @@ internal fun LazyListScope.homeTab(
                     }
                     LanjutkanCard(
                         state = resolvedState,
-                        accent = LocalArtworkAccent.current,
                         hidden = flightHidden(),
                         onPlayPause = onLanjutkanPlayPause,
                         onOpen = onLanjutkanOpen,
                         onSearch = onSearch,
                         onSourceBounds = onSourceBounds,
-                        covered = homeCovered(),
                     )
                 }
             }

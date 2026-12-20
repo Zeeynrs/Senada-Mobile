@@ -10,12 +10,8 @@ import senada.app.playbackTime
 import senada.resources.Res
 import senada.resources.home_continue_label
 
-internal const val LANJUTKAN_REF_WIDTH_DP = 360f
-internal const val LANJUTKAN_REF_SLEEVE_DP = 178f
-internal const val LANJUTKAN_MAX_SLEEVE_DP = 220f
 internal const val LANJUTKAN_WIDE_MIN_DP = 600f
 internal const val LANJUTKAN_POSTER_MAX_SIDE_DP = 420f
-internal const val VINYL_TURN_MS = 1_800
 internal const val HOME_TOP_SCRIM_FADE_START_DP = 200f
 internal const val HOME_TOP_SCRIM_FADE_END_DP = 280f
 internal const val HOME_TOP_SCRIM_EXTRA_HEIGHT_DP = 24
@@ -23,17 +19,8 @@ internal const val HOME_TOP_SCRIM_MAX_ALPHA = 0.92f
 
 internal enum class FlightHidden { None, Disc, Sleeve }
 
-internal fun lanjutkanSleeveSize(contentWidth: Dp): Dp {
-    val scaled = (contentWidth.value.coerceAtLeast(0f) * LANJUTKAN_REF_SLEEVE_DP / LANJUTKAN_REF_WIDTH_DP)
-        .coerceAtMost(LANJUTKAN_MAX_SLEEVE_DP)
-    return scaled.dp
-}
-
 internal fun lanjutkanWide(contentWidth: Dp): Boolean =
     contentWidth.value >= LANJUTKAN_WIDE_MIN_DP
-
-internal fun vinylSpins(playing: Boolean, motionEnabled: Boolean, covered: Boolean = false): Boolean =
-    playing && motionEnabled && !covered
 
 /**
  * Progres kemunculan scrim atas Beranda (0f..1f): tetap 0 saat di atas hingga 200 dp,

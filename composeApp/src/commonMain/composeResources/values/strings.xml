@@ -827,7 +827,6 @@
 
     <!-- Home, Hero, Discover, Search, Library, Catalog -->
     <string name="home_continue_label">CONTINUE</string>
-    <string name="home_continue_from">from %1$s</string>
     <string name="home_hero_reason_playlist">Playlist you play often</string>
     <string name="home_hero_reason_track">Because you play often</string>
     <string name="home_hero_welcome_reason">Welcome to Senada</string>
