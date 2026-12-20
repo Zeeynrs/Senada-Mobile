@@ -59,4 +59,20 @@ class LanjutkanLayoutTest {
     fun remainingTimeNeverGoesNegative() {
         assertEquals("\u22120:00", lanjutkanRemainingTime(300_000, 257_000))
     }
+
+    @Test
+    fun posterFlightAndNowPlayingShareOneArtworkSize() {
+        // One size means one image cache entry, so the flying cover never starts on a placeholder.
+        assertEquals(960, SHARED_COVER_ARTWORK_PX)
+    }
+
+    @Test
+    fun textScrimFadesInAboveTheTextAndHoldsBehindIt() {
+        assertEquals(0f, posterTextScrimAlpha(-POSTER_TEXT_SCRIM_LEAD_DP), 0.001f)
+        assertEquals(0f, posterTextScrimAlpha(-200f), 0.001f)
+        assertTrue(posterTextScrimAlpha(-POSTER_TEXT_SCRIM_LEAD_DP / 2f) in 0.05f..0.5f)
+        assertEquals(POSTER_TEXT_SCRIM_ALPHA, posterTextScrimAlpha(0f), 0.001f)
+        assertEquals(POSTER_TEXT_SCRIM_ALPHA, posterTextScrimAlpha(80f), 0.001f)
+        assertTrue(POSTER_TEXT_SCRIM_ALPHA >= 0.55f, "white text on a white cover needs a dark scrim")
+    }
 }

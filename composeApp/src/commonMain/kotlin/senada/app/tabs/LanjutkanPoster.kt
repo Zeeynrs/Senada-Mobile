@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -59,7 +60,6 @@ import senada.resources.a11y_open_now_playing
 import senada.resources.home_hero_welcome_reason
 import senada.resources.home_hero_welcome_title
 
-private const val POSTER_ARTWORK_PX = 1080
 private const val SHADE_CLEAR_UNTIL = 0.45f
 private const val SHADE_DENSE_AT = 0.82f
 private const val TOP_SHADE_ALPHA = 0.35f
@@ -138,6 +138,7 @@ private fun PosterLayout(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
+                    .posterTextScrim()
                     .padding(start = PosterTextPadding, end = PosterTextPadding, bottom = 4.dp),
             ) { bottom() }
         }
@@ -206,7 +207,7 @@ private fun BoxScope.PosterCover(
             modifier = Modifier.fillMaxSize(),
             icon = SenadaIcons.MusicNote,
             artworkUrl = artworkUrl,
-            imageSize = POSTER_ARTWORK_PX,
+            imageSize = SHARED_COVER_ARTWORK_PX,
             iconSize = 56.dp,
         )
     }
@@ -214,7 +215,7 @@ private fun BoxScope.PosterCover(
 
 /** Gradasi atas untuk status bar dan chip, gradasi bawah agar teks putih terbaca di sampul terang. */
 @Composable
-private fun BoxScope.PosterShade() {
+internal fun BoxScope.PosterShade() {
     val background = MaterialTheme.colorScheme.background
     val bottomShade = remember(background) {
         Brush.verticalGradient(
@@ -303,5 +304,26 @@ private fun WelcomeDetails(onSearch: () -> Unit) {
         )
         Spacer(Modifier.height(12.dp))
         WelcomeSearchPill(onClick = onSearch)
+    }
+}
+
+private const val SCRIM_SAMPLES = 6
+
+/** Lapisan gelap yang menempel pada blok teks: memudar masuk di atas teks, lalu tetap di belakangnya. */
+@Composable
+private fun Modifier.posterTextScrim(): Modifier {
+    val background = MaterialTheme.colorScheme.background
+    return drawBehind {
+        val lead = POSTER_TEXT_SCRIM_LEAD_DP.dp.toPx()
+        val stops = Array(SCRIM_SAMPLES) { i ->
+            val f = i / (SCRIM_SAMPLES - 1f)
+            f to background.copy(alpha = posterTextScrimAlpha((f - 1f) * POSTER_TEXT_SCRIM_LEAD_DP))
+        }
+        drawRect(
+            brush = Brush.verticalGradient(*stops, startY = -lead, endY = 0f),
+            topLeft = Offset(0f, -lead),
+            size = Size(size.width, lead),
+        )
+        drawRect(color = background.copy(alpha = POSTER_TEXT_SCRIM_ALPHA), size = size)
     }
 }

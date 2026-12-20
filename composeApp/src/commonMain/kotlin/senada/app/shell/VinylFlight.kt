@@ -36,6 +36,8 @@ import senada.app.LocalArtworkAccent
 import senada.app.rememberOfflineArtwork
 import senada.app.tabs.FlightHidden
 import senada.app.tabs.HomeCover
+import senada.app.tabs.PosterShade
+import senada.app.tabs.SHARED_COVER_ARTWORK_PX
 import senada.app.tabs.VINYL_LABEL_RADIUS_RATIO
 import senada.app.tabs.drawCachedVinylDisc
 import senada.app.tabs.lanjutkanEntry
@@ -47,7 +49,8 @@ import senada.playback.PlaybackState
 
 private const val TURNTABLE_LABEL_RADIUS_RATIO = 0.39f
 private const val TURNTABLE_LABEL_ARTWORK_PX = 384
-private const val CLASSIC_COVER_ARTWORK_PX = 960
+private val FLYING_COVER_ELEVATION = 22.dp
+private val FlyingCoverShadow = Color.Black.copy(alpha = 0.48f)
 
 internal enum class FlightKind { Disc, Cover }
 
@@ -138,6 +141,12 @@ internal fun flightFrame(source: Rect, target: Rect, progress: Float): Rect {
         bottom = lerp(source.bottom, target.bottom, t),
     )
 }
+
+/** Seberapa bulat sudut sampul terbang: 0 = persegi seperti poster, 1 = sudut sampul Sedang diputar. */
+internal fun flightCornerFraction(progress: Float): Float = progress.coerceIn(0f, 1f)
+
+/** Alfa gradasi poster pada sampul terbang: penuh saat berangkat dari Beranda, hilang saat tiba. */
+internal fun flightPosterShadeAlpha(progress: Float): Float = 1f - progress.coerceIn(0f, 1f)
 
 /** Alfa sampul terbang: tema Vinyl memudarkan sampul poster menjadi piringan, tema lain selalu sampul. */
 internal fun flightCoverAlpha(kind: FlightKind, progress: Float): Float = when (kind) {
@@ -252,10 +261,10 @@ internal fun VinylFlightOverlay(
                     )
                 }
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = flightCoverAlpha(FlightKind.Disc, progress()) }) {
-                    FlyingCover(artwork = artwork)
+                    FlyingCover(artwork = artwork, progress = progress)
                 }
             }
-            FlightKind.Cover -> FlyingCover(artwork = artwork)
+            FlightKind.Cover -> FlyingCover(artwork = artwork, progress = progress)
         }
     }
 }
@@ -322,25 +331,30 @@ private fun FlyingDiscLabel(
 }
 
 @Composable
-private fun FlyingCover(artwork: String?) {
-    val shape = RoundedCornerShape(LocalSenadaLook.current.coverRadius)
+private fun FlyingCover(artwork: String?, progress: () -> Float) {
+    val radius = LocalSenadaLook.current.coverRadius
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .shadow(
-                elevation = 22.dp,
-                shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.48f),
-                spotColor = Color.Black.copy(alpha = 0.48f),
-            )
-            .clip(shape),
+            .graphicsLayer {
+                // Starts as the square, shaded Home poster and ends as the rounded Now Playing cover.
+                val corner = flightCornerFraction(progress())
+                shape = RoundedCornerShape(radius.toPx() * corner)
+                clip = true
+                shadowElevation = FLYING_COVER_ELEVATION.toPx() * corner
+                ambientShadowColor = FlyingCoverShadow
+                spotShadowColor = FlyingCoverShadow
+            },
     ) {
         HomeCover(
             modifier = Modifier.fillMaxSize(),
             icon = SenadaIcons.MusicNote,
             artworkUrl = artwork,
-            imageSize = CLASSIC_COVER_ARTWORK_PX,
+            imageSize = SHARED_COVER_ARTWORK_PX,
             iconSize = 48.dp,
         )
+        Box(Modifier.matchParentSize().graphicsLayer { alpha = flightPosterShadeAlpha(progress()) }) {
+            PosterShade()
+        }
     }
 }
