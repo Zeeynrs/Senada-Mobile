@@ -90,7 +90,6 @@ import senada.playback.PlaybackController
 import senada.resources.Res
 import senada.resources.action_pause
 import senada.resources.action_play
-import senada.resources.home_continue_from
 import senada.resources.home_continue_label
 import senada.resources.home_hero_welcome_reason
 import senada.resources.home_hero_welcome_title
@@ -378,8 +377,7 @@ private fun LanjutkanDetails(
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fromLabel = lanjutkanSourceLabel(state.source, LocalAppLanguage.current)
-    val subtitle = lanjutkanSubtitle(state.track, fromLabel)
+    val subtitle = lanjutkanSubtitle(state.track, null)
     Column(modifier = modifier) {
         Text(
             text = state.track.title,
@@ -578,12 +576,4 @@ private fun WelcomeSearchPill(onClick: () -> Unit) {
             }
         }
     }
-}
-
-internal fun lanjutkanSourceLabel(source: PlaySource?, language: AppLanguage): String? = when (source) {
-    is PlaySource.Playlist -> AppStrings.get(Res.string.home_continue_from, language, source.name)
-    is PlaySource.Artist -> AppStrings.get(Res.string.home_continue_from, language, source.name)
-    is PlaySource.Album -> AppStrings.get(Res.string.home_continue_from, language, source.title)
-    null -> null
-    else -> source.label(language)?.replaceFirstChar { it.lowercaseChar() }
 }

@@ -18,7 +18,7 @@ import senada.app.shell.AppNavigator
 import senada.app.shell.ProfileRoute
 import senada.app.tabs.albumCardAccessibilityLabel
 import senada.app.tabs.artistCardAccessibilityLabel
-import senada.app.tabs.lanjutkanSourceLabel
+import senada.app.tabs.lanjutkanChipLabel
 import senada.app.tabs.moodChipAccessibilityLabel
 import senada.app.tabs.playlistCardAccessibilityLabel
 import senada.catalog.AlbumSummary
@@ -232,7 +232,7 @@ class AppLanguageTest {
             PlaySource.Favorites.label(lang)!!,
             AppStrings.get(Res.string.player_now_playing, lang),
             AppStrings.get(Res.string.home_continue_label, lang),
-            lanjutkanSourceLabel(PlaySource.Playlist.fromCatalog("mix1", "Daily Mix 1"), lang)!!,
+            lanjutkanChipLabel(PlaySource.Playlist.fromCatalog("mix1", "Daily Mix 1"), lang),
             albumCardAccessibilityLabel(AlbumSummary("a1", "Manusia", subtitle = "Tulus"), lang),
             artistCardAccessibilityLabel(ArtistSummary("ar1", "Tulus"), lang),
             playlistCardAccessibilityLabel(HomeItem.Playlist("pl1", "Mix"), lang),
@@ -246,7 +246,7 @@ class AppLanguageTest {
         assertEquals(
             listOf(
                 "Beranda", "Cari", "Library", "Profil", "Bahasa",
-                "Dari Favorit", "Sedang diputar", "LANJUTKAN", "dari Daily Mix 1",
+                "Dari Favorit", "Sedang diputar", "LANJUTKAN", "LANJUTKAN · DAILY MIX 1",
                 "Album Manusia oleh Tulus", "Artis Tulus", "Playlist Mix", "Mood Chill",
                 "1 lagu", "3 lagu",
             ),
@@ -263,7 +263,7 @@ class AppLanguageTest {
         assertEquals(
             listOf(
                 "Home", "Search", "Library", "Profile", "Language",
-                "From Favorites", "Now playing", "CONTINUE", "from Daily Mix 1",
+                "From Favorites", "Now playing", "CONTINUE", "CONTINUE · DAILY MIX 1",
                 "Album Manusia by Tulus", "Artist Tulus", "Playlist Mix", "Mood Chill",
                 "1 song", "3 songs",
             ),
