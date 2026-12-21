@@ -1,8 +1,12 @@
 package senada.app.tabs
 
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import senada.catalog.ArtistResolveResult
 import senada.library.ListeningArtist
@@ -173,6 +177,51 @@ class ProfileRulesTest {
         assertFalse(shouldFetchProfileAccent("https://img/a.jpg", alreadyCached = true, saveData = false))
         assertFalse(shouldFetchProfileAccent(null, alreadyCached = false, saveData = false))
         assertFalse(shouldFetchProfileAccent("   ", alreadyCached = false, saveData = false))
+    }
+
+    @Test
+    fun noTracksGiveNoRanking() {
+        assertNull(profileRanking(emptyList()))
+    }
+
+    @Test
+    fun singleTrackHasNoFollowers() {
+        val ranking = assertNotNull(profileRanking(ranked(1)))
+        assertEquals(1, ranking.champion.rank)
+        assertEquals("t1", ranking.champion.item.track.id)
+        assertEquals(emptyList(), ranking.followers)
+    }
+
+    @Test
+    fun followersKeepTheirRank() {
+        assertEquals(listOf(2), assertNotNull(profileRanking(ranked(2))).followers.map { it.rank })
+        val five = assertNotNull(profileRanking(ranked(5)))
+        assertEquals(
+            listOf(2 to "t2", 3 to "t3", 4 to "t4", 5 to "t5"),
+            five.followers.map { it.rank to it.item.track.id },
+        )
+    }
+
+    @Test
+    fun championPosterIsTwoThirdsHighAndCapsOnWideScreens() {
+        assertEquals(DpSize(330.dp, 220.dp), championPosterSize(330.dp))
+        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(600.dp))
+        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(900.dp))
+    }
+
+    @Test
+    fun subtitleJoinsArtistAndPlays() {
+        val track = sampleTrack("a", "It Will Rain", "Bruno Mars")
+        assertEquals("Bruno Mars \u00B7 24 plays", topTrackSubtitle(track, "24 plays"))
+    }
+
+    @Test
+    fun subtitleSkipsBlankArtists() {
+        assertEquals("3 plays", topTrackSubtitle(sampleTrack("a", "It Will Rain", " "), "3 plays"))
+    }
+
+    private fun ranked(count: Int): List<ListeningTrack> = (1..count).map { index ->
+        ListeningTrack(sampleTrack("t$index", "Song $index", "Artist $index"), plays = 20 - index, listenedMs = 180_000L)
     }
 
     private fun sampleTrack(id: String, title: String, artist: String) = Track(
