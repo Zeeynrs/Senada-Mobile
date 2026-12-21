@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,14 +37,9 @@ import senada.app.shell.ProfileAvatar
 import senada.catalog.ArtistResolveResult
 import senada.catalog.youtube.resizeGoogleArtwork
 import senada.library.ListeningArtist
-import senada.library.ListeningTrack
-import senada.model.Track
 import senada.resources.Res
 import senada.resources.a11y_open_artist_named
-import senada.resources.action_see_all
-import senada.resources.profile_top_track_a11y
 import senada.resources.stats_top_artists
-import senada.resources.stats_top_tracks
 
 private const val ARTIST_PHOTO_PX = 144
 
@@ -53,34 +47,6 @@ internal data class ProfileArtistItem(
     val artist: ListeningArtist,
     val found: ArtistResolveResult.Found?,
 )
-
-@Composable
-internal fun ProfileTopTracks(
-    tracks: List<ListeningTrack>,
-    onPlay: (Track) -> Unit,
-    onSeeAll: () -> Unit,
-) {
-    if (tracks.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ProfileShelfHeader(
-            title = appString(Res.string.stats_top_tracks),
-            actionLabel = appString(Res.string.action_see_all),
-            onAction = onSeeAll,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            tracks.forEachIndexed { index, item ->
-                ProfileTrackRecord(
-                    rank = index + 1,
-                    track = item.track,
-                    onClick = { onPlay(item.track) },
-                )
-            }
-        }
-    }
-}
 
 @Composable
 internal fun ProfileTopArtists(
@@ -102,7 +68,7 @@ internal fun ProfileTopArtists(
 }
 
 @Composable
-private fun ProfileShelfHeader(
+internal fun ProfileShelfHeader(
     title: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
@@ -144,44 +110,6 @@ private fun ProfileShelfHeader(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ProfileTrackRecord(
-    rank: Int,
-    track: Track,
-    onClick: () -> Unit,
-) {
-    val accent = rememberProfileArtworkAccent(track.artworkUrl)
-    val a11yLabel = appString(Res.string.profile_top_track_a11y, rank, track.title)
-    Column(
-        modifier = Modifier
-            .width(78.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = a11yLabel },
-        horizontalAlignment = Alignment.Start,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(78.dp)
-                .graphicsLayer {}
-                .drawCachedVinylDisc(accent = accent),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "$rank · ${track.title}",
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-        )
     }
 }
 

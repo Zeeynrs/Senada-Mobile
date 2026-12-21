@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,11 +27,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +38,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,21 +50,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.LocalPlatformContext
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import senada.app.ArtworkAccentCache
 import senada.app.LocalAppLanguage
-import senada.app.LocalDataSaverActive
 import senada.app.UserProfile
 import senada.app.appPlural
 import senada.app.appString
-import senada.app.fetchArtworkAccent
 import senada.app.minTouchTarget
 import senada.app.shell.ProfileAvatar
 import senada.app.theme.LocalSenadaLook
-import senada.catalog.youtube.resizeGoogleArtwork
 import senada.library.ListenPeriod
 import senada.library.ListeningSummary
 import senada.resources.Res
@@ -96,7 +86,6 @@ import senada.resources.profile_unit_minute_short
 import senada.resources.state_not_selected
 import senada.resources.state_selected
 
-private const val PROFILE_ACCENT_ARTWORK_PX = 96
 private const val SEGMENT_ANIM_MS = 150
 private val CardCornerShape = RoundedCornerShape(24.dp)
 private val CardTopColor = Color(0xFF26282D)
@@ -106,24 +95,6 @@ private val CardGradient = Brush.linearGradient(colors = listOf(CardTopColor, Ca
 private val SegmentTrackColor = Color.White.copy(alpha = 0.08f)
 private val SegmentActiveContent = Color(0xFF0B0C0E)
 private val SkeletonBarHeights = floatArrayOf(0.32f, 0.56f, 0.40f, 0.78f, 0.36f, 0.90f, 0.62f, 0.45f, 0.70f, 0.28f)
-private val profileAccentCache = ArtworkAccentCache()
-
-@Composable
-internal fun rememberProfileArtworkAccent(artworkUrl: String?): Color? {
-    val context = LocalPlatformContext.current
-    val saveData = LocalDataSaverActive.current
-    val url = artworkUrl?.takeIf(String::isNotBlank)
-    var loaded by remember(url) { mutableStateOf(url?.let(profileAccentCache::peek)) }
-    if (shouldFetchProfileAccent(url, url != null && profileAccentCache.contains(url), saveData)) {
-        val targetUrl = requireNotNull(url)
-        LaunchedEffect(targetUrl, context) {
-            loaded = profileAccentCache.get(targetUrl) {
-                fetchArtworkAccent(context, resizeGoogleArtwork(targetUrl, PROFILE_ACCENT_ARTWORK_PX))
-            }
-        }
-    }
-    return loaded
-}
 
 @Composable
 internal fun ProfileIdentityCard(
@@ -138,8 +109,6 @@ internal fun ProfileIdentityCard(
     modifier: Modifier = Modifier,
 ) {
     val displayName = profile.name.ifEmpty { appString(Res.string.profile_greeting_anonymous) }
-    val topArtwork = profileTopTracks(summary).firstOrNull()?.track?.artworkUrl
-    val discAccent = rememberProfileArtworkAccent(topArtwork)
     val cardSummary = profileCardSummaryText(displayName, period, summary)
     val openStatsLabel = appString(Res.string.profile_card_open_stats_a11y)
 
@@ -157,7 +126,6 @@ internal fun ProfileIdentityCard(
                 .clickable(role = Role.Button, onClickLabel = openStatsLabel, onClick = onOpenStats)
                 .semantics { contentDescription = cardSummary },
         ) {
-            ProfileCardBackdropDisc(discAccent, Modifier.align(Alignment.TopEnd))
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
                 ProfileCardHeader(displayName, profile.name, photo, listeningSince, onEdit)
                 Spacer(Modifier.height(10.dp))
@@ -167,17 +135,6 @@ internal fun ProfileIdentityCard(
             }
         }
     }
-}
-
-@Composable
-private fun ProfileCardBackdropDisc(accent: Color?, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .offset(x = 64.dp, y = (-36).dp)
-            .size(204.dp)
-            .graphicsLayer { alpha = 0.55f }
-            .drawCachedVinylDisc(accent = accent),
-    )
 }
 
 @Composable
