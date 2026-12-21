@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -136,8 +137,9 @@ private fun BoxScope.ChampionDetails(ranked: RankedTrack) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        ChampionNumber(ranked.rank)
-        Column(Modifier.weight(1f)) {
+        // Kaki angka sejajar dengan baris artis, bukan dengan tepi bawah blok teks.
+        ChampionNumber(ranked.rank, Modifier.alignBy(LastBaseline))
+        Column(Modifier.weight(1f).alignBy(LastBaseline)) {
             Text(
                 text = ranked.item.track.title,
                 style = MaterialTheme.typography.titleLarge.copy(
@@ -170,7 +172,7 @@ private fun BoxScope.ChampionDetails(ranked: RankedTrack) {
 
 /** Angka peringkat berukuran dp tetap, agar tidak mendesak judul saat ukuran huruf sistem diperbesar. */
 @Composable
-private fun ChampionNumber(rank: Int) {
+private fun ChampionNumber(rank: Int, modifier: Modifier) {
     val (fontSize, lineHeight) = with(LocalDensity.current) { ChampionNumberSize.toSp() to ChampionNumberHeight.toSp() }
     Text(
         text = rank.toString(),
@@ -185,6 +187,7 @@ private fun ChampionNumber(rank: Int) {
         color = Color.White,
         softWrap = false,
         overflow = TextOverflow.Visible,
+        modifier = modifier,
     )
 }
 
