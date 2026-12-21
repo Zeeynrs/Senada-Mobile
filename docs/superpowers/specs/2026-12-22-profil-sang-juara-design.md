@@ -24,7 +24,7 @@ Pengguna menilai rak Lagu teratas "basic sekali": semua piringan tampak mirip, s
 **Poster nomor 1**
 - Selebar konten, tinggi 2/3 dari lebarnya, sudut 24 dp, sampul dipotong dari tengah (`ContentScale.Crop`).
 - Gradasi gelap di bagian bawah, ditambah lapisan gelap yang menempel pada blok teks seperti di poster Home, agar teks terbaca di sampul terang dan pada ukuran huruf besar.
-- Kiri bawah: angka **1** besar (84 dp, tidak ikut membesar dengan ukuran huruf sistem), lalu judul 20 sp satu baris dan "Artis · 24 putaran" satu baris.
+- Kiri bawah: angka **1** besar (84 dp, tidak ikut membesar dengan ukuran huruf sistem), lalu judul 20 sp satu baris dan "Artis · 24 putaran" satu baris. Bila tidak muat, hanya nama artis yang dipotong; jumlah putaran selalu utuh.
 - Kanan bawah: lingkaran kaca 46 dp berisi ikon putar.
 
 **Nomor 2 sampai 5**
@@ -37,7 +37,7 @@ Pengguna menilai rak Lagu teratas "basic sekali": semua piringan tampak mirip, s
 
 **Sampul tidak ada atau belum termuat:** latar gelap dengan ikon not, seperti `HomeCover`.
 
-**Layar lebar (konten ≥600 dp):** poster di kiri selebar paling banyak 420 dp, daftar 2–5 di kanannya. Bila hanya ada 1 lagu, poster tetap paling lebar 420 dp.
+**Layar lebar (konten ≥600 dp):** poster di kiri selebar separuh konten dan paling banyak 420 dp, daftar 2–5 di kanannya. Bila hanya ada 1 lagu, poster tetap paling lebar 420 dp.
 
 **Kartu identitas ("Halo!")**
 - Piringan samar di sudut kanan atas dihapus atas permintaan pengguna. Gradasi, garis tepi, dan isi kartu tetap; tidak ada hiasan pengganti.

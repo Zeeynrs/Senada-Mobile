@@ -27,13 +27,21 @@ internal fun profileRanking(tracks: List<ListeningTrack>): ProfileRanking? {
     return ProfileRanking(champion, ranked.drop(1))
 }
 
-/** Lebar poster sama dengan poster Beranda (dibatasi 420 dp di layar lebar), tingginya dua pertiga. */
-internal fun championPosterSize(contentWidth: Dp): DpSize {
-    val width = posterArtworkSide(contentWidth)
+/**
+ * Lebar poster sama dengan poster Beranda (dibatasi 420 dp di layar lebar), tingginya dua pertiga.
+ * Bila ada baris di sampingnya, poster paling lebar separuh konten agar judul baris tetap terbaca.
+ */
+internal fun championPosterSize(contentWidth: Dp, hasFollowers: Boolean): DpSize {
+    val side = posterArtworkSide(contentWidth)
+    val width = if (hasFollowers && lanjutkanWide(contentWidth)) minOf(side, contentWidth / 2) else side
     return DpSize(width, width * CHAMPION_POSTER_HEIGHT_RATIO)
 }
 
 internal fun topTrackSubtitle(track: Track, playsText: String): String = lanjutkanSubtitle(track, playsText)
+
+/** Jumlah putaran di poster, terpisah dari nama artis agar elipsis hanya memotong nama artis. */
+internal fun championPlaysText(track: Track, playsText: String): String =
+    if (lanjutkanSubtitle(track, null).isEmpty()) playsText else " \u00B7 $playsText"
 
 internal fun profileTopArtists(summary: ListeningSummary?): List<ListeningArtist> =
     summary?.topArtists?.take(PROFILE_TOP_ARTISTS).orEmpty()

@@ -190,9 +190,21 @@ class ProfileRulesTest {
 
     @Test
     fun championPosterIsTwoThirdsHighAndCapsOnWideScreens() {
-        assertEquals(DpSize(330.dp, 220.dp), championPosterSize(330.dp))
-        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(600.dp))
-        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(900.dp))
+        assertEquals(DpSize(330.dp, 220.dp), championPosterSize(330.dp, hasFollowers = true))
+        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(900.dp, hasFollowers = true))
+        assertEquals(DpSize(420.dp, 280.dp), championPosterSize(600.dp, hasFollowers = false))
+    }
+
+    @Test
+    fun championPosterLeavesHalfTheWidthForFollowers() {
+        assertEquals(DpSize(300.dp, 200.dp), championPosterSize(600.dp, hasFollowers = true))
+        assertEquals(DpSize(330.dp, 220.dp), championPosterSize(660.dp, hasFollowers = true))
+    }
+
+    @Test
+    fun playsStandApartFromTheArtistSoTheyAreNeverCut() {
+        assertEquals(" \u00B7 24 plays", championPlaysText(sampleTrack("a", "It Will Rain", "Bruno Mars"), "24 plays"))
+        assertEquals("3 plays", championPlaysText(sampleTrack("a", "It Will Rain", " "), "3 plays"))
     }
 
     @Test

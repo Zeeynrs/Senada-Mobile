@@ -79,7 +79,7 @@ internal fun ProfileTopTracks(
             onAction = onSeeAll,
         )
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val posterSize = championPosterSize(maxWidth)
+            val posterSize = championPosterSize(maxWidth, hasFollowers = ranking.followers.isNotEmpty())
             if (lanjutkanWide(maxWidth)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -152,13 +152,7 @@ private fun BoxScope.ChampionDetails(ranked: RankedTrack) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = topTrackSubtitle(ranked.item.track, playsText(ranked)),
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp),
-                color = Color.White.copy(alpha = 0.8f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ChampionSubtitle(ranked)
         }
         GlassPanel(shape = CircleShape, modifier = Modifier.size(46.dp)) {
             Icon(
@@ -167,6 +161,24 @@ private fun BoxScope.ChampionDetails(ranked: RankedTrack) {
                 modifier = Modifier.align(Alignment.Center).size(20.dp).glassIconShadow(SenadaIcons.Play),
             )
         }
+    }
+}
+
+@Composable
+private fun ChampionSubtitle(ranked: RankedTrack) {
+    val track = ranked.item.track
+    val style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp)
+    val color = Color.White.copy(alpha = 0.8f)
+    Row {
+        Text(
+            text = lanjutkanSubtitle(track, null),
+            style = style,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Text(championPlaysText(track, playsText(ranked)), style = style, color = color, maxLines = 1)
     }
 }
 
