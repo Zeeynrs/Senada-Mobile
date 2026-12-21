@@ -215,19 +215,19 @@ private fun BoxScope.PosterCover(
 
 /** Gradasi atas untuk status bar dan chip, gradasi bawah agar teks putih terbaca di sampul terang. */
 @Composable
-internal fun BoxScope.PosterShade() {
+internal fun BoxScope.PosterShade(topAlpha: Float = TOP_SHADE_ALPHA, bottomAlpha: Float = 1f) {
     val background = MaterialTheme.colorScheme.background
-    val bottomShade = remember(background) {
+    val bottomShade = remember(background, bottomAlpha) {
         Brush.verticalGradient(
             0f to Color.Transparent,
             SHADE_CLEAR_UNTIL to Color.Transparent,
-            SHADE_DENSE_AT to background.copy(alpha = 0.85f),
-            1f to background,
+            SHADE_DENSE_AT to background.copy(alpha = 0.85f * bottomAlpha),
+            1f to background.copy(alpha = bottomAlpha),
         )
     }
-    val topShade = remember {
+    val topShade = remember(topAlpha) {
         Brush.verticalGradient(
-            0f to Color.Black.copy(alpha = TOP_SHADE_ALPHA),
+            0f to Color.Black.copy(alpha = topAlpha),
             TOP_SHADE_END to Color.Transparent,
         )
     }
@@ -311,7 +311,7 @@ private const val SCRIM_SAMPLES = 6
 
 /** Lapisan gelap yang menempel pada blok teks: memudar masuk di atas teks, lalu tetap di belakangnya. */
 @Composable
-private fun Modifier.posterTextScrim(): Modifier {
+internal fun Modifier.posterTextScrim(): Modifier {
     val background = MaterialTheme.colorScheme.background
     return drawBehind {
         val lead = POSTER_TEXT_SCRIM_LEAD_DP.dp.toPx()
