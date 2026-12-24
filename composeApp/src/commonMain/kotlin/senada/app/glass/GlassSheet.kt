@@ -3,8 +3,15 @@ package senada.app.glass
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +42,12 @@ internal fun GlassSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(topStart = GlassStyle.sheetCorner, topEnd = GlassStyle.sheetCorner)
+    // Read the insets here, in the app window. Inside the sheet's own window they are not known
+    // for the first frames (the status bar height briefly lands in the bottom padding), so the
+    // sheet changed height while it slid up and visibly jumped, like it opened and shut.
+    val systemPadding = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+        .asPaddingValues()
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -50,7 +63,7 @@ internal fun GlassSheet(
         // A separate sheet window makes the refracted tab content overlap the menu text.
         CompositionLocalProvider(LocalLiquidState provides null) {
             GlassPanel(shape, Modifier.fillMaxWidth(), GlassKind.Sheet) {
-                Column(Modifier.fillMaxWidth().windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
+                Column(Modifier.fillMaxWidth().padding(systemPadding).consumeWindowInsets(systemPadding)) {
                     GlassSheetHandle(sheetState, onDismissRequest, Modifier.align(Alignment.CenterHorizontally))
                     content()
                 }
